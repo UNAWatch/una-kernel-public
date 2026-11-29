@@ -155,6 +155,11 @@ bool Buzzer::play(const Note melody[], uint8_t len)
         mMutex.release();
     }
 
+    if (len == 0) {
+        // Stop if no notes were requested before playing next note
+        stop();
+    }
+
     nextNote(nullptr);
 
     return true;
