@@ -16,6 +16,9 @@
  *  - A request the phone does not answer stalls the notification for the
  *    request timeout, so after one failure no more are sent until the phone
  *    reconnects.
+ *  - At most kMaxAskedApps apps are asked about per connection. Past that,
+ *    no more requests are sent until the phone reconnects: forgetting an
+ *    app asked about earlier would let it be asked about again.
  *  - A reconnect starts over: the phone app may have been updated.
  *
  * App IDs are compared as the settings list stores them
@@ -45,8 +48,7 @@
 
 class AppNameRequests {
 public:
-    /// Most apps remembered as asked about; the oldest is dropped (and may
-    /// be asked about once more).
+    /// Most apps asked about per connection; then no more until reconnect.
     static constexpr size_t kMaxAskedApps = 32;
 
     /// May the phone be asked for this app's name now?
@@ -69,9 +71,6 @@ public:
         if (!allowed(id)) {
             return;
         }
-        if (mAsked.size() >= kMaxAskedApps) {
-            mAsked.erase(mAsked.begin());
-        }
         mAsked.push_back(id);
     }
 
@@ -90,14 +89,14 @@ private:
 
     bool allowed(const std::string &id) const
     {
-        return !mFailed && !id.empty() &&
+        return !mFailed && !id.empty() && mAsked.size() < kMaxAskedApps &&
                std::find(mAsked.begin(), mAsked.end(), id) == mAsked.end();
     }
 
     std::atomic<uint32_t> mConnects {0};  ///< Connections so far (any thread)
     uint32_t mSeenConnects = 0;           ///< mConnects at the last request
     bool mFailed = false;
-    std::vector<std::string> mAsked;      ///< Answered on this connection, oldest first
+    std::vector<std::string> mAsked;      ///< Answered on this connection
 };
 
 #endif /* __APP_NAME_REQUESTS_HPP */
