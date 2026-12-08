@@ -14,6 +14,8 @@
 #include "NotificationService.hpp"
 #include "Crc/Crc32.hpp"
 
+#include <algorithm>
+
 namespace Ble
 {
 
@@ -327,6 +329,7 @@ void NotificationService::thread()
                 break;
             case EventID::EVT_ID_CONNECT:
                 mAppNameUnsupported = false;
+                mAppsWithoutName.clear();
                 break;
             case EventID::EVT_ID_DISCONNECT:
                 mChrAndrNotifyRxCRC = 0;
@@ -440,7 +443,10 @@ bool NotificationService::notifHandler(const NotifInfo &notif)
             // App display name, for the notification settings list. Asked
             // for separately and only when wanted: if the phone does not
             // answer, the notification is still shown, just without a name.
-            if (!mAppNameUnsupported && mAppNameQuery != nullptr &&
+            const bool answeredWithoutName =
+                    std::find(mAppsWithoutName.begin(), mAppsWithoutName.end(),
+                              notification->appId) != mAppsWithoutName.end();
+            if (!mAppNameUnsupported && !answeredWithoutName && mAppNameQuery != nullptr &&
                     mAppNameQuery->wantsAppName(notification->appId))
             {
                 std::array<CANS::AttrInfo, 1> nameAttrList =
@@ -453,6 +459,13 @@ bool NotificationService::notifHandler(const NotifInfo &notif)
                     LOG_WARNING("[UID: %u] Phone sent no app name; not asking again until it reconnects\n",
                             notif.uid);
                     mAppNameUnsupported = true;
+                } else if (notification->appName.empty()) {
+                    // Answered, but with no name: asking again would only
+                    // cost a round trip on every notification from this app.
+                    if (mAppsWithoutName.size() >= kMaxNoNameApps) {
+                        mAppsWithoutName.erase(mAppsWithoutName.begin());
+                    }
+                    mAppsWithoutName.push_back(notification->appId);
                 }
             }
         } else {

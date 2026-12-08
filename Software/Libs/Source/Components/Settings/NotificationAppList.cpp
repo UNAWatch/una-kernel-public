@@ -323,6 +323,19 @@ std::string capitalised(std::string_view s)
     return out;
 }
 
+/// The last bytes of s, at most n, without splitting a UTF-8 character.
+std::string utf8Tail(const std::string& s, size_t n)
+{
+    if (s.size() <= n) {
+        return s;
+    }
+    size_t start = s.size() - n;
+    while (start < s.size() && (static_cast<unsigned char>(s[start]) & 0xC0) == 0x80) {
+        ++start;
+    }
+    return s.substr(start);
+}
+
 std::string lowered(std::string s)
 {
     for (char& c : s) {
@@ -436,6 +449,12 @@ std::vector<std::string> NotificationAppList::displayNames(const std::vector<App
         }
     }
 
+    // Fit each name with a bracketed part into maxLen bytes. First shorten
+    // the name ("Averylongna… (Beta)"). If the bracketed part alone is too
+    // long, keep the name's first letter and the bracketed part's end, where
+    // long IDs that start alike differ ("A… (…qrstuvwxyzabx1)").
+    static constexpr std::string_view kEllipsis = "\xE2\x80\xA6";   // U+2026
+    static constexpr size_t kBrackets = 3;                           // " (" and ")"
     std::vector<std::string> names;
     names.reserve(apps.size());
     for (size_t i = 0; i < apps.size(); ++i) {
@@ -443,17 +462,24 @@ std::vector<std::string> NotificationAppList::displayNames(const std::vector<App
             names.push_back(bases[i]);
             continue;
         }
-        const std::string tail = " (" + extra[i] + ")";
         std::string base = bases[i];
-        if (base.size() + tail.size() > maxLen) {
-            // Shorten the name, not the part that tells it apart.
-            static constexpr std::string_view kEllipsis = "\xE2\x80\xA6";   // U+2026
-            const size_t room = (maxLen > tail.size() + kEllipsis.size())
-                              ? maxLen - tail.size() - kEllipsis.size() : 0;
-            base = normalize(base, room);
-            base += kEllipsis;
+        std::string inner = extra[i];
+        if (base.size() + kBrackets + inner.size() > maxLen) {
+            if (maxLen > kBrackets + inner.size() + kEllipsis.size()) {
+                base = normalize(base, maxLen - kBrackets - inner.size() - kEllipsis.size());
+                base += kEllipsis;
+            } else {
+                base = normalize(base, 1);
+                base += kEllipsis;
+                const size_t fixed = base.size() + kBrackets + kEllipsis.size();
+                if (maxLen <= fixed) {
+                    names.push_back(normalize(base + " (" + inner + ")", maxLen));
+                    continue;
+                }
+                inner = std::string(kEllipsis) + utf8Tail(inner, maxLen - fixed);
+            }
         }
-        names.push_back(base + tail);
+        names.push_back(base + " (" + inner + ")");
     }
     return names;
 }

@@ -2663,23 +2663,13 @@ void Backend::onNotificationAdd(std::shared_ptr<PhoneNotification> &notification
 
 bool Backend::wantsAppName(const std::string &appId)
 {
-    // Only apps the notification settings list does not have a name for,
-    // and once each until the watch restarts: some phones answer with no
-    // name, and asking again would cost a round trip per notification.
-    const std::string id = NotificationAppList::normalize(appId, NotificationAppList::kMaxIdLen);
+    // Only apps the notification settings list does not have a name for.
+    // (NotificationService does not ask again for one the phone answered
+    // with no name.)
     const NotificationAppList apps = Settings::NotificationApps::GetInstance().getSettings();
-    const NotificationAppList::App* app = apps.find(id);
-    if (app != nullptr && !app->name.empty()) {
-        return false;
-    }
-    if (std::find(mAppNamesAsked.begin(), mAppNamesAsked.end(), id) != mAppNamesAsked.end()) {
-        return false;
-    }
-    if (mAppNamesAsked.size() >= NotificationAppList::kMaxApps) {
-        mAppNamesAsked.erase(mAppNamesAsked.begin());
-    }
-    mAppNamesAsked.push_back(id);
-    return true;
+    const NotificationAppList::App* app =
+            apps.find(NotificationAppList::normalize(appId, NotificationAppList::kMaxIdLen));
+    return app == nullptr || app->name.empty();
 }
 
 void Backend::onNotificationRemove(uint32_t uid)
