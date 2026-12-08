@@ -7,15 +7,18 @@
  * ATTRIBUTE_ID_APP_NAME) in a request of its own. These are the rules for
  * when it may, kept apart from the BLE code so they can be tested on a host:
  *
+ *  - Each app is asked about at most once per connection, whatever the
+ *    answer. A name the phone sends is normally kept by the settings list,
+ *    which then stops wanting one; but the phone may send no name, and the
+ *    list may not be able to keep the app (it is full of switched-off
+ *    apps). Without this rule either would cost a round trip on every
+ *    notification from that app.
  *  - A request the phone does not answer stalls the notification for the
  *    request timeout, so after one failure no more are sent until the phone
  *    reconnects.
- *  - A phone may answer with no name. Such an app is not asked about again
- *    until the phone reconnects, or every notification from it would cost a
- *    round trip.
  *  - A reconnect starts over: the phone app may have been updated.
  *
- * IDs and names are compared as the settings list stores them
+ * App IDs are compared as the settings list stores them
  * (NotificationAppList::normalize). An app whose ID is empty that way is
  * never asked about: the list does not keep it, so it would never get a name.
  *
@@ -42,8 +45,9 @@
 
 class AppNameRequests {
 public:
-    /// Most apps remembered as answered with no name; the oldest is dropped.
-    static constexpr size_t kMaxNoNameApps = 32;
+    /// Most apps remembered as asked about; the oldest is dropped (and may
+    /// be asked about once more).
+    static constexpr size_t kMaxAskedApps = 32;
 
     /// May the phone be asked for this app's name now?
     bool mayAsk(std::string_view appId)
@@ -53,24 +57,22 @@ public:
         if (connects != mSeenConnects) {
             mSeenConnects = connects;
             mFailed = false;
-            mNoName.clear();
+            mAsked.clear();
         }
         return allowed(normalizeId(appId));
     }
 
-    /// The phone answered the request; name may be empty.
-    void onAnswered(std::string_view appId, std::string_view name)
+    /// The phone answered the request, with or without a name.
+    void onAnswered(std::string_view appId)
     {
         const std::string id = normalizeId(appId);
-        // A name the settings list would store as empty counts as no name.
-        if (!NotificationAppList::normalize(name, NotificationAppList::kMaxNameLen).empty() ||
-                !allowed(id)) {
+        if (!allowed(id)) {
             return;
         }
-        if (mNoName.size() >= kMaxNoNameApps) {
-            mNoName.erase(mNoName.begin());
+        if (mAsked.size() >= kMaxAskedApps) {
+            mAsked.erase(mAsked.begin());
         }
-        mNoName.push_back(id);
+        mAsked.push_back(id);
     }
 
     /// The phone did not answer the request.
@@ -89,13 +91,13 @@ private:
     bool allowed(const std::string &id) const
     {
         return !mFailed && !id.empty() &&
-               std::find(mNoName.begin(), mNoName.end(), id) == mNoName.end();
+               std::find(mAsked.begin(), mAsked.end(), id) == mAsked.end();
     }
 
     std::atomic<uint32_t> mConnects {0};  ///< Connections so far (any thread)
     uint32_t mSeenConnects = 0;           ///< mConnects at the last request
     bool mFailed = false;
-    std::vector<std::string> mNoName;     ///< Answered with no name, oldest first
+    std::vector<std::string> mAsked;      ///< Answered on this connection, oldest first
 };
 
 #endif /* __APP_NAME_REQUESTS_HPP */
