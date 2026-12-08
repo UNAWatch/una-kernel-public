@@ -15,8 +15,15 @@
  *    round trip.
  *  - A reconnect starts over: the phone app may have been updated.
  *
+ * IDs and names are compared as the settings list stores them
+ * (NotificationAppList::normalize). An app whose ID is empty that way is
+ * never asked about: the list does not keep it, so it would never get a name.
+ *
  * Whether a name is wanted at all (the settings list has none for the app)
  * is decided elsewhere (NotificationService::AppNameQuery).
+ *
+ * Threads: onConnect() may be called from any thread. Everything else must
+ * be called from one thread (the notification thread).
  ******************************************************************************
  */
 
@@ -24,10 +31,14 @@
 #define __APP_NAME_REQUESTS_HPP
 
 #include <algorithm>
+#include <atomic>
 #include <cstddef>
+#include <cstdint>
 #include <string>
 #include <string_view>
 #include <vector>
+
+#include "NotificationAppList.hpp"
 
 class AppNameRequests {
 public:
@@ -35,37 +46,56 @@ public:
     static constexpr size_t kMaxNoNameApps = 32;
 
     /// May the phone be asked for this app's name now?
-    bool mayAsk(std::string_view appId) const
+    bool mayAsk(std::string_view appId)
     {
-        return !mFailed &&
-               std::find(mNoName.begin(), mNoName.end(), appId) == mNoName.end();
+        // Start over if the phone connected since the last request.
+        const uint32_t connects = mConnects.load(std::memory_order_acquire);
+        if (connects != mSeenConnects) {
+            mSeenConnects = connects;
+            mFailed = false;
+            mNoName.clear();
+        }
+        return allowed(normalizeId(appId));
     }
 
     /// The phone answered the request; name may be empty.
     void onAnswered(std::string_view appId, std::string_view name)
     {
-        if (!name.empty() || appId.empty() || !mayAsk(appId)) {
+        const std::string id = normalizeId(appId);
+        // A name the settings list would store as empty counts as no name.
+        if (!NotificationAppList::normalize(name, NotificationAppList::kMaxNameLen).empty() ||
+                !allowed(id)) {
             return;
         }
         if (mNoName.size() >= kMaxNoNameApps) {
             mNoName.erase(mNoName.begin());
         }
-        mNoName.emplace_back(appId);
+        mNoName.push_back(id);
     }
 
     /// The phone did not answer the request.
     void onFailed() { mFailed = true; }
 
-    /// The phone connected (again): forget everything.
-    void onConnect()
-    {
-        mFailed = false;
-        mNoName.clear();
-    }
+    /// The phone connected (again): forget everything before the next
+    /// request. Safe to call from any thread, and never lost.
+    void onConnect() { mConnects.fetch_add(1, std::memory_order_release); }
 
 private:
+    static std::string normalizeId(std::string_view appId)
+    {
+        return NotificationAppList::normalize(appId, NotificationAppList::kMaxIdLen);
+    }
+
+    bool allowed(const std::string &id) const
+    {
+        return !mFailed && !id.empty() &&
+               std::find(mNoName.begin(), mNoName.end(), id) == mNoName.end();
+    }
+
+    std::atomic<uint32_t> mConnects {0};  ///< Connections so far (any thread)
+    uint32_t mSeenConnects = 0;           ///< mConnects at the last request
     bool mFailed = false;
-    std::vector<std::string> mNoName;   ///< Answered with no name, oldest first
+    std::vector<std::string> mNoName;     ///< Answered with no name, oldest first
 };
 
 #endif /* __APP_NAME_REQUESTS_HPP */
