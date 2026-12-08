@@ -88,3 +88,52 @@ TEST(AppNameRequests, RemembersAtMostTheNewestAppsWithNoName)
         EXPECT_FALSE(requests.mayAsk("com.app" + std::to_string(i))) << i;
     }
 }
+
+TEST(AppNameRequests, TreatsANameTheListWouldStoreAsEmptyAsNoName)
+{
+    // The settings list drops quotes, backslashes and control characters, so
+    // a name made only of those would leave the app nameless there.
+    AppNameRequests requests;
+    requests.onAnswered("com.whatsapp", "\"\\\"");
+    EXPECT_FALSE(requests.mayAsk("com.whatsapp"));
+    requests.onAnswered("com.slack", "\t\n");
+    EXPECT_FALSE(requests.mayAsk("com.slack"));
+}
+
+TEST(AppNameRequests, ComparesAppIdsAsTheListStoresThem)
+{
+    AppNameRequests requests;
+    requests.onAnswered("com.\"whatsapp\"", "");
+    EXPECT_FALSE(requests.mayAsk("com.whatsapp"));
+}
+
+TEST(AppNameRequests, NeverAsksAboutAnEmptyAppId)
+{
+    // The list does not keep an app with no ID, so it would never get a name.
+    AppNameRequests requests;
+    EXPECT_FALSE(requests.mayAsk(""));
+    EXPECT_FALSE(requests.mayAsk("\"\""));
+}
+
+TEST(AppNameRequests, AReconnectDuringARequestAppliesFromTheNextRequest)
+{
+    // The phone reconnects while a request is under way and then fails it:
+    // the failure belongs to the old link, so the next request still goes out.
+    AppNameRequests requests;
+    ASSERT_TRUE(requests.mayAsk("com.whatsapp"));
+    requests.onConnect();
+    requests.onFailed();
+    EXPECT_TRUE(requests.mayAsk("com.whatsapp"));
+}
+
+TEST(AppNameRequests, SeveralReconnectsActLikeOne)
+{
+    AppNameRequests requests;
+    requests.onAnswered("com.whatsapp", "");
+    requests.onConnect();
+    requests.onConnect();
+    requests.onConnect();
+    EXPECT_TRUE(requests.mayAsk("com.whatsapp"));
+    requests.onAnswered("com.whatsapp", "");
+    EXPECT_FALSE(requests.mayAsk("com.whatsapp"));
+}
