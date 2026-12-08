@@ -79,8 +79,15 @@ public:
      */
     bool recordSeen(std::string_view appId, std::string_view name, uint32_t now);
 
-    /// Switch an app on or off. Returns true if that changed anything.
-    bool setAllowed(std::string_view appId, bool allowed);
+    /**
+     * @brief   Switch an app on or off.
+     * @note    Switching off an app that is not in the list adds it, switched
+     *          off: it may have been dropped to make room while the settings
+     *          screen still showed it.
+     * @param   now     Current UTC time in seconds, recorded if the app is added.
+     * @return  true if that changed anything.
+     */
+    bool setAllowed(std::string_view appId, bool allowed, uint32_t now = 0);
 
     /// Remove an app from the list. Returns true if it was there.
     bool forget(std::string_view appId);
@@ -133,8 +140,13 @@ public:
      *          the same (case ignored) get the part of their ID that tells
      *          them apart added in brackets: "com.acme.tracker" and
      *          "com.acme.notes" give "Acme (Tracker)" and "Acme (Notes)".
+     *          If that still leaves two the same, the full ID is used.
+     * @param   maxLen  Longest name, in bytes. A longer name with a part in
+     *          brackets is shortened before the brackets ("Averylongna… (Beta)")
+     *          so the part that tells it apart is kept.
      */
-    static std::vector<std::string> displayNames(const std::vector<App>& apps);
+    static std::vector<std::string> displayNames(const std::vector<App>& apps,
+                                                 size_t maxLen = SIZE_MAX);
 
     /// The built-in name for a common app ID, or nullptr.
     static const char* knownName(std::string_view appId);

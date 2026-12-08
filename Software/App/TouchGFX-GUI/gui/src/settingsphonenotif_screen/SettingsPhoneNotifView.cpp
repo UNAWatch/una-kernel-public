@@ -55,7 +55,9 @@ void SettingsPhoneNotifView::setApps(const NotificationAppList& apps)
     mApps = apps;
     // A to Z; if the menu cannot hold them all, the most recently seen.
     mApps.apps = apps.sortedForDisplay(kMaxAppRows);
-    mLabels = NotificationAppList::displayNames(mApps.apps);
+    // A UTF-8 byte is never more than one character, so names that fit in
+    // kLabelLen - 1 bytes keep their bracketed part in the row's buffer.
+    mLabels = NotificationAppList::displayNames(mApps.apps, kLabelLen - 1);
 
     showAllApps();
     for (uint16_t i = 0; i < mApps.apps.size(); ++i) {

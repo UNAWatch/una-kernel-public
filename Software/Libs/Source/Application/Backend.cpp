@@ -1901,9 +1901,13 @@ bool Backend::getNotificationApps(NotificationAppList &out)
 
 void Backend::guiHandler(const G2BEvent::NotificationAllApps &evt)
 {
-    Settings::NotificationApps::GetInstance().updateSettings([&](NotificationAppList &apps) {
-        apps.allApps = evt.on;
-    });
+    if (!Settings::NotificationApps::GetInstance().updateSettings([&](NotificationAppList &apps) {
+            apps.allApps = evt.on;
+        })) {
+        // The saved setting stays as it was; the screen shows it when reopened.
+        LOG_WARNING("could not save notifications from all apps\n");
+        return;
+    }
     LOG_INFO("notifications from all apps %s\n", evt.on ? "on" : "off");
 }
 
@@ -1911,9 +1915,15 @@ void Backend::guiHandler(const G2BEvent::NotificationAppSet &evt)
 {
     // The id comes from a fixed-size buffer: bound it before use.
     const std::string_view id(evt.id, strnlen(evt.id, sizeof(evt.id)));
-    Settings::NotificationApps::GetInstance().updateSettings([&](NotificationAppList &apps) {
-        apps.setAllowed(id, evt.on);
-    });
+    // An app switched off is added back if it was dropped to make room
+    // while the screen was open (setAllowed).
+    const uint32_t now = static_cast<uint32_t>(std::time(nullptr));
+    if (!Settings::NotificationApps::GetInstance().updateSettings([&](NotificationAppList &apps) {
+            apps.setAllowed(id, evt.on, now);
+        })) {
+        LOG_WARNING("could not save notifications from %.*s\n", (int)id.size(), id.data());
+        return;
+    }
     LOG_INFO("notifications from %.*s %s\n", (int)id.size(), id.data(), evt.on ? "on" : "off");
 }
 
@@ -2653,11 +2663,23 @@ void Backend::onNotificationAdd(std::shared_ptr<PhoneNotification> &notification
 
 bool Backend::wantsAppName(const std::string &appId)
 {
-    // Only apps the notification settings list does not have a name for.
+    // Only apps the notification settings list does not have a name for,
+    // and once each until the watch restarts: some phones answer with no
+    // name, and asking again would cost a round trip per notification.
+    const std::string id = NotificationAppList::normalize(appId, NotificationAppList::kMaxIdLen);
     const NotificationAppList apps = Settings::NotificationApps::GetInstance().getSettings();
-    const NotificationAppList::App* app =
-            apps.find(NotificationAppList::normalize(appId, NotificationAppList::kMaxIdLen));
-    return app == nullptr || app->name.empty();
+    const NotificationAppList::App* app = apps.find(id);
+    if (app != nullptr && !app->name.empty()) {
+        return false;
+    }
+    if (std::find(mAppNamesAsked.begin(), mAppNamesAsked.end(), id) != mAppNamesAsked.end()) {
+        return false;
+    }
+    if (mAppNamesAsked.size() >= NotificationAppList::kMaxApps) {
+        mAppNamesAsked.erase(mAppNamesAsked.begin());
+    }
+    mAppNamesAsked.push_back(id);
+    return true;
 }
 
 void Backend::onNotificationRemove(uint32_t uid)

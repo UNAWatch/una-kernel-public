@@ -547,6 +547,10 @@ private:
      virtual void onNotificationRemove(uint32_t uid) override;
      virtual void onNotificationRemoveAll() override;
      virtual bool wantsAppName(const std::string &appId) override;
+     /// Apps whose name was asked for since the watch started (most recent
+     /// last, at most NotificationAppList::kMaxApps): a phone that answers
+     /// with no name is not asked again on every notification.
+     std::vector<std::string> mAppNamesAsked;
      // BLE Media (Now Playing)
      virtual void onNowPlaying(const std::shared_ptr<NowPlaying> &nowPlaying) override;
      // BLE CustomCommandService
