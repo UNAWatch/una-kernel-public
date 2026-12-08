@@ -31,9 +31,9 @@ public:
     void setTipTypedTextId(TypedTextId msgIdType);
 
     /// How text too wide for the row is handled (default: not wrapped).
-    /// With wrapping, the text is centred vertically and never taller than
-    /// the row; WIDE_TEXT_WORDWRAP_ELLIPSIS ends cut-off text with "…" in fonts
-    /// that have it.
+    /// With wrapping, the text is centred vertically and takes at most two
+    /// lines; the *_ELLIPSIS actions end cut-off text with "…" in fonts that
+    /// have it.
     void setMsgWideTextAction(touchgfx::WideTextAction action);
 
     /// Width of the text beside the switch when it wraps: it stops short of
