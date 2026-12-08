@@ -2324,6 +2324,11 @@
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/Shared/WatchSettingsAccessories.hpp</locationURI>
 		</link>
 		<link>
+			<name>Libs/Header/Components/Shared/AppNameRequests.hpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/Shared/AppNameRequests.hpp</locationURI>
+		</link>
+		<link>
 			<name>Libs/Header/Components/Shared/NotificationAppList.hpp</name>
 			<type>1</type>
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/Shared/NotificationAppList.hpp</locationURI>
