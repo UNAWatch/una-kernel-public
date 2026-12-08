@@ -544,3 +544,53 @@ TEST(NotificationAppList, DisplayNamesShortenTheNameNotTheBrackets)
         EXPECT_LE(name.size(), 31u);   // the two long ones are exactly 31
     }
 }
+
+namespace
+{
+/// The names of two apps whose IDs differ only at the end, with the row's limit.
+void expectLongIdsStayApart(const std::string& idA, const std::string& idB,
+                            const std::string& endA, const std::string& endB)
+{
+    const std::vector<NotificationAppList::App> apps = {
+        seenApp(idA, "", 1),
+        seenApp(idB, "", 2),
+    };
+    const std::vector<std::string> names = NotificationAppList::displayNames(apps, 31);
+    ASSERT_EQ(names.size(), 2u);
+    EXPECT_NE(names[0], names[1]);
+    for (const std::string& name : names) {
+        EXPECT_LE(name.size(), 31u) << name;
+    }
+    EXPECT_EQ(names[0].substr(names[0].size() - endA.size()), endA) << names[0];
+    EXPECT_EQ(names[1].substr(names[1].size() - endB.size()), endB) << names[1];
+}
+} // namespace
+
+TEST(NotificationAppList, DisplayNamesKeepTheEndOfALongBracketedPart)
+{
+    expectLongIdsStayApart("com.acme.abcdefghijklmnopqrstuvwxyzabx1",
+                           "com.acme.abcdefghijklmnopqrstuvwxyzabx2", "x1)", "x2)");
+    expectLongIdsStayApart("com.acme.abcdefghijklmnopqrstuvwxyzabcdefg1",
+                           "com.acme.abcdefghijklmnopqrstuvwxyzabcdefg2", "g1)", "g2)");
+}
+
+TEST(NotificationAppList, DisplayNamesKeepTheEndOfALongFullId)
+{
+    // The bracketed parts would both be "Tracker", so the full IDs are used,
+    // and they only differ near the end.
+    expectLongIdsStayApart("com.acme.abcdefghijklmnopqrstuv.tracker",
+                           "com.acme.abcdefghijklmnopqrstuv.android.tracker",
+                           "uv.tracker)", "android.tracker)");
+}
+
+TEST(NotificationAppList, DisplayNamesShowAShortLongBracketedPartWhole)
+{
+    // Room for the start of the name and the whole bracketed part.
+    const std::vector<NotificationAppList::App> apps = {
+        seenApp("com.averylongmakername.alpha", "", 1),
+        seenApp("com.averylongmakername.beta", "", 2),
+    };
+    EXPECT_EQ(NotificationAppList::displayNames(apps, 20),
+              (std::vector<std::string>{"Averylong\xE2\x80\xA6 (Alpha)", "Averylongm\xE2\x80\xA6 (Beta)"}));
+}
+

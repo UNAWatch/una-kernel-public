@@ -141,9 +141,10 @@ public:
      *          them apart added in brackets: "com.acme.tracker" and
      *          "com.acme.notes" give "Acme (Tracker)" and "Acme (Notes)".
      *          If that still leaves two the same, the full ID is used.
-     * @param   maxLen  Longest name, in bytes. A longer name with a part in
-     *          brackets is shortened before the brackets ("Averylongna… (Beta)")
-     *          so the part that tells it apart is kept.
+     * @param   maxLen  Longest name with a part in brackets, in bytes. The name
+     *          is shortened before the brackets ("Averylongna… (Beta)") so the
+     *          part that tells it apart is kept; if that part alone is too long,
+     *          its end is kept ("A… (…qrstuvwxyzabx1)").
      */
     static std::vector<std::string> displayNames(const std::vector<App>& apps,
                                                  size_t maxLen = SIZE_MAX);
