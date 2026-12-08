@@ -483,9 +483,9 @@ bool NotificationService::notifHandler(const NotifInfo &notif)
                     notif.uid);
             mAppNameRequests.onFailed();
         } else {
-            // An empty name is remembered, so this app is not asked about
-            // on every notification.
-            mAppNameRequests.onAnswered(notification->appId, notification->appName);
+            // Not asked about again on this connection, even if the answer
+            // had no name or the settings list cannot keep the app.
+            mAppNameRequests.onAnswered(notification->appId);
         }
     }
 

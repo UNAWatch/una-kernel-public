@@ -18,27 +18,33 @@ TEST(AppNameRequests, AsksAboutAnyAppAtFirst)
     EXPECT_TRUE(requests.mayAsk("com.slack"));
 }
 
-TEST(AppNameRequests, KeepsAskingAboutAppsThatGotAName)
-{
-    // A named app is not asked about again, but by the settings list (it has
-    // a name now), not by these rules.
-    AppNameRequests requests;
-    requests.onAnswered("com.whatsapp", "WhatsApp");
-    EXPECT_TRUE(requests.mayAsk("com.whatsapp"));
-}
-
-TEST(AppNameRequests, DoesNotAskAgainAboutAnAppAnsweredWithNoName)
+TEST(AppNameRequests, DoesNotAskAgainAboutAnAppThatGotAName)
 {
     AppNameRequests requests;
-    requests.onAnswered("com.whatsapp", "");
+    requests.onAnswered("com.whatsapp");
     EXPECT_FALSE(requests.mayAsk("com.whatsapp"));
     EXPECT_TRUE(requests.mayAsk("com.slack"));
 }
 
-TEST(AppNameRequests, AsksAgainAboutAnAppAnsweredWithNoNameAfterAReconnect)
+TEST(AppNameRequests, AnAppTheListCannotKeepIsAskedAboutOnce)
+{
+    // The settings list is full of switched-off apps, so it cannot keep a new
+    // app and keeps wanting its name. The phone is still asked only once.
+    AppNameRequests requests;
+    int sent = 0;
+    for (int notification = 0; notification < 5; ++notification) {
+        if (requests.mayAsk("com.newapp")) {
+            ++sent;
+            requests.onAnswered("com.newapp");
+        }
+    }
+    EXPECT_EQ(sent, 1);
+}
+
+TEST(AppNameRequests, AsksAgainAboutAnAnsweredAppAfterAReconnect)
 {
     AppNameRequests requests;
-    requests.onAnswered("com.whatsapp", "");
+    requests.onAnswered("com.whatsapp");
     requests.onConnect();
     EXPECT_TRUE(requests.mayAsk("com.whatsapp"));
 }
@@ -65,45 +71,33 @@ TEST(AppNameRequests, AsksAgainAfterAFailedRequestAndAReconnect)
     EXPECT_TRUE(requests.mayAsk("com.slack"));
 }
 
-TEST(AppNameRequests, AFailedRequestIsNotRememberedAsNoName)
+TEST(AppNameRequests, AFailedRequestIsNotRememberedAsAnswered)
 {
-    // Only an answer with no name marks the app; a failure stops all
-    // requests until reconnect and then leaves no trace.
+    // A failure stops all requests until reconnect and then leaves no trace.
     AppNameRequests requests;
     requests.onFailed();
-    requests.onAnswered("com.whatsapp", "");    // ignored while failed
+    requests.onAnswered("com.whatsapp");    // ignored while failed
     requests.onConnect();
     EXPECT_TRUE(requests.mayAsk("com.whatsapp"));
 }
 
-TEST(AppNameRequests, RemembersAtMostTheNewestAppsWithNoName)
+TEST(AppNameRequests, RemembersAtMostTheNewestAnsweredApps)
 {
     AppNameRequests requests;
-    for (size_t i = 0; i <= AppNameRequests::kMaxNoNameApps; ++i) {
-        requests.onAnswered("com.app" + std::to_string(i), "");
+    for (size_t i = 0; i <= AppNameRequests::kMaxAskedApps; ++i) {
+        requests.onAnswered("com.app" + std::to_string(i));
     }
     // The oldest was dropped, so it may be asked about once more.
     EXPECT_TRUE(requests.mayAsk("com.app0"));
-    for (size_t i = 1; i <= AppNameRequests::kMaxNoNameApps; ++i) {
+    for (size_t i = 1; i <= AppNameRequests::kMaxAskedApps; ++i) {
         EXPECT_FALSE(requests.mayAsk("com.app" + std::to_string(i))) << i;
     }
-}
-
-TEST(AppNameRequests, TreatsANameTheListWouldStoreAsEmptyAsNoName)
-{
-    // The settings list drops quotes, backslashes and control characters, so
-    // a name made only of those would leave the app nameless there.
-    AppNameRequests requests;
-    requests.onAnswered("com.whatsapp", "\"\\\"");
-    EXPECT_FALSE(requests.mayAsk("com.whatsapp"));
-    requests.onAnswered("com.slack", "\t\n");
-    EXPECT_FALSE(requests.mayAsk("com.slack"));
 }
 
 TEST(AppNameRequests, ComparesAppIdsAsTheListStoresThem)
 {
     AppNameRequests requests;
-    requests.onAnswered("com.\"whatsapp\"", "");
+    requests.onAnswered("com.\"whatsapp\"");
     EXPECT_FALSE(requests.mayAsk("com.whatsapp"));
 }
 
@@ -129,11 +123,11 @@ TEST(AppNameRequests, AReconnectDuringARequestAppliesFromTheNextRequest)
 TEST(AppNameRequests, SeveralReconnectsActLikeOne)
 {
     AppNameRequests requests;
-    requests.onAnswered("com.whatsapp", "");
+    requests.onAnswered("com.whatsapp");
     requests.onConnect();
     requests.onConnect();
     requests.onConnect();
     EXPECT_TRUE(requests.mayAsk("com.whatsapp"));
-    requests.onAnswered("com.whatsapp", "");
+    requests.onAnswered("com.whatsapp");
     EXPECT_FALSE(requests.mayAsk("com.whatsapp"));
 }
