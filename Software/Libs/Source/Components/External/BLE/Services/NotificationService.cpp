@@ -326,6 +326,7 @@ void NotificationService::thread()
             }
                 break;
             case EventID::EVT_ID_CONNECT:
+                mAppNameUnsupported = false;
                 break;
             case EventID::EVT_ID_DISCONNECT:
                 mChrAndrNotifyRxCRC = 0;
@@ -411,7 +412,7 @@ bool NotificationService::notifHandler(const NotifInfo &notif)
 
         std::array<CANS::AttrInfo, 6> baseAttrList =
         {{
-            {CANS::AttributeID::ATTRIBUTE_ID_APP_ID, 32, {}},
+            {CANS::AttributeID::ATTRIBUTE_ID_APP_ID, 64, {}},
             {CANS::AttributeID::ATTRIBUTE_ID_TITLE, 255, {}},
             {CANS::AttributeID::ATTRIBUTE_ID_SUBTITLE, 255, {}},
             {CANS::AttributeID::ATTRIBUTE_ID_TIMESTAMP, 16, {}},
@@ -434,6 +435,25 @@ bool NotificationService::notifHandler(const NotifInfo &notif)
             {
                 LOG_ERROR("[UID: %u] Unable to retrieve message content\n", notif.uid);
                 return false;
+            }
+
+            // App display name, for the notification settings list. Asked
+            // for separately and only when wanted: if the phone does not
+            // answer, the notification is still shown, just without a name.
+            if (!mAppNameUnsupported && mAppNameQuery != nullptr &&
+                    mAppNameQuery->wantsAppName(notification->appId))
+            {
+                std::array<CANS::AttrInfo, 1> nameAttrList =
+                {{
+                    {CANS::AttributeID::ATTRIBUTE_ID_APP_NAME, 32, {}}
+                }};
+                if (!androidFetchAttr(nameAttrList.data(), nameAttrList.size(),
+                        notification))
+                {
+                    LOG_WARNING("[UID: %u] Phone sent no app name; not asking again until it reconnects\n",
+                            notif.uid);
+                    mAppNameUnsupported = true;
+                }
             }
         } else {
             return false;
@@ -617,6 +637,7 @@ bool NotificationService::androidFetchAttr(CANS::AttrInfo *attrs,
                 notification->appId = attr.strv;
                 break;
             case CANS::ATTRIBUTE_ID_APP_NAME:
+                notification->appName = attr.strv;
                 break;
             case CANS::ATTRIBUTE_ID_TIMESTAMP:
                 notification->timestamp = CANS::ConvertDateToTm(attr.strv.data(),

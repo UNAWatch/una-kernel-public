@@ -2214,6 +2214,11 @@
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/Settings/SettingsAccessories.hpp</locationURI>
 		</link>
 		<link>
+			<name>Libs/Header/Components/Settings/SettingsNotificationApps.hpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/Settings/SettingsNotificationApps.hpp</locationURI>
+		</link>
+		<link>
 			<name>Libs/Header/Components/Settings/SettingsDebugManager.hpp</name>
 			<type>1</type>
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/Settings/SettingsDebugManager.hpp</locationURI>
@@ -2317,6 +2322,11 @@
 			<name>Libs/Header/Components/Shared/WatchSettingsAccessories.hpp</name>
 			<type>1</type>
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/Shared/WatchSettingsAccessories.hpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Header/Components/Shared/NotificationAppList.hpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/Shared/NotificationAppList.hpp</locationURI>
 		</link>
 		<link>
 			<name>Libs/Header/Components/Shared/WatchSettingsDebug.hpp</name>
@@ -3167,6 +3177,16 @@
 			<name>Libs/Source/Components/Settings/SettingsAccessories.cpp</name>
 			<type>1</type>
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/Settings/SettingsAccessories.cpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Source/Components/Settings/NotificationAppList.cpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/Settings/NotificationAppList.cpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Source/Components/Settings/SettingsNotificationApps.cpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/Settings/SettingsNotificationApps.cpp</locationURI>
 		</link>
 		<link>
 			<name>Libs/Source/Components/Settings/SettingsDebugManager.cpp</name>
