@@ -81,17 +81,42 @@ TEST(AppNameRequests, AFailedRequestIsNotRememberedAsAnswered)
     EXPECT_TRUE(requests.mayAsk("com.whatsapp"));
 }
 
-TEST(AppNameRequests, RemembersAtMostTheNewestAnsweredApps)
+TEST(AppNameRequests, StopsAskingOnceTheMostAppsWereAskedAbout)
 {
     AppNameRequests requests;
-    for (size_t i = 0; i <= AppNameRequests::kMaxAskedApps; ++i) {
-        requests.onAnswered("com.app" + std::to_string(i));
+    for (size_t i = 0; i < AppNameRequests::kMaxAskedApps; ++i) {
+        const std::string id = "com.app" + std::to_string(i);
+        ASSERT_TRUE(requests.mayAsk(id)) << i;
+        requests.onAnswered(id);
     }
-    // The oldest was dropped, so it may be asked about once more.
+    // Full: no new app is asked about, and none asked about is forgotten.
+    EXPECT_FALSE(requests.mayAsk("com.another"));
+    EXPECT_FALSE(requests.mayAsk("com.app0"));
+
+    requests.onConnect();
+    EXPECT_TRUE(requests.mayAsk("com.another"));
     EXPECT_TRUE(requests.mayAsk("com.app0"));
-    for (size_t i = 1; i <= AppNameRequests::kMaxAskedApps; ++i) {
-        EXPECT_FALSE(requests.mayAsk("com.app" + std::to_string(i))) << i;
+}
+
+TEST(AppNameRequests, AppsInRotationAreAskedAboutOnceEvenPastTheLimit)
+{
+    // More apps than the limit keep wanting a name (answered with none, or
+    // the list cannot keep them) and notify in turn, twice round: only the
+    // first round sends requests, and only up to the limit.
+    AppNameRequests requests;
+    const size_t apps = AppNameRequests::kMaxAskedApps + 1;
+    size_t sent[2] = {0, 0};
+    for (int round = 0; round < 2; ++round) {
+        for (size_t i = 0; i < apps; ++i) {
+            const std::string id = "com.app" + std::to_string(i);
+            if (requests.mayAsk(id)) {
+                ++sent[round];
+                requests.onAnswered(id);
+            }
+        }
     }
+    EXPECT_EQ(sent[0], AppNameRequests::kMaxAskedApps);
+    EXPECT_EQ(sent[1], 0u);
 }
 
 TEST(AppNameRequests, ComparesAppIdsAsTheListStoresThem)
