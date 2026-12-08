@@ -42,6 +42,19 @@ public:
     };
 
     /**
+     * @brief   Decides whether to ask the phone for an app's display name.
+     * @note    Called on the notification thread. Asking costs an extra
+     *          round trip per notification, so answer yes only for apps
+     *          whose name is not known yet.
+     */
+    class AppNameQuery {
+    public:
+        virtual bool wantsAppName(const std::string &appId) = 0;
+    protected:
+        virtual ~AppNameQuery() = default;
+    };
+
+    /**
      * @brief   Constructor.
      * @param   ble: BLE instance.
      */
@@ -57,6 +70,9 @@ public:
     void attachCallback(Callback *pCallback);
 
     void detachCallback(Callback *pCallback);
+
+    /// Set who decides when to fetch Android app names; nullptr for never.
+    void setAppNameQuery(AppNameQuery *pQuery) { mAppNameQuery = pQuery; }
 
     bool positiveAction(const std::shared_ptr<PhoneNotification> &notification);
 
@@ -75,6 +91,12 @@ private:
     bool mPhoneNotificationEnabled = false;
 
     uint32_t mChrAndrNotifyRxCRC = 0;
+
+    AppNameQuery *mAppNameQuery = nullptr;
+
+    /// Set when the phone did not answer an app-name request, so no more are
+    /// sent until it reconnects (each unanswered one stalls for skTimeout).
+    bool mAppNameUnsupported = false;
 
     /// Observer for callbacks.
     Observer::Holder<NotificationService::Callback, 5> mObserver;

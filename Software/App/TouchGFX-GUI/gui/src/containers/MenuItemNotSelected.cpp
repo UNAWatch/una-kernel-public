@@ -1,9 +1,19 @@
 #include <gui/containers/MenuItemNotSelected.hpp>
 #include <texts/TextKeysAndLanguages.hpp>
+#include <gui/common/GuiConfig.hpp>
+
+namespace
+{
+constexpr int16_t kDividerInset     = 30;  // keeps the line clear of the round edge
+constexpr int16_t kDividerThickness = 2;
+constexpr int16_t kEdgeInset        = 36;  // keeps one-line text clear of the round edge
+}
 
 MenuItemNotSelected::MenuItemNotSelected()
 {
-
+    // The designer's text height, read here because the wheel copies rows
+    // (and lays them out) before initialize() runs.
+    mTextHeight = text.getHeight();
 }
 
 void MenuItemNotSelected::initialize()
@@ -14,6 +24,27 @@ void MenuItemNotSelected::initialize()
     mMsgIdType = text.getTypedText().getId();
     mMsgIdTipType = textTip.getTypedText().getId();
     mTipColor = textTip.getColor();
+
+    const int16_t lineWidth = getWidth() - 2 * kDividerInset;
+    lineAbove.setPosition(kDividerInset, 0, lineWidth, kDividerThickness);
+    lineBelow.setPosition(kDividerInset, getHeight() - kDividerThickness, lineWidth, kDividerThickness);
+    lineAbove.setColor(Gui::Config::Color::GRAY);
+    lineBelow.setColor(Gui::Config::Color::GRAY);
+    lineAbove.setVisible(false);
+    lineBelow.setVisible(false);
+    add(lineAbove);
+    add(lineBelow);
+}
+
+void MenuItemNotSelected::setMsgWideTextAction(touchgfx::WideTextAction action)
+{
+    mWideText = action;
+}
+
+void MenuItemNotSelected::setDividers(bool above, bool below)
+{
+    mDividerAbove = above;
+    mDividerBelow = below;
 }
 
 void MenuItemNotSelected::config(TypedTextId msgId)
@@ -51,6 +82,17 @@ void MenuItemNotSelected::configTip(TypedTextId msgId, touchgfx::Unicode::Unicod
     if (msgTip != nullptr) {
         Unicode::snprintf(textTipBuffer, TEXTTIP_SIZE, "%s", msgTip);
     }
+    mStyle = STYLE_TIP;
+}
+
+void MenuItemNotSelected::configTip(touchgfx::Unicode::UnicodeChar *msg, TypedTextId msgIdTip)
+{
+    reset();
+
+    if (msg != nullptr) {
+        Unicode::snprintf(textBuffer, TEXT_SIZE, "%s", msg);
+    }
+    mMsgIdTip = msgIdTip;
     mStyle = STYLE_TIP;
 }
 
@@ -104,6 +146,10 @@ void MenuItemNotSelected::reset()
     mMsgIdTipType = T_TMP_ITALIC_18;
     textTipBuffer[0] = 0;
 
+    mWideText = touchgfx::WIDE_TEXT_NONE;
+
+    mDividerAbove = false;
+    mDividerBelow = false;
 
     mIconId = BITMAP_INVALID;
 }
@@ -137,6 +183,9 @@ void MenuItemNotSelected::updStyle()
 
     textTip.setColor(mTipColor);
 
+    text.setWideTextAction(mWideText);
+    text.setHeight(mTextHeight);
+
     switch (mStyle) {
         case STYLE_SIMPLE:
             text.setVisible(true);
@@ -147,8 +196,14 @@ void MenuItemNotSelected::updStyle()
             break;
         case STYLE_TIP:
             text.setVisible(true);
-            text.setWidth(getWidth());
-            text.setX(0);
+            if (mWideText == touchgfx::WIDE_TEXT_NONE) {
+                text.setWidth(getWidth());
+                text.setX(0);
+            } else {
+                text.setWidth(getWidth() - 2 * kEdgeInset);
+                text.setX(kEdgeInset);
+                text.setHeight(text.getTypedText().getFont()->getHeight());   // one line
+            }
             textTip.setVisible(true);
             icon.setVisible(false);
             break;
@@ -163,9 +218,14 @@ void MenuItemNotSelected::updStyle()
             break;
     };
 
+    lineAbove.setVisible(mDividerAbove);
+    lineBelow.setVisible(mDividerBelow);
+
     text.invalidate();
     textTip.invalidate();
     icon.invalidate();
+    lineAbove.invalidate();
+    lineBelow.invalidate();
 }
 
 
@@ -183,6 +243,9 @@ MenuItemNotSelected &MenuItemNotSelected::operator=(const MenuItemNotSelected &o
         mMsgIdTipType = other.mMsgIdTipType;
         Unicode::strncpy(textTipBuffer, other.textTipBuffer, TEXTTIP_SIZE);
         mTipColor = other.mTipColor;
+        mDividerAbove = other.mDividerAbove;
+        mDividerBelow = other.mDividerBelow;
+        mWideText = other.mWideText;
 
         mIconId = other.mIconId;
 

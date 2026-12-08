@@ -1,0 +1,172 @@
+#include <gui/settingsphonenotif_screen/SettingsPhoneNotifView.hpp>
+#include <texts/TextKeysAndLanguages.hpp>
+#include <gui/containers/MenuItemSelected.hpp>
+#include <touchgfx/TypedText.hpp>
+
+namespace
+{
+namespace Ids = Gui::Config::Menu::Top::Settings::Phone::Notifications;
+
+constexpr const char* kAllAppsLabel = "All apps";
+constexpr uint16_t    kLabelLen     = 32;   // the menu items' text buffer size
+
+/// Does every word of the text fit on one line this wide in this font?
+bool wordsFit(const touchgfx::Unicode::UnicodeChar* text, const touchgfx::Font* font, uint16_t width)
+{
+    uint16_t word = 0;
+    for (; *text != 0; ++text) {
+        if (*text == ' ') {
+            word = 0;
+            continue;
+        }
+        word += font->getCharWidth(*text);
+        if (word > width) {
+            return false;
+        }
+    }
+    return true;
+}
+}
+
+SettingsPhoneNotifView::SettingsPhoneNotifView()
+{
+
+}
+
+void SettingsPhoneNotifView::setupScreen()
+{
+    SettingsPhoneNotifViewBase::setupScreen();
+
+    menu.setTitle(T_TEXT_NOTIF_DOT_UC);
+    menu.setInfoMsgColor(Gui::Config::Color::MENU_NOT_SELECTED_TIP_ON);
+
+    showAllApps();
+    updateRowCount();
+    menu.invalidate();
+}
+
+void SettingsPhoneNotifView::tearDownScreen()
+{
+    SettingsPhoneNotifViewBase::tearDownScreen();
+}
+
+void SettingsPhoneNotifView::setApps(const NotificationAppList& apps)
+{
+    mApps = apps;
+    // A to Z; if the menu cannot hold them all, the most recently seen.
+    mApps.apps = apps.sortedForDisplay(kMaxAppRows);
+    mLabels = NotificationAppList::displayNames(mApps.apps);
+
+    showAllApps();
+    for (uint16_t i = 0; i < mApps.apps.size(); ++i) {
+        showApp(i);
+    }
+    updateRowCount();
+    menu.invalidate();
+}
+
+void SettingsPhoneNotifView::showAllApps()
+{
+    touchgfx::Unicode::UnicodeChar label[kLabelLen];
+    touchgfx::Unicode::strncpy(label, kAllAppsLabel, kLabelLen);
+
+    MenuItemSelected* pS = menu.getSelectedItem(Ids::ID_ALL_APPS);
+    MenuItemNotSelected* pN = menu.getNotSelectedItem(Ids::ID_ALL_APPS);
+
+    pS->configToggle(label);
+    pS->setMsgTypedTextId(T_TMP_SEMIBOLD_25);
+    pS->setToggle(mApps.allApps);
+
+    pN->configTip(label, mApps.allApps ? T_TEXT_ON_UC : T_TEXT_OFF_UC);
+    pN->setTipColor(mApps.allApps ? Gui::Config::Color::MENU_NOT_SELECTED_TIP_ON
+                                  : Gui::Config::Color::MENU_NOT_SELECTED_TIP_OFF);
+
+    // Set "All apps" apart from the app list while the list is shown. Lines
+    // on both sides: the list wraps round, so the last app sits above it.
+    const bool dividers = !mApps.allApps;
+    pS->setDividers(dividers, dividers);
+    pN->setDividers(dividers, dividers);
+}
+
+void SettingsPhoneNotifView::showApp(uint16_t row)
+{
+    const NotificationAppList::App& app = mApps.apps[row];
+    const int16_t item = Ids::ID_FIRST_APP + row;
+
+    touchgfx::Unicode::UnicodeChar label[kLabelLen];
+    appLabel(mLabels[row], label, kLabelLen);
+
+    MenuItemSelected* pS = menu.getSelectedItem(item);
+    MenuItemNotSelected* pN = menu.getNotSelectedItem(item);
+
+    // Long names go on two lines, broken between words. A word too long for
+    // a line is broken anywhere instead, or it would be cut off at both ends.
+    const touchgfx::Font* font = touchgfx::TypedText(T_TMP_SEMIBOLD_18).getFont();
+    const bool fits = wordsFit(label, font, MenuItemSelected::kToggleWrapTextWidth);
+
+    pS->configToggle(label);
+    pS->setMsgTypedTextId(T_TMP_SEMIBOLD_18);
+    pS->setMsgWideTextAction(fits ? touchgfx::WIDE_TEXT_WORDWRAP_ELLIPSIS
+                                  : touchgfx::WIDE_TEXT_CHARWRAP_ELLIPSIS);
+    pS->setToggle(app.allowed);
+
+    // One line, ending in "..." if cut off (this font has the character).
+    pN->configTip(label, app.allowed ? T_TEXT_ON_UC : T_TEXT_OFF_UC);
+    pN->setMsgTypedTextId(T_TMP_SEMIBOLD_18);
+    pN->setMsgWideTextAction(touchgfx::WIDE_TEXT_WORDWRAP_ELLIPSIS);
+    pN->setTipColor(app.allowed ? Gui::Config::Color::MENU_NOT_SELECTED_TIP_ON
+                                : Gui::Config::Color::MENU_NOT_SELECTED_TIP_OFF);
+}
+
+void SettingsPhoneNotifView::updateRowCount()
+{
+    if (mApps.allApps) {
+        // Every app is shown, so the per-app switches would do nothing.
+        menu.setNumberOfItems(1);
+        menu.setInfoMsg(TYPED_TEXT_INVALID);
+    } else {
+        menu.setNumberOfItems(1 + static_cast<int16_t>(mApps.apps.size()));
+        menu.setInfoMsg(mApps.apps.empty() ? T_TEXT_NO_APPS : TYPED_TEXT_INVALID);
+    }
+}
+
+void SettingsPhoneNotifView::appLabel(const std::string& text,
+                                      touchgfx::Unicode::UnicodeChar* out, uint16_t outLen)
+{
+    const uint16_t n = touchgfx::Unicode::fromUTF8(
+            reinterpret_cast<const uint8_t*>(text.c_str()), out, outLen - 1);
+    out[n] = 0;
+}
+
+void SettingsPhoneNotifView::handleKeyEvent(uint8_t key)
+{
+    if (key == Gui::Config::Button::L1) {
+        menu.selectPrev();
+    }
+
+    if (key == Gui::Config::Button::L2) {
+        menu.selectNext();
+    }
+
+    if (key == Gui::Config::Button::R1) {
+        const int16_t item = static_cast<int16_t>(menu.getSelectedItem());
+
+        if (item == Ids::ID_ALL_APPS) {
+            mApps.allApps = !mApps.allApps;
+            showAllApps();
+            updateRowCount();
+            presenter->saveAllApps(mApps.allApps);
+        } else if (item >= Ids::ID_FIRST_APP &&
+                   item < Ids::ID_FIRST_APP + static_cast<int16_t>(mApps.apps.size())) {
+            NotificationAppList::App& app = mApps.apps[item - Ids::ID_FIRST_APP];
+            app.allowed = !app.allowed;
+            showApp(item - Ids::ID_FIRST_APP);
+            presenter->saveApp(app.id, app.allowed);
+        }
+        menu.invalidate();
+    }
+
+    if (key == Gui::Config::Button::R2) {
+        application().gotoSettingsPhone2ScreenNoTransition();
+    }
+}
