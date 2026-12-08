@@ -72,9 +72,12 @@ bool NotificationAppList::recordSeen(std::string_view appId,
     return true;
 }
 
-bool NotificationAppList::setAllowed(std::string_view appId, bool allowed)
+bool NotificationAppList::setAllowed(std::string_view appId, bool allowed, uint32_t now)
 {
     App* app = findMutable(normalize(appId, kMaxIdLen));
+    if (app == nullptr && !allowed && recordSeen(appId, {}, now)) {
+        app = findMutable(normalize(appId, kMaxIdLen));
+    }
     if (app == nullptr || app->allowed == allowed) {
         return false;
     }
@@ -363,58 +366,94 @@ std::string NotificationAppList::displayName(const App& app)
     return capitalised(pick);
 }
 
-std::vector<std::string> NotificationAppList::displayNames(const std::vector<App>& apps)
+std::vector<std::string> NotificationAppList::displayNames(const std::vector<App>& apps,
+                                                          size_t maxLen)
 {
-    std::vector<std::string> names;
+    std::vector<std::string> bases;
     std::vector<std::string> keys;
-    names.reserve(apps.size());
+    bases.reserve(apps.size());
     keys.reserve(apps.size());
     for (const App& app : apps) {
-        names.push_back(displayName(app));
-        keys.push_back(lowered(names.back()));
+        bases.push_back(displayName(app));
+        keys.push_back(lowered(bases.back()));
     }
 
+    // The part, if any, to add in brackets to each name.
+    std::vector<std::string> extra(apps.size());
     for (size_t i = 0; i < apps.size(); ++i) {
-        // The other apps with the same name.
-        std::vector<size_t> same;
-        for (size_t j = 0; j < apps.size(); ++j) {
-            if (j != i && keys[j] == keys[i]) {
-                same.push_back(j);
-            }
-        }
-        if (same.empty()) {
-            continue;
-        }
-
-        // Where this ID (after "com" and the like) first differs from one
-        // of the others: "com.google.android.apps.messaging" next to
-        // "com.samsung.android.messaging" differs at "google".
+        // Where this ID (after "com" and the like) is told apart from each
+        // other app of the same name, and the furthest of those, so it is
+        // told apart from all of them: "com.acme.tracker.free" next to
+        // "com.acme.tracker.pro" and "com.acme.notes" gives "free".
         const std::vector<std::string_view> mine = idParts(apps[i].id);
-        size_t differs = mine.size();
-        for (size_t p = (mine.size() > 1) ? 1 : 0; p < mine.size() && differs == mine.size(); ++p) {
-            for (size_t j : same) {
-                const std::vector<std::string_view> other = idParts(apps[j].id);
-                if (p >= other.size() || lowered(std::string(other[p])) != lowered(std::string(mine[p]))) {
-                    differs = p;
+        const size_t first = (mine.size() > 1) ? 1 : 0;
+        bool hasPeer = false;
+        size_t differs = 0;
+        bool found = false;
+        for (size_t j = 0; j < apps.size(); ++j) {
+            if (j == i || keys[j] != keys[i]) {
+                continue;
+            }
+            hasPeer = true;
+            const std::vector<std::string_view> other = idParts(apps[j].id);
+            for (size_t p = first; p < mine.size(); ++p) {
+                if (p >= other.size() ||
+                    lowered(std::string(other[p])) != lowered(std::string(mine[p]))) {
+                    differs = found ? std::max(differs, p) : p;
+                    found = true;
                     break;
                 }
             }
+        }
+        if (!hasPeer || !found) {
+            continue;   // unique, or its ID is the start of the other's
         }
         // From there, the first part that is not generic ("android"), or
         // failing that the part where it differs.
-        std::string_view tell;
-        if (differs < mine.size()) {
-            tell = mine[differs];
-            for (size_t p = differs; p < mine.size(); ++p) {
-                if (!isGenericPart(mine[p])) {
-                    tell = mine[p];
-                    break;
-                }
+        std::string_view tell = mine[differs];
+        for (size_t p = differs; p < mine.size(); ++p) {
+            if (!isGenericPart(mine[p])) {
+                tell = mine[p];
+                break;
             }
         }
-        if (!tell.empty() && lowered(std::string(tell)) != keys[i]) {
-            names[i] += " (" + capitalised(tell) + ")";
+        if (lowered(std::string(tell)) != keys[i]) {
+            extra[i] = capitalised(tell);
         }
+    }
+
+    // Any still the same: the full ID tells them apart.
+    std::vector<std::string> full(apps.size());
+    for (size_t i = 0; i < apps.size(); ++i) {
+        full[i] = lowered(bases[i] + extra[i]);
+    }
+    for (size_t i = 0; i < apps.size(); ++i) {
+        for (size_t j = 0; j < apps.size(); ++j) {
+            if (j != i && !extra[i].empty() && full[j] == full[i]) {
+                extra[i] = apps[i].id;
+                break;
+            }
+        }
+    }
+
+    std::vector<std::string> names;
+    names.reserve(apps.size());
+    for (size_t i = 0; i < apps.size(); ++i) {
+        if (extra[i].empty()) {
+            names.push_back(bases[i]);
+            continue;
+        }
+        const std::string tail = " (" + extra[i] + ")";
+        std::string base = bases[i];
+        if (base.size() + tail.size() > maxLen) {
+            // Shorten the name, not the part that tells it apart.
+            static constexpr std::string_view kEllipsis = "\xE2\x80\xA6";   // U+2026
+            const size_t room = (maxLen > tail.size() + kEllipsis.size())
+                              ? maxLen - tail.size() - kEllipsis.size() : 0;
+            base = normalize(base, room);
+            base += kEllipsis;
+        }
+        names.push_back(base + tail);
     }
     return names;
 }

@@ -219,7 +219,32 @@ TEST(NotificationAppList, SetAllowedReportsChanges)
     EXPECT_TRUE(list.setAllowed("com.whatsapp", false));
     EXPECT_FALSE(list.setAllowed("com.whatsapp", false));
     EXPECT_TRUE(list.setAllowed("com.whatsapp", true));
-    EXPECT_FALSE(list.setAllowed("com.unknown", false));
+    EXPECT_FALSE(list.setAllowed("com.unknown", true));     // unknown apps are allowed already
+}
+
+TEST(NotificationAppList, SwitchingOffAMissingAppAddsItSwitchedOff)
+{
+    // The app was dropped to make room while the settings screen still
+    // showed it; the user's choice must still count.
+    NotificationAppList list;
+    list.allApps = false;
+    EXPECT_TRUE(list.setAllowed("com.dropped", false, kT0));
+    ASSERT_NE(list.find("com.dropped"), nullptr);
+    EXPECT_EQ(list.find("com.dropped")->lastSeen, kT0);
+    EXPECT_FALSE(list.isAllowed("com.dropped"));
+}
+
+TEST(NotificationAppList, SwitchingOffAMissingAppInAFullListMakesRoom)
+{
+    NotificationAppList list;
+    for (size_t i = 0; i < NotificationAppList::kMaxApps; ++i) {
+        list.recordSeen(idFor(i), "", kT0 + static_cast<uint32_t>(i));
+    }
+    EXPECT_TRUE(list.setAllowed("com.dropped", false, kT0 + 1000));
+    EXPECT_EQ(list.apps.size(), NotificationAppList::kMaxApps);
+    EXPECT_EQ(list.find(idFor(0)), nullptr);    // oldest switched-on app
+    ASSERT_NE(list.find("com.dropped"), nullptr);
+    EXPECT_FALSE(list.find("com.dropped")->allowed);
 }
 
 TEST(NotificationAppList, ForgottenAppComesBackSwitchedOn)
@@ -473,4 +498,49 @@ TEST(NotificationAppList, DisplayNamesAddNothingThatRepeatsTheName)
 
     EXPECT_EQ(NotificationAppList::displayNames(apps),
               (std::vector<std::string>{"Acme", "Acme (Pro)"}));
+}
+
+TEST(NotificationAppList, DisplayNamesTellApartEveryAppOfOneName)
+{
+    // The two trackers differ from "notes" at "tracker", but from each other
+    // only later: each label must still be its own.
+    const std::vector<NotificationAppList::App> apps = {
+        seenApp("com.acme.tracker.free", "", 1),
+        seenApp("com.acme.tracker.pro", "", 2),
+        seenApp("com.acme.notes", "", 3),
+    };
+
+    EXPECT_EQ(NotificationAppList::displayNames(apps),
+              (std::vector<std::string>{"Acme (Free)", "Acme (Pro)", "Acme (Notes)"}));
+}
+
+TEST(NotificationAppList, DisplayNamesFallBackToTheFullId)
+{
+    // Different IDs whose telling parts read the same, case ignored.
+    const std::vector<NotificationAppList::App> apps = {
+        seenApp("com.acme.Tracker", "", 1),
+        seenApp("com.acme.android.tracker", "", 2),
+    };
+
+    EXPECT_EQ(NotificationAppList::displayNames(apps),
+              (std::vector<std::string>{"Acme (com.acme.Tracker)", "Acme (com.acme.android.tracker)"}));
+}
+
+TEST(NotificationAppList, DisplayNamesShortenTheNameNotTheBrackets)
+{
+    const std::string maker = "abcdefghijklmnopqrstuvwxyzabcde";   // 31 characters
+    const std::vector<NotificationAppList::App> apps = {
+        seenApp("com." + maker + ".alpha", "", 1),
+        seenApp("com." + maker + ".beta", "", 2),
+        seenApp("com.short", "", 3),
+    };
+
+    const std::vector<std::string> names = NotificationAppList::displayNames(apps, 31);
+    ASSERT_EQ(names.size(), 3u);
+    EXPECT_EQ(names[0], "Abcdefghijklmnopqrst\xE2\x80\xA6 (Alpha)");
+    EXPECT_EQ(names[1], "Abcdefghijklmnopqrstu\xE2\x80\xA6 (Beta)");
+    EXPECT_EQ(names[2], "Short");
+    for (const std::string& name : names) {
+        EXPECT_LE(name.size(), 31u);   // the two long ones are exactly 31
+    }
 }
