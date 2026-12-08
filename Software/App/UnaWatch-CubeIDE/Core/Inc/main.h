@@ -291,6 +291,7 @@ void ErrorHandler(const char *file, uint32_t line);
 #define SETTINGS_DEBUG_FILE_FULL_PATH       "2:/debug_settings.json"
 #define SETTINGS_APPSORTING_FILE_FULL_PATH  "2:/Apps/app_sorting.json"
 #define SETTINGS_ACCESSORIES_FILE_FULL_PATH "2:/accessories.json"
+#define SETTINGS_NOTIFICATION_APPS_FILE_FULL_PATH "2:/notification_apps.json"
 #define UPDATE_DIR_PATH                     "2:/Update/"
 #define OTA_FILE_EXTENSION                  ".ota"
 #define APPS_DIR_PATH                       "2:/Apps/"

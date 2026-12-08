@@ -70,6 +70,8 @@
 #include <gui/settingsphone1_screen/SettingsPhone1Presenter.hpp>
 #include <gui/settingsphone2_screen/SettingsPhone2View.hpp>
 #include <gui/settingsphone2_screen/SettingsPhone2Presenter.hpp>
+#include <gui/settingsphonenotif_screen/SettingsPhoneNotifView.hpp>
+#include <gui/settingsphonenotif_screen/SettingsPhoneNotifPresenter.hpp>
 #include <gui/settingssounds_screen/SettingsSoundsView.hpp>
 #include <gui/settingssounds_screen/SettingsSoundsPresenter.hpp>
 #include <gui/settingsvibration_screen/SettingsVibrationView.hpp>
@@ -165,6 +167,7 @@ public:
             touchgfx::meta::TypeList< AppStartFailedView,
             touchgfx::meta::TypeList< SettingsPhone1View,
             touchgfx::meta::TypeList< SettingsPhone2View,
+            touchgfx::meta::TypeList< SettingsPhoneNotifView,
             touchgfx::meta::TypeList< SettingsSoundsView,
             touchgfx::meta::TypeList< SettingsVibrationView,
             touchgfx::meta::TypeList< SettingsGNSSView,
@@ -187,7 +190,7 @@ public:
             touchgfx::meta::TypeList< BleTestFCCView,
             touchgfx::meta::TypeList< BleTestTxFCCView,
             touchgfx::meta::TypeList< MediaControlView,
-            touchgfx::meta::Nil > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > >
+            touchgfx::meta::Nil > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > >
             > GeneratedViewTypes;
 
     /**
@@ -228,6 +231,7 @@ public:
             touchgfx::meta::TypeList< AppStartFailedPresenter,
             touchgfx::meta::TypeList< SettingsPhone1Presenter,
             touchgfx::meta::TypeList< SettingsPhone2Presenter,
+            touchgfx::meta::TypeList< SettingsPhoneNotifPresenter,
             touchgfx::meta::TypeList< SettingsSoundsPresenter,
             touchgfx::meta::TypeList< SettingsVibrationPresenter,
             touchgfx::meta::TypeList< SettingsGNSSPresenter,
@@ -250,7 +254,7 @@ public:
             touchgfx::meta::TypeList< BleTestFCCPresenter,
             touchgfx::meta::TypeList< BleTestTxFCCPresenter,
             touchgfx::meta::TypeList< MediaControlPresenter,
-            touchgfx::meta::Nil > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > >
+            touchgfx::meta::Nil > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > >
             > GeneratedPresenterTypes;
 
     /**

@@ -31,6 +31,7 @@
 #include "AppLaunchFailure.hpp"
 #include "HomeWidget.hpp"
 #include "AppSurfaceInfo.hpp"
+#include "NotificationAppList.hpp"
 #else // defined(SIMULATOR)
 #include "../../../../Libs/Header/Components/Shared/PhoneNotification.hpp"
 #include "../../../../Libs/Header/Components/Shared/NowPlaying.hpp"
@@ -46,6 +47,7 @@
 #include "../../../../Libs/Header/Components/Shared/AppLaunchFailure.hpp"
 #include "../../../../Libs/Header/Components/Shared/HomeWidget.hpp"
 #include "../../../../Libs/Header/Components/Shared/AppSurfaceInfo.hpp"
+#include "../../../../Libs/Header/Components/Shared/NotificationAppList.hpp"
 #include "../../../../Libs/Header/Interfaces/Components/IBuzzer.hpp"
 #include "../../../../Libs/Header/Interfaces/Components/IVibro.hpp"
 #endif // defined(SIMULATOR)
@@ -262,6 +264,14 @@ struct MagCalStart { uint32_t seconds; };
 // when this screen has no run to end.
 struct MagCalCancel {};
 struct AccessoryForget { uint8_t index; };
+
+// Phone notification apps (Settings -> Phone -> Notifications)
+struct NotificationAllApps { bool on; };
+struct NotificationAppSet {
+    char id[NotificationAppList::kMaxIdLen + 1];
+    bool on;
+};
+
 struct AccessoryRemember {
     char     name[24];
     uint8_t  addr[6];
@@ -369,6 +379,9 @@ using Data = std::variant<
         AccessoryForget,
         AccessoryRemember,
         AccessoryStatusForward,
+
+        NotificationAllApps,
+        NotificationAppSet,
 
         MagFeedStart,
         MagFeedStop,
@@ -743,6 +756,15 @@ public:
      * @return true if the event was successfully sent, false otherwise.
      */
     virtual bool sendEventToBackend(const G2BEvent::Data& data) = 0;
+
+    /**
+     * @brief   The phone apps that have sent notifications (in no particular
+     *          order), and the "All apps" switch.
+     * @note    Reads the settings already in memory (no file access), so the
+     *          GUI may call it directly. Changes go back as G2BEvents.
+     * @return  false if not available.
+     */
+    virtual bool getNotificationApps(NotificationAppList& out) { (void)out; return false; }
 
     /**
      * @brief Default destructor.
