@@ -594,3 +594,20 @@ TEST(NotificationAppList, DisplayNamesShowAShortLongBracketedPartWhole)
               (std::vector<std::string>{"Averylong\xE2\x80\xA6 (Alpha)", "Averylongm\xE2\x80\xA6 (Beta)"}));
 }
 
+TEST(NotificationAppList, DisplayNamesKeepWhereLongIdsDifferWhenTheirEndsMatch)
+{
+    // Both bracketed parts would be "Foo", so the full IDs are used; they end
+    // alike, so keeping their ends would give the same label twice.
+    const std::vector<NotificationAppList::App> apps = {
+        seenApp("com.acme.foo.tracker.abcdefghijklmnopqrstuvwxyz", "", 1),
+        seenApp("com.acme.android.foo.tracker.abcdefghijklmnopqrstuvwxyz", "", 2),
+    };
+    const std::vector<std::string> names = NotificationAppList::displayNames(apps, 31);
+    ASSERT_EQ(names.size(), 2u);
+    EXPECT_NE(names[0], names[1]);
+    EXPECT_EQ(names[0], "A\xE2\x80\xA6 (\xE2\x80\xA6" "acme.foo.tracker.a\xE2\x80\xA6)");
+    EXPECT_EQ(names[1], "A\xE2\x80\xA6 (\xE2\x80\xA6" "acme.android.foo.t\xE2\x80\xA6)");
+    for (const std::string& name : names) {
+        EXPECT_LE(name.size(), 31u) << name;
+    }
+}

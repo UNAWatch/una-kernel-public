@@ -12,14 +12,13 @@
 
 #include <memory>
 #include <array>
-#include <string>
-#include <vector>
 
 #include "IBle.hpp"
 #include "ClientANCS.hpp"
 #include "ParserANCS.hpp"
 #include "ParserCANS.hpp"
 #include "PhoneNotification.hpp"
+#include "AppNameRequests.hpp"
 #include "Observer.hpp"
 #include "OS.hpp"
 
@@ -96,15 +95,8 @@ private:
 
     AppNameQuery *mAppNameQuery = nullptr;
 
-    /// Set when the phone did not answer an app-name request, so no more are
-    /// sent until it reconnects (each unanswered one stalls for skTimeout).
-    bool mAppNameUnsupported = false;
-
-    /// Apps whose name request was answered with no name since the phone
-    /// connected (most recent last, at most kMaxNoNameApps): not asked again
-    /// on every notification. A failed request is not recorded here.
-    static constexpr size_t kMaxNoNameApps = 32;
-    std::vector<std::string> mAppsWithoutName;
+    /// When the phone may be asked for an app's name (see AppNameRequests).
+    AppNameRequests mAppNameRequests;
 
     /// Observer for callbacks.
     Observer::Holder<NotificationService::Callback, 5> mObserver;

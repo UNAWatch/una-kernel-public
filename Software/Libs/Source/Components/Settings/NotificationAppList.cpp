@@ -451,35 +451,78 @@ std::vector<std::string> NotificationAppList::displayNames(const std::vector<App
 
     // Fit each name with a bracketed part into maxLen bytes. First shorten
     // the name ("Averylongna… (Beta)"). If the bracketed part alone is too
-    // long, keep the name's first letter and the bracketed part's end, where
-    // long IDs that start alike differ ("A… (…qrstuvwxyzabx1)").
+    // long, keep the name's first letter and part of the bracketed part:
+    // its end, where long IDs that start alike differ ("A… (…qrstuvwxyzabx1)"),
+    // or, given keepFrom, the part from there ("A… (…acme.foo.tracker.a…)").
     static constexpr std::string_view kEllipsis = "\xE2\x80\xA6";   // U+2026
     static constexpr size_t kBrackets = 3;                           // " (" and ")"
+    static constexpr size_t kKeepEnd = std::string::npos;
+    const std::string ellipsis(kEllipsis);
+    auto fit = [&](const std::string& name, const std::string& part, size_t keepFrom) {
+        if (name.size() + kBrackets + part.size() <= maxLen) {
+            return name + " (" + part + ")";
+        }
+        if (maxLen > kBrackets + part.size() + kEllipsis.size()) {
+            return normalize(name, maxLen - kBrackets - part.size() - kEllipsis.size()) +
+                   ellipsis + " (" + part + ")";
+        }
+        const std::string base = normalize(name, 1) + ellipsis;
+        const size_t fixed = base.size() + kBrackets;
+        if (maxLen < fixed + 2 * kEllipsis.size() + 1) {
+            return normalize(base + " (" + part + ")", maxLen);
+        }
+        const size_t room = maxLen - fixed;
+        if (keepFrom == kKeepEnd || keepFrom >= part.size()) {
+            return base + " (" + ellipsis + utf8Tail(part, room - kEllipsis.size()) + ")";
+        }
+        std::string kept = (keepFrom > 0) ? ellipsis : std::string();
+        const std::string rest = part.substr(keepFrom);
+        if (kept.size() + rest.size() <= room) {
+            kept += rest;
+        } else {
+            kept += normalize(rest, room - kept.size() - kEllipsis.size()) + ellipsis;
+        }
+        return base + " (" + kept + ")";
+    };
+
     std::vector<std::string> names;
     names.reserve(apps.size());
     for (size_t i = 0; i < apps.size(); ++i) {
+        names.push_back(extra[i].empty() ? bases[i] : fit(bases[i], extra[i], kKeepEnd));
+    }
+
+    // Names the shortening left the same (their bracketed parts end alike):
+    // keep instead the bracketed part from the start of the dot-separated
+    // part before the one where it first differs from the others.
+    std::vector<std::string> fitted = names;
+    for (size_t i = 0; i < apps.size(); ++i) {
         if (extra[i].empty()) {
-            names.push_back(bases[i]);
             continue;
         }
-        std::string base = bases[i];
-        std::string inner = extra[i];
-        if (base.size() + kBrackets + inner.size() > maxLen) {
-            if (maxLen > kBrackets + inner.size() + kEllipsis.size()) {
-                base = normalize(base, maxLen - kBrackets - inner.size() - kEllipsis.size());
-                base += kEllipsis;
-            } else {
-                base = normalize(base, 1);
-                base += kEllipsis;
-                const size_t fixed = base.size() + kBrackets + kEllipsis.size();
-                if (maxLen <= fixed) {
-                    names.push_back(normalize(base + " (" + inner + ")", maxLen));
-                    continue;
-                }
-                inner = std::string(kEllipsis) + utf8Tail(inner, maxLen - fixed);
+        const std::string mine = lowered(extra[i]);
+        size_t differs = std::string::npos;
+        for (size_t j = 0; j < apps.size(); ++j) {
+            if (j == i || extra[j].empty() || lowered(names[j]) != lowered(names[i])) {
+                continue;
             }
+            const std::string other = lowered(extra[j]);
+            size_t d = 0;
+            while (d < mine.size() && d < other.size() && mine[d] == other[d]) {
+                ++d;
+            }
+            differs = std::min(differs, d);
         }
-        names.push_back(base + " (" + inner + ")");
+        if (differs == std::string::npos) {
+            continue;
+        }
+        // Start of the part holding the difference, then of the one before.
+        const size_t dot = (differs > 0) ? extra[i].rfind('.', differs - 1) : std::string::npos;
+        size_t from = (dot == std::string::npos) ? 0 : dot + 1;
+        if (from >= 2) {
+            const size_t prev = extra[i].rfind('.', from - 2);
+            from = (prev == std::string::npos) ? 0 : prev + 1;
+        }
+        fitted[i] = fit(bases[i], extra[i], from);
     }
-    return names;
+    return fitted;
 }
