@@ -129,6 +129,9 @@ void NotificationService::onConnect(const Ble::Address &addr)
     // Fresh link: ANCS is not usable until its discovery finishes (onReady).
     mFlags.clear(Flag::AncsReady | Flag::LinkDown);
 
+    // Not through the queue, so a full queue cannot lose it.
+    mAppNameRequests.onConnect();
+
     QueueEvent evt { };
     evt.evtID = EventID::EVT_ID_CONNECT;
 
@@ -329,7 +332,6 @@ void NotificationService::thread()
             }
                 break;
             case EventID::EVT_ID_CONNECT:
-                mAppNameRequests.onConnect();
                 break;
             case EventID::EVT_ID_DISCONNECT:
                 mChrAndrNotifyRxCRC = 0;
@@ -359,6 +361,7 @@ bool NotificationService::notifHandler(const NotifInfo &notif)
     notification->uid = notif.uid;
 
     bool isNewNotification = false;
+    bool askAppName = false;   // Android notification whose attributes were fetched
 
     if (notif.platform == PhoneNotification::Platform::IOS) {
 
@@ -440,28 +443,9 @@ bool NotificationService::notifHandler(const NotifInfo &notif)
                 return false;
             }
 
-            // App display name, for the notification settings list. Asked
-            // for separately and only when wanted: if the phone does not
-            // answer, the notification is still shown, just without a name.
-            if (mAppNameRequests.mayAsk(notification->appId) && mAppNameQuery != nullptr &&
-                    mAppNameQuery->wantsAppName(notification->appId))
-            {
-                std::array<CANS::AttrInfo, 1> nameAttrList =
-                {{
-                    {CANS::AttributeID::ATTRIBUTE_ID_APP_NAME, 32, {}}
-                }};
-                if (!androidFetchAttr(nameAttrList.data(), nameAttrList.size(),
-                        notification))
-                {
-                    LOG_WARNING("[UID: %u] Phone sent no app name; not asking again until it reconnects\n",
-                            notif.uid);
-                    mAppNameRequests.onFailed();
-                } else {
-                    // An empty name is remembered, so this app is not asked
-                    // about on every notification.
-                    mAppNameRequests.onAnswered(notification->appId, notification->appName);
-                }
-            }
+            // The app's name is asked for below, once the notification is
+            // known not to be skipped as old.
+            askAppName = true;
         } else {
             return false;
         }
@@ -496,6 +480,27 @@ bool NotificationService::notifHandler(const NotifInfo &notif)
     NotificationText::simplify(notification->msg);
     NotificationText::simplify(notification->positiveAction);
     NotificationText::simplify(notification->negativeAction);
+    // App display name, for the notification settings list. Asked for
+    // separately and only when wanted: if the phone does not answer, the
+    // notification is still shown, just without a name.
+    if (askAppName && mAppNameRequests.mayAsk(notification->appId) &&
+            mAppNameQuery != nullptr && mAppNameQuery->wantsAppName(notification->appId))
+    {
+        std::array<CANS::AttrInfo, 1> nameAttrList =
+        {{
+            {CANS::AttributeID::ATTRIBUTE_ID_APP_NAME, 32, {}}
+        }};
+        if (!androidFetchAttr(nameAttrList.data(), nameAttrList.size(),
+                notification))
+        {
+            LOG_WARNING("[UID: %u] Phone sent no app name; not asking again until it reconnects\n",
+                    notif.uid);
+            mAppNameRequests.onFailed();
+        } else {
+            // An empty name is remembered, so this app is not asked about
+            // on every notification.
+            mAppNameRequests.onAnswered(notification->appId, notification->appName);
+        }
 
     // Execute callback
     mObserver.notify(&NotificationService::Callback::onNotificationAdd,
