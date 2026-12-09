@@ -16,6 +16,7 @@
 #include "SDK/Messages/AccessoryMessages.hpp"
 #include "SensorLayer/Core/SensorManager.hpp"
 #include "App/AccessoryManager.hpp"
+#include "App/ScanSessionMessages.hpp"
 #include "Buzzer.hpp"
 #include "Vibro.hpp"
 #include "Components/Settings/SettingsManager.hpp"
@@ -1987,6 +1988,26 @@ void AppInstance::slMsgHandler(SDK::MessageBase* msg)
         case SDK::MessageType::REQUEST_ACCESSORY_RELEASE: {
             LOG_DEBUG("[%s] Requests accessory release\n", mInfo.name);
             App::AccessoryManager::getInstance().release(msg->getProcessId());
+            mMessageMgr.signalCompletion(msg, SDK::MessageResult::SUCCESS);
+        } break;
+
+        case SDK::Message::Scanner::REQUEST_SCAN_START: {
+            auto* req = static_cast<SDK::Message::Scanner::RequestScanStart*>(msg);
+            LOG_DEBUG("[%s] Requests scan session (accept-all %u, %lu ms)\n",
+                    mInfo.name, (req->flags & SDK::Message::Scanner::ACCEPT_ALL) ? 1u : 0u,
+                    static_cast<unsigned long>(req->durationMs));
+            const bool ok = App::AccessoryManager::getInstance().startScanSession(
+                    msg->getProcessId(), req->durationMs, req->uuids,
+                    req->uuidCount,
+                    (req->flags & SDK::Message::Scanner::ACCEPT_ALL) != 0,
+                    req->burstMs, req->gapMs);
+            mMessageMgr.signalCompletion(msg, ok ? SDK::MessageResult::SUCCESS
+                                                 : SDK::MessageResult::FAIL);
+        } break;
+
+        case SDK::Message::Scanner::REQUEST_SCAN_STOP: {
+            LOG_DEBUG("[%s] Requests scan session stop\n", mInfo.name);
+            App::AccessoryManager::getInstance().stopScanSession(msg->getProcessId());
             mMessageMgr.signalCompletion(msg, SDK::MessageResult::SUCCESS);
         } break;
 

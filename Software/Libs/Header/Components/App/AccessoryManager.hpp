@@ -28,7 +28,9 @@
 namespace App
 {
 
-class AccessoryManager : public Ble::AccessoryCentral::SampleCallback {
+class AccessoryManager : public Ble::AccessoryCentral::SampleCallback,
+                         public Ble::AccessoryCentral::BeaconSink
+{
 public:
 
     static AccessoryManager& getInstance()
@@ -70,6 +72,43 @@ public:
     void onAppStopped(uint32_t pid);
 
     /**
+     * @brief   Start an app-requested scan session (raw advertising sightings).
+     *
+     * Reuses the one accessory scan through Ble::AccessoryCentral. A mode
+     * switch: refused while an acquisition/discovery scan holds the radio, and
+     * acquisition is refused while a session runs.
+     *
+     * @param   ownerPid: PID of the requesting app service (for release on
+     *          termination and for delivering sightings).
+     * @param   durationMs: session bound; 0 = until stopScanSession().
+     * @param   uuids: optional 16-bit service filter (may be nullptr when
+     *          acceptAll is true).
+     * @param   uuidCount: entries valid in uuids; clamped to the scanner's max.
+     * @param   acceptAll: report every advertiser (needed for iBeacon 0xFF).
+     * @param   burstMs, gapMs: duty cycle; 0 = kernel default.
+     * @retval  'true' if the session started.
+     */
+    bool startScanSession(uint32_t ownerPid, uint32_t durationMs,
+            const uint16_t *uuids, uint8_t uuidCount, bool acceptAll,
+            uint16_t burstMs, uint16_t gapMs);
+
+    /**
+     * @brief   Stop the app scan session.
+     * @param   callerPid: PID of the requesting app service. No-ops unless it
+     *          matches the current session owner.
+     */
+    void stopScanSession(uint32_t callerPid);
+
+    // Ble::AccessoryCentral::BeaconSink
+    void onBeaconSighting(const Ble::AccessoryCentral::BeaconSighting &sighting) override;
+    void onBeaconScanEnded(uint8_t reason) override;
+
+    /**
+     * @brief   Whether an app scan session is currently active.
+     */
+    bool isScanSessionActive() const { return mScanActive; }
+
+    /**
      * @brief   Whether acquisition is currently active.
      */
     bool isActive() const { return mActive; }
@@ -97,6 +136,11 @@ private:
     bool     mActive { false };
     bool     mCallbackAttached { false };
     uint32_t mOwnerPid { 0 };
+
+    // App scan session (raw advertising). Separate owner from mOwnerPid: the
+    // accessory feature and a scan session are different contracts.
+    bool     mScanActive { false };
+    uint32_t mScanOwnerPid { 0 };
 };
 
 } /* namespace App */

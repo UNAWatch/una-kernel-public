@@ -188,6 +188,7 @@ add_executable(una-host-tests
     kernel/ProfileHrs_test.cpp
     kernel/RevolutionRateEstimator_test.cpp
     kernel/SampleRateAdapter_test.cpp
+    kernel/ScanSessionMessages_test.cpp
     kernel/SensorDataQueue_test.cpp
     kernel/SensorListener_test.cpp
     kernel/SessionFiles_test.cpp

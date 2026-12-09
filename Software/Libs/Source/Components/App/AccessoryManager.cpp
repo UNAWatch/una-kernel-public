@@ -15,6 +15,7 @@
 #include <cstdio>
 
 #include "SDK/Messages/AccessoryMessages.hpp"
+#include "App/ScanSessionMessages.hpp"
 #include "SettingsAccessories.hpp"
 #include "Instances/InstanceSensorLayer.hpp"
 #include "App/Manager.hpp"
@@ -153,6 +154,129 @@ void AccessoryManager::onAppStopped(uint32_t pid)
         LOG_INFO("owner app stopped; releasing accessory\n");
         release(pid);
     }
+    // A crashed app must not leave the radio scanning for beacon sightings
+    // nobody will receive.
+    if (mScanActive && pid == mScanOwnerPid) {
+        LOG_INFO("owner app stopped; stopping scan session\n");
+        stopScanSession(pid);
+    }
+}
+
+bool AccessoryManager::startScanSession(uint32_t ownerPid, uint32_t durationMs,
+        const uint16_t *uuids, uint8_t uuidCount, bool acceptAll,
+        uint16_t burstMs, uint16_t gapMs)
+{
+    Ble::AccessoryCentral *central = Ble::AccessoryCentral::instance();
+    if (central == nullptr) {
+        LOG_WARNING("scan session refused: no BLE accessory link\n");
+        return false;
+    }
+    // A second app must not hijack a session another app owns.
+    if (mScanActive && mScanOwnerPid != 0 && mScanOwnerPid != ownerPid) {
+        LOG_WARNING("scan session refused: owned by 0x%08lX (caller 0x%08lX)\n",
+                static_cast<unsigned long>(mScanOwnerPid),
+                static_cast<unsigned long>(ownerPid));
+        return false;
+    }
+    if (!acceptAll && (uuids == nullptr || uuidCount == 0)) {
+        return false;  // a filter with no entries would never report anything
+    }
+
+    Ble::AccessoryCentral::BeaconScanParams params {};
+    params.acceptAll  = acceptAll;
+    params.durationMs = durationMs;
+    params.burstMs    = burstMs;
+    params.gapMs      = gapMs;
+
+    uint8_t n = uuidCount;
+    if (n > Ble::AccessoryScanner::kMaxWantedUuids) {
+        n = Ble::AccessoryScanner::kMaxWantedUuids;
+    }
+    if (uuids == nullptr) {
+        n = 0;
+    }
+    for (uint8_t i = 0; i < n; ++i) {
+        params.uuids[i] = uuids[i];
+    }
+    params.uuidCount = n;
+
+    if (!central->startBeaconScan(this, params)) {
+        return false;
+    }
+    mScanActive = true;
+    mScanOwnerPid = ownerPid;
+    LOG_INFO("scan session start (owner 0x%08lX, accept-all=%u, %lu ms)\n",
+            static_cast<unsigned long>(ownerPid), acceptAll ? 1u : 0u,
+            static_cast<unsigned long>(durationMs));
+    return true;
+}
+
+void AccessoryManager::stopScanSession(uint32_t callerPid)
+{
+    if (!mScanActive) {
+        return;
+    }
+    if (callerPid != mScanOwnerPid) {
+        LOG_WARNING("scan session stop ignored: caller 0x%08lX != owner 0x%08lX\n",
+                static_cast<unsigned long>(callerPid),
+                static_cast<unsigned long>(mScanOwnerPid));
+        return;
+    }
+    // The ended event is emitted from onBeaconScanEnded() (called synchronously
+    // by stopBeaconScan), which also clears the owner.
+    if (Ble::AccessoryCentral *central = Ble::AccessoryCentral::instance()) {
+        central->stopBeaconScan(Ble::AccessoryCentral::BeaconEnd::Stopped);
+    }
+}
+
+void AccessoryManager::onBeaconSighting(
+        const Ble::AccessoryCentral::BeaconSighting &sighting)
+{
+    // Runs on the BLE/timer thread; the Backend event queue is how the message
+    // reaches the app, exactly like the accessory status bridge.
+    if (mScanOwnerPid == 0) {
+        return;
+    }
+    App::Application *app = App::Manager::GetInstance().findByPID(mScanOwnerPid);
+    if (app == nullptr) {
+        return;  // owner app has gone
+    }
+    App::MessageManager &mm = app->getMessageManager();
+    auto *msg = mm.allocateMessage<SDK::Message::Scanner::EventScanSighting>();
+    if (msg == nullptr) {
+        return;
+    }
+    msg->addrType = sighting.addrType;
+    memcpy(msg->addr, sighting.addr, sizeof(msg->addr));
+    msg->rssi   = sighting.rssi;
+    msg->advLen = sighting.advLen;
+    if (sighting.advLen != 0) {
+        memcpy(msg->adv, sighting.adv, sighting.advLen);
+    }
+    app->sendToService(msg);
+    mm.releaseMessage(msg);
+}
+
+void AccessoryManager::onBeaconScanEnded(uint8_t reason)
+{
+    const uint32_t ownerPid = mScanOwnerPid;
+    mScanActive   = false;
+    mScanOwnerPid = 0;
+    if (ownerPid == 0) {
+        return;
+    }
+    App::Application *app = App::Manager::GetInstance().findByPID(ownerPid);
+    if (app == nullptr) {
+        return;
+    }
+    App::MessageManager &mm = app->getMessageManager();
+    auto *msg = mm.allocateMessage<SDK::Message::Scanner::EventScanEnded>();
+    if (msg == nullptr) {
+        return;
+    }
+    msg->reason = reason;
+    app->sendToService(msg);
+    mm.releaseMessage(msg);
 }
 
 void AccessoryManager::forwardStatusToOwner(uint8_t sdkState, const char *name)
