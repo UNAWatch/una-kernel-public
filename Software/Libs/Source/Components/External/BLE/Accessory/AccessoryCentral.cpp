@@ -456,7 +456,13 @@ bool AccessoryCentral::beginScan()
         if (mScanFailStreak >= kScanFailBackoffMaxSteps) {
             LOG_ERROR("scan-start wedged after %u failures\n",
                     static_cast<unsigned>(mScanFailStreak));
-            fail(FailReason::Wedged);
+            if (mBeacon) {
+                // End the app session rather than latch it against a controller
+                // that will not scan; the app hears why in EVENT_SCAN_ENDED.
+                stopBeaconScan(BeaconEnd::Failed);
+            } else {
+                fail(FailReason::Wedged);
+            }
             return false;
         }
         mScanFailStreak++;
