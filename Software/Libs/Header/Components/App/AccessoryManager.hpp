@@ -23,6 +23,7 @@
 
 #include <cstdint>
 
+#include "OS.hpp"
 #include "Accessory/AccessoryCentral.hpp"
 
 namespace App
@@ -127,11 +128,19 @@ public:
     void onAccessorySample(const Ble::AccessorySample &sample) override;
 
 private:
-    AccessoryManager() = default;
+    AccessoryManager();
 
     // Unconditional teardown (owner check already done / not required, e.g. a
     // settings-driven disable).
     void releaseActive();
+
+    /// Allocate + send the one EVENT_SCAN_ENDED for @p pid. 'false' means the
+    /// service queue (or the pool) refused it and delivery must be retried;
+    /// 'true' means delivered, or the owner app is already gone.
+    bool sendScanEnded(uint32_t pid, uint8_t reason);
+
+    /// Retry a refused EVENT_SCAN_ENDED. Runs on the RTOS timer task.
+    void scanEndTimCallback(void *arg);
 
     bool     mActive { false };
     bool     mCallbackAttached { false };
@@ -141,6 +150,20 @@ private:
     // accessory feature and a scan session are different contracts.
     bool     mScanActive { false };
     uint32_t mScanOwnerPid { 0 };
+
+    // Serialises scan-session ownership: a start reserves the owner here, so
+    // two apps dispatching on their own threads cannot both pass the owner
+    // check and then have the second overwrite the first's session.
+    OS::Mutex mMutex { };
+
+    // A queue-full EVENT_SCAN_ENDED is kept and retried; sightings may be
+    // dropped under load, but the app must still learn its session finished.
+    static constexpr uint32_t kScanEndRetryMs = 100;
+    static constexpr uint8_t  kScanEndRetryMax = 50;   // ~5 s
+    uint32_t mScanEndPid { 0 };
+    uint8_t  mScanEndReason { 0 };
+    uint8_t  mScanEndRetries { 0 };
+    OS::Timer<AccessoryManager> mScanEndTimer { };
 };
 
 } /* namespace App */

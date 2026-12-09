@@ -24,6 +24,17 @@
 namespace App
 {
 
+AccessoryManager::AccessoryManager()
+{
+    if (!mMutex.init("App.Accessory", true)) {
+        LOG_ERROR("accessory manager mutex creation failed (RTOS heap?)\n");
+    }
+    if (!mScanEndTimer.init("App.ScanEnd", this,
+            &AccessoryManager::scanEndTimCallback, false, this)) {
+        LOG_ERROR("scan-end retry timer creation failed (RTOS heap?)\n");
+    }
+}
+
 bool AccessoryManager::prepare(uint32_t kinds, uint32_t ownerPid)
 {
     if ((kinds & SDK::Accessory::Kind::HRM) == 0) {
@@ -87,6 +98,23 @@ bool AccessoryManager::prepare(uint32_t kinds, uint32_t ownerPid)
         mCallbackAttached = true;
     }
 
+    // Ask the link FIRST. It refuses while an app scan session holds the radio,
+    // and recording an owner, changing the optical-fallback policy and telling
+    // the app SUCCESS for an acquisition that never started would leave a
+    // phantom owner whose release() later preempts the real scan session.
+    if (!central->requestAcquire()) {
+        // Refusal because this same owner is already acquiring is a refresh,
+        // not an error; a scan session (or another app's link) is a real
+        // refusal and must not touch ownership or policy.
+        if (mActive && mOwnerPid == ownerPid && !central->isBeaconScanning()) {
+            Instance::SensorLayer::getInstance().getSensorBody()
+                    .setHrExternalOnly(cfg.isExternalOnly());
+            return true;
+        }
+        LOG_WARNING("prepare ignored: acquisition refused (radio busy)\n");
+        return false;
+    }
+
     // Source policy: External Only disables wrist-optical fallback (HR reads
     // invalid when the strap has no fresh data); External & Wrist keeps it.
     Instance::SensorLayer::getInstance().getSensorBody()
@@ -96,7 +124,6 @@ bool AccessoryManager::prepare(uint32_t kinds, uint32_t ownerPid)
     mActive = true;
     LOG_INFO("prepare: acquiring HRM (owner 0x%08lX, mode %u)\n",
             (unsigned long)ownerPid, static_cast<unsigned>(cfg.mode));
-    central->requestAcquire();
     return true;
 }
 
@@ -150,13 +177,18 @@ void AccessoryManager::applyModeChange(uint8_t mode)
 
 void AccessoryManager::onAppStopped(uint32_t pid)
 {
+    bool stopScan = false;
+    {
+        OS::MutexCS cs(mMutex);
+        stopScan = mScanActive && pid == mScanOwnerPid;
+    }
     if (mActive && pid == mOwnerPid) {
         LOG_INFO("owner app stopped; releasing accessory\n");
         release(pid);
     }
     // A crashed app must not leave the radio scanning for beacon sightings
     // nobody will receive.
-    if (mScanActive && pid == mScanOwnerPid) {
+    if (stopScan) {
         LOG_INFO("owner app stopped; stopping scan session\n");
         stopScanSession(pid);
     }
@@ -169,13 +201,6 @@ bool AccessoryManager::startScanSession(uint32_t ownerPid, uint32_t durationMs,
     Ble::AccessoryCentral *central = Ble::AccessoryCentral::instance();
     if (central == nullptr) {
         LOG_WARNING("scan session refused: no BLE accessory link\n");
-        return false;
-    }
-    // A second app must not hijack a session another app owns.
-    if (mScanActive && mScanOwnerPid != 0 && mScanOwnerPid != ownerPid) {
-        LOG_WARNING("scan session refused: owned by 0x%08lX (caller 0x%08lX)\n",
-                static_cast<unsigned long>(mScanOwnerPid),
-                static_cast<unsigned long>(ownerPid));
         return false;
     }
     if (!acceptAll && (uuids == nullptr || uuidCount == 0)) {
@@ -200,11 +225,42 @@ bool AccessoryManager::startScanSession(uint32_t ownerPid, uint32_t durationMs,
     }
     params.uuidCount = n;
 
+    // Owner check and reservation are one step: two apps dispatch on their own
+    // threads, so checking mScanActive and recording the owner only after
+    // startBeaconScan() would let both pass the check. The first app to
+    // reserve wins; the second is refused here, before it can overwrite the
+    // sink or the owner.
+    {
+        OS::MutexCS cs(mMutex);
+        if (mScanActive && mScanOwnerPid != 0 && mScanOwnerPid != ownerPid) {
+            LOG_WARNING("scan session refused: owned by 0x%08lX (caller 0x%08lX)\n",
+                    static_cast<unsigned long>(mScanOwnerPid),
+                    static_cast<unsigned long>(ownerPid));
+            return false;
+        }
+        mScanActive = true;
+        mScanOwnerPid = ownerPid;
+    }
+
     if (!central->startBeaconScan(this, params)) {
+        OS::MutexCS cs(mMutex);
+        if (mScanOwnerPid == ownerPid) {
+            mScanActive = false;
+            mScanOwnerPid = 0;
+        }
         return false;
     }
-    mScanActive = true;
-    mScanOwnerPid = ownerPid;
+
+    {
+        OS::MutexCS cs(mMutex);
+        // A synchronous end (the controller refused the procedure) or an
+        // owner stop during admission has already cleared the reservation;
+        // do not resurrect it as an active session.
+        if (!mScanActive || mScanOwnerPid != ownerPid) {
+            return false;
+        }
+    }
+
     LOG_INFO("scan session start (owner 0x%08lX, accept-all=%u, %lu ms)\n",
             static_cast<unsigned long>(ownerPid), acceptAll ? 1u : 0u,
             static_cast<unsigned long>(durationMs));
@@ -213,17 +269,21 @@ bool AccessoryManager::startScanSession(uint32_t ownerPid, uint32_t durationMs,
 
 void AccessoryManager::stopScanSession(uint32_t callerPid)
 {
-    if (!mScanActive) {
-        return;
+    {
+        OS::MutexCS cs(mMutex);
+        if (!mScanActive) {
+            return;
+        }
+        if (callerPid != mScanOwnerPid) {
+            LOG_WARNING("scan session stop ignored: caller 0x%08lX != owner 0x%08lX\n",
+                    static_cast<unsigned long>(callerPid),
+                    static_cast<unsigned long>(mScanOwnerPid));
+            return;
+        }
     }
-    if (callerPid != mScanOwnerPid) {
-        LOG_WARNING("scan session stop ignored: caller 0x%08lX != owner 0x%08lX\n",
-                static_cast<unsigned long>(callerPid),
-                static_cast<unsigned long>(mScanOwnerPid));
-        return;
-    }
-    // The ended event is emitted from onBeaconScanEnded() (called synchronously
-    // by stopBeaconScan), which also clears the owner.
+    // Ownership is cleared by onBeaconScanEnded() (called synchronously by
+    // stopBeaconScan), which also delivers the ended event. Clearing it here
+    // would suppress that event.
     if (Ble::AccessoryCentral *central = Ble::AccessoryCentral::instance()) {
         central->stopBeaconScan(Ble::AccessoryCentral::BeaconEnd::Stopped);
     }
@@ -259,24 +319,84 @@ void AccessoryManager::onBeaconSighting(
 
 void AccessoryManager::onBeaconScanEnded(uint8_t reason)
 {
-    const uint32_t ownerPid = mScanOwnerPid;
-    mScanActive   = false;
-    mScanOwnerPid = 0;
+    uint32_t ownerPid = 0;
+    {
+        OS::MutexCS cs(mMutex);
+        ownerPid = mScanOwnerPid;
+        mScanActive   = false;
+        mScanOwnerPid = 0;
+    }
     if (ownerPid == 0) {
         return;
     }
-    App::Application *app = App::Manager::GetInstance().findByPID(ownerPid);
-    if (app == nullptr) {
+
+    // One pending end at a time. A different session ending while an earlier
+    // one is still being retried must not make the earlier app lose its event;
+    // try it once more, and only then replace it (the queue is evidently stuck
+    // for that app).
+    if (mScanEndPid != 0 && mScanEndPid != ownerPid) {
+        if (!sendScanEnded(mScanEndPid, mScanEndReason)) {
+            LOG_WARNING("scan-end event for 0x%08lX replaced while undelivered\n",
+                    static_cast<unsigned long>(mScanEndPid));
+        }
+        mScanEndPid = 0;
+    }
+
+    if (sendScanEnded(ownerPid, reason)) {
+        if (mScanEndPid == ownerPid) {
+            mScanEndPid = 0;
+        }
         return;
+    }
+
+    // The service queue stayed full for the whole push timeout. Sightings may
+    // be dropped under load, but the app must still learn its session ended,
+    // or it waits forever for a radio it no longer owns.
+    mScanEndPid = ownerPid;
+    mScanEndReason = reason;
+    mScanEndRetries = 0;
+    LOG_WARNING("scan-end event refused by 0x%08lX; retrying\n",
+            static_cast<unsigned long>(ownerPid));
+    mScanEndTimer.start(kScanEndRetryMs);
+}
+
+bool AccessoryManager::sendScanEnded(uint32_t pid, uint8_t reason)
+{
+    App::Application *app = App::Manager::GetInstance().findByPID(pid);
+    if (app == nullptr) {
+        return true;   // owner gone; nothing left to deliver
     }
     App::MessageManager &mm = app->getMessageManager();
     auto *msg = mm.allocateMessage<SDK::Message::Scanner::EventScanEnded>();
     if (msg == nullptr) {
-        return;
+        return false;
     }
     msg->reason = reason;
-    app->sendToService(msg);
+    const bool sent = app->sendToService(msg);
     mm.releaseMessage(msg);
+    return sent;
+}
+
+void AccessoryManager::scanEndTimCallback(void *arg)
+{
+    (void)arg;
+
+    const uint32_t pid = mScanEndPid;
+    if (pid == 0) {
+        return;
+    }
+    if (sendScanEnded(pid, mScanEndReason)) {
+        mScanEndPid = 0;
+        return;
+    }
+    if (++mScanEndRetries >= kScanEndRetryMax) {
+        LOG_ERROR("scan-end event dropped after %u retries (PID 0x%08lX)\n",
+                static_cast<unsigned>(mScanEndRetries),
+                static_cast<unsigned long>(pid));
+        mScanEndPid = 0;
+        return;
+    }
+    mScanEndTimer.start(kScanEndRetryMs);
 }
 
 void AccessoryManager::forwardStatusToOwner(uint8_t sdkState, const char *name)
