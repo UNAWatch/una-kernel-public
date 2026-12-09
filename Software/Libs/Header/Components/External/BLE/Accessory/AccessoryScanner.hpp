@@ -103,6 +103,13 @@ public:
      *          UUID -- it is manufacturer data (AD type 0xFF) -- so a
      *          UUID-filtered scan can never see one. Accept-all is the mode a
      *          raw-sighting consumer needs; acquisition leaves it OFF.
+     * @note    Controller limitation: this uses the BlueNRG general discovery
+     *          procedure, which reports only advertisers whose Flags AD marks
+     *          them general or limited discoverable (ST UM1865, ACI 0xFC97).
+     *          An iBeacon that omits the Flags AD -- common on real beacons and
+     *          legal for ADV_NONCONN_IND -- is therefore not reported. Seeing
+     *          those requires the observation procedure (0xFCA2), which the
+     *          vendor library does not currently expose.
      */
     void setAcceptAll(bool on) { mAcceptAll = on; }
     bool isAcceptAll() const { return mAcceptAll; }

@@ -11,6 +11,14 @@
  *
  * Opt-in: an app that never sends RequestScanStart never triggers scanning.
  *
+ * LIMITATION OF ACCEPT_ALL: the session runs on the BlueNRG general discovery
+ * procedure, which the controller filters on the Flags AD discoverable bits
+ * (ST UM1865, ACI 0xFC97). An advertiser that carries no Flags AD, or sets
+ * neither the general nor the limited bit -- which real iBeacons frequently do
+ * -- is NOT reported, even with ACCEPT_ALL. Receiving those needs the
+ * observation procedure (0xFCA2), which the vendor library does not expose yet.
+ * ACCEPT_ALL therefore means "no service-UUID filter", not "every packet".
+ *
  * NOTE ON LOCATION: these definitions live in the kernel tree, not in
  * SDK/Libs/Header/SDK/Messages/, because SDK/ is a git submodule in this
  * repository. If this shape is accepted, they should move to the SDK (and their
