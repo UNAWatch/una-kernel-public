@@ -65,6 +65,13 @@ constexpr uint32_t kPhoneRecheckMs = 1000;
 constexpr uint32_t kScanFailBackoffStepMs   = 2000;
 constexpr uint8_t  kScanFailBackoffMaxSteps = 6;
 
+// App scan session (beacons) duty cycle, used when the request leaves it at 0.
+// Same burst/gap shape as acquisition: a burst is one discovery procedure, so
+// the controller's duplicate filter resets between bursts and a stationary
+// beacon is still re-sighted instead of reported once and forgotten.
+constexpr uint16_t kBeaconBurstMs = 1000;
+constexpr uint16_t kBeaconGapMs   = 1000;
+
 // NOTE: connection parameters, the connect timeout and the discovery-retry cap
 // live in AccessoryLink -- they moved with the per-peer FSM. Do not
 // reintroduce copies here; a stale duplicate of the relax band outlived the
@@ -106,6 +113,12 @@ AccessoryCentral::~AccessoryCentral()
 
 void AccessoryCentral::requestAcquire()
 {
+    if (mBeacon) {
+        // An app scan session holds the one scan; acquisition is a mode
+        // switch, so refuse rather than race it for the radio.
+        LOG_WARNING("acquire refused: app scan session holds the radio\n");
+        return;
+    }
     if (mState != State::IDLE && mState != State::FAILED) {
         return;  // already acquiring or streaming
     }
@@ -151,6 +164,72 @@ void AccessoryCentral::stopDiscoveryScan()
     mState = State::IDLE;
 }
 
+bool AccessoryCentral::startBeaconScan(BeaconSink *sink, const BeaconScanParams &params)
+{
+    // Mode switch, not a second owner: the radio runs one procedure at a time,
+    // and an acquisition or discovery scan is already using it.
+    if (mState != State::IDLE && mState != State::FAILED) {
+        LOG_WARNING("beacon scan refused: radio busy (state %u)\n",
+                static_cast<unsigned>(mState));
+        return false;
+    }
+    if (sink == nullptr) {
+        return false;
+    }
+    if (!params.acceptAll && params.uuidCount == 0) {
+        return false;  // a filter with no entries would never report anything
+    }
+    if (params.uuidCount > AccessoryScanner::kMaxWantedUuids) {
+        return false;
+    }
+
+    LOG_INFO("beacon scan start (accept-all=%u, uuids=%u)\n",
+            params.acceptAll ? 1u : 0u, static_cast<unsigned>(params.uuidCount));
+
+    mBeacon = true;
+    mpBeaconSink = sink;
+    mBeaconParams = params;
+    mBeaconBurstMs = params.burstMs != 0 ? params.burstMs : kBeaconBurstMs;
+    mBeaconGapMs   = params.gapMs   != 0 ? params.gapMs   : kBeaconGapMs;
+    mBeaconDeadlineMs = params.durationMs != 0
+            ? OS::GetTimeMs() + params.durationMs : 0;
+
+    mScanCycles = 0;
+    mScanFailStreak = 0;
+    mSlowRetry = false;
+
+    // beginScan() may defer the first burst (phone mid-transfer) and retry on
+    // its own timer; the session is accepted either way.
+    beginScan();
+    return true;
+}
+
+void AccessoryCentral::stopBeaconScan(BeaconEnd reason)
+{
+    if (!mBeacon) {
+        return;
+    }
+    LOG_INFO("beacon scan stop (reason %u)\n", static_cast<unsigned>(reason));
+    mTimer.stop();
+
+    // Stop through the scanner while the sink is still attached: any match it
+    // is holding is flushed to onScanMatch() before the mode is cleared, so a
+    // final sighting is not silently dropped.
+    stopScanLocked();
+
+    BeaconSink *sink = mpBeaconSink;
+    mpBeaconSink = nullptr;
+    mBeacon = false;
+    mBeaconDeadlineMs = 0;
+    // Set directly, like stopDiscoveryScan(): this is a teardown, not a link
+    // status transition the UI should hear about.
+    mState = State::IDLE;
+
+    if (sink != nullptr) {
+        sink->onBeaconScanEnded(static_cast<uint8_t>(reason));
+    }
+}
+
 void AccessoryCentral::stopScanLocked()
 {
     // The scanner's held-match table is touched from THREE threads: the HCI
@@ -169,6 +248,11 @@ void AccessoryCentral::stopScanLocked()
 
 void AccessoryCentral::release()
 {
+    // An app scan session is a mode switch on the same radio; end it first so
+    // its sink hears why the scan went away, rather than leaving it latched.
+    if (mBeacon) {
+        stopBeaconScan(BeaconEnd::Preempted);
+    }
     LOG_INFO("release\n");
     mTimer.stop();
 
@@ -280,8 +364,9 @@ void AccessoryCentral::setState(State next)
 
     // Discovery (settings "Add new") scans drive the same FSM but are a
     // different UX -- a scan-result list, not connection status -- so suppress
-    // acquisition-status emission while discovering.
-    if (mDiscovery) {
+    // acquisition-status emission while discovering. An app scan session is
+    // likewise not an acquisition; suppress its status too.
+    if (mDiscovery || mBeacon) {
         return;
     }
 
@@ -296,6 +381,14 @@ void AccessoryCentral::setState(State next)
 
 bool AccessoryCentral::beginScan()
 {
+    // An app scan session is bounded; end it at its deadline rather than
+    // starting another burst. Signed difference so the 32-bit tick wrap is safe.
+    if (mBeacon && mBeaconDeadlineMs != 0 &&
+            static_cast<int32_t>(OS::GetTimeMs() - mBeaconDeadlineMs) >= 0) {
+        stopBeaconScan(BeaconEnd::Elapsed);
+        return false;
+    }
+
     // Defer (without consuming a scan cycle) while the phone is mid-transfer.
     if (mPhone.isConnected() && !mPhone.isTransferQuiet(kPhoneQuietMs)) {
         if (!mScanPausedForPhone) {
@@ -311,10 +404,10 @@ bool AccessoryCentral::beginScan()
         LOG_INFO("phone link quiet - resuming scan\n");
     }
 
-    // Discovery (settings) scans indefinitely until stopped; only acquisition's
-    // fast burst is bounded. Once in slow retry the cap no longer applies (the
-    // session lifetime bounds it instead).
-    if (!mDiscovery && !mSlowRetry && ++mScanCycles > kMaxScanCycles) {
+    // Discovery (settings) scans and app scan sessions run indefinitely until
+    // stopped or ended; only acquisition's fast burst is bounded. Once in slow
+    // retry the cap no longer applies (the session lifetime bounds it instead).
+    if (!mDiscovery && !mBeacon && !mSlowRetry && ++mScanCycles > kMaxScanCycles) {
         if (mEverStreamed) {
             // Fast re-acquire exhausted, but we had a live link -- keep trying at
             // a low duty (kSlowRescanGapMs) for the rest of the session rather
@@ -334,14 +427,24 @@ bool AccessoryCentral::beginScan()
     // failing status itself). Everything below stays here as this class's
     // scheduling policy until it moves to the supervisor.
     mScanner.clearWantedUuids();
-    mScanner.addWantedUuid(mProfile.serviceUuid());
-
-    // Set per burst from the mode, not once at the start of a discovery
-    // session: release() can tear a settings scan down without going through
-    // stopDiscoveryScan(), and a leaked "await names" would then hold the next
-    // ACQUISITION's matches -- delaying a connect to the very strap this
-    // feature exists for (the H10 advertises no name in its UNA_BLE_ADV_IND).
-    mScanner.setAwaitNames(mDiscovery);
+    // Configure the shared scanner for whichever consumer holds it. An app scan
+    // session wants accept-all or its own UUID set, and the raw payload; the
+    // acquisition and discovery paths want the profile UUID, no raw copy, and
+    // (for discovery) name completion. Reset both flags on every burst so a
+    // session's settings can never leak into the next acquisition.
+    mScanner.setAcceptAll(false);
+    mScanner.setCaptureAdv(false);
+    if (mBeacon) {
+        mScanner.setAcceptAll(mBeaconParams.acceptAll);
+        for (uint8_t i = 0; i < mBeaconParams.uuidCount; ++i) {
+            mScanner.addWantedUuid(mBeaconParams.uuids[i]);
+        }
+        mScanner.setCaptureAdv(true);
+        mScanner.setAwaitNames(false);
+    } else {
+        mScanner.addWantedUuid(mProfile.serviceUuid());
+        mScanner.setAwaitNames(mDiscovery);
+    }
 
     mCore.lock();
     const bool scanStarted = mScanner.start(this);
@@ -368,8 +471,14 @@ bool AccessoryCentral::beginScan()
 
     mScanFailStreak = 0;
     setState(State::SCANNING);
-    LOG_INFO("scanning for service 0x%04X...\n", mProfile.serviceUuid());
-    mTimer.start(kScanBurstMs);  // bound the burst; timCallback cools down
+    if (mBeacon) {
+        LOG_INFO("beacon scan burst (%lu ms)\n",
+                static_cast<unsigned long>(mBeaconBurstMs));
+        mTimer.start(mBeaconBurstMs);
+    } else {
+        LOG_INFO("scanning for service 0x%04X...\n", mProfile.serviceUuid());
+        mTimer.start(kScanBurstMs);  // bound the burst; timCallback cools down
+    }
     return true;
 }
 
@@ -378,6 +487,21 @@ void AccessoryCentral::timCallback(void *arg)
     (void)arg;
     switch (mState) {
         case State::SCANNING:
+            if (mBeacon) {
+                // End the whole session at its deadline; otherwise cool down
+                // for the requested gap and run another burst (a fresh
+                // discovery procedure re-arms the duplicate filter, so a
+                // stationary beacon is re-sighted).
+                if (mBeaconDeadlineMs != 0 &&
+                        static_cast<int32_t>(OS::GetTimeMs() - mBeaconDeadlineMs) >= 0) {
+                    stopBeaconScan(BeaconEnd::Elapsed);
+                    break;
+                }
+                setState(State::SCAN_COOLDOWN);
+                stopScanLocked();
+                mTimer.start(mBeaconGapMs);
+                break;
+            }
             // Burst elapsed with no match: stop and idle a gap (set state before
             // terminating so onGapProcComplete ignores this terminate).
             setState(State::SCAN_COOLDOWN);
@@ -433,6 +557,23 @@ void AccessoryCentral::onScanMatch(const AccessoryScanner::Match &match)
     const uint8_t *addr     = match.addr;
     const uint8_t  addrType = match.addrType;
     const int8_t   rssi     = match.rssi;
+
+    if (mBeacon) {
+        // App scan session: hand over the sighting verbatim, never connect.
+        if (mpBeaconSink == nullptr) {
+            return;
+        }
+        BeaconSighting s {};
+        s.addrType = addrType;
+        memcpy(s.addr, addr, sizeof(s.addr));
+        s.rssi = rssi;
+        s.advLen = match.advLen;
+        if (match.advLen != 0) {
+            memcpy(s.adv, match.adv, match.advLen);
+        }
+        mpBeaconSink->onBeaconSighting(s);
+        return;
+    }
 
     if (mDiscovery) {
         // Settings scan: report each newly-seen device, never connect.
@@ -620,9 +761,11 @@ void AccessoryCentral::onGapProcComplete(uint8_t procedureCode, uint8_t status,
     } else if (mState == State::SCANNING) {
         // Bounded discovery window ended without a match -- re-arm scanning,
         // honouring the slow-retry duty cycle so this path can't collapse the
-        // 30 s low-duty back-off into continuous scanning.
+        // 30 s low-duty back-off into continuous scanning. An app scan session
+        // re-arms on its own gap instead.
         setState(State::RESCAN_PENDING);
-        mTimer.start(mSlowRetry ? kSlowRescanGapMs : 50);
+        mTimer.start(mBeacon ? mBeaconGapMs
+                             : (mSlowRetry ? kSlowRescanGapMs : 50));
     }
 }
 

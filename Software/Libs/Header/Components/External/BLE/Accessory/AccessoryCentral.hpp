@@ -116,6 +116,81 @@ public:
     };
 
     /**
+     * @brief   One advertiser seen during an app scan session.
+     *
+     * Raw, unparsed: an iBeacon or Eddystone frame has NO service UUID (it is
+     * 0xFF manufacturer data), and what it means is the app's business. The
+     * kernel hands over the address, the RSSI and the advertising payload
+     * verbatim.
+     */
+    struct BeaconSighting {
+        uint8_t addrType;
+        uint8_t addr[6];
+        int8_t  rssi;
+        uint8_t advLen;     ///< bytes valid in adv; 0..31
+        uint8_t adv[AccessoryScanner::kMaxAdvLen];  ///< raw AD structures
+    };
+
+    /**
+     * @brief   Sink for an app scan session (sightings + end of session).
+     */
+    class BeaconSink {
+    public:
+        virtual void onBeaconSighting(const BeaconSighting &sighting) = 0;
+        /// reason: SDK-free mirror of the app's scan-end reason (see .cpp).
+        virtual void onBeaconScanEnded(uint8_t reason) = 0;
+    protected:
+        virtual ~BeaconSink() = default;
+    };
+
+    /**
+     * @brief   Parameters for an app-requested scan session.
+     */
+    struct BeaconScanParams {
+        uint16_t uuids[AccessoryScanner::kMaxWantedUuids] {};  ///< optional filter
+        uint8_t  uuidCount { 0 };   ///< entries valid in uuids
+        bool     acceptAll { false }; ///< report every advertiser (beacons)
+        uint16_t burstMs { 0 };     ///< scan burst length; 0 => default
+        uint16_t gapMs { 0 };       ///< idle gap between bursts; 0 => default
+        uint32_t durationMs { 0 };  ///< session bound; 0 => until stopped
+    };
+
+    /// Why an app scan session ended; mirrors SDK::Message::Scanner::EndReason.
+    enum class BeaconEnd : uint8_t {
+        Stopped   = 0,  ///< RequestScanStop
+        Elapsed   = 1,  ///< durationMs reached
+        Preempted = 2,  ///< release()/acquisition took the radio
+        Failed    = 3,  ///< controller rejected the procedure
+    };
+
+    /**
+     * @brief   Start an app-requested scan session on the one global scan.
+     *
+     * The scanner is the same single owner acquisition uses: this is a MODE
+     * SWITCH, not a second owner. A session may start only from IDLE/FAILED;
+     * while it runs, requestAcquire() and startDiscoveryScan() are refused, and
+     * vice versa. That keeps the HR-strap path intact rather than racing it
+     * for the radio.
+     *
+     * @param   sink: receiving sighting/end callbacks; must outlive the session.
+     * @param   params: UUID filter or accept-all, duty cycle, duration.
+     * @retval  'true' if the session was accepted (the first burst may still be
+     *          deferred by the phone-transfer gate).
+     */
+    bool startBeaconScan(BeaconSink *sink, const BeaconScanParams &params);
+
+    /**
+     * @brief   Stop the app scan session. No-op when none is running.
+     * @param   reason: reported to the sink's onBeaconScanEnded().
+     */
+    void stopBeaconScan(BeaconEnd reason);
+
+    /**
+     * @brief   Whether an app scan session currently holds the scan.
+     */
+    bool isBeaconScanning() const { return mBeacon; }
+
+    /**
      * @brief   Acquisition outcome reported when the link drops to FAILED.
      */
     enum class FailReason : uint8_t {
@@ -311,6 +386,15 @@ private:
     static constexpr uint8_t kSeenMax = 8;
     uint8_t       mSeenAddr[kSeenMax][6] {};
     uint8_t       mSeenCount { 0 };
+
+    // App scan session (beacons). A mode switch on the same scanner: mutually
+    // exclusive with acquisition/discovery, so there is still one radio owner.
+    bool                 mBeacon { false };
+    BeaconSink          *mpBeaconSink { nullptr };
+    BeaconScanParams     mBeaconParams {};
+    uint32_t             mBeaconBurstMs { 0 };
+    uint32_t             mBeaconGapMs { 0 };
+    uint32_t             mBeaconDeadlineMs { 0 };  // 0 => no deadline
 
     OS::Timer<AccessoryCentral> mTimer;
     void timCallback(void *arg);
