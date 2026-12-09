@@ -481,3 +481,223 @@ TEST(AccessoryScanner, MoreNamelessAdvertisersThanSlotsAreStillReported)
 
     EXPECT_EQ(sink.matches.size(), 12u);
 }
+
+// --- Accept-all mode and raw advertising capture ----------------------------
+//
+// An iBeacon (c3nav, CCC indoor navigation) is 0xFF manufacturer data with no
+// service UUID. A UUID-filtered scan can never see one, so an app scan session
+// asks for accept-all; the raw AD is then copied into the match verbatim and
+// the app -- not the kernel -- decides what the frame means.
+
+namespace {
+
+// A complete iBeacon advertising frame: flags + Apple manufacturer data
+// (company 0x004C, subtype 0x02, 16-byte proximity UUID, major, minor, TX).
+std::vector<uint8_t> iBeaconAdv(uint16_t major = 0x0001, uint16_t minor = 0x0002)
+{
+    std::vector<uint8_t> ad;
+    ad.push_back(0x02); ad.push_back(0x01); ad.push_back(0x06);  // flags
+    ad.push_back(0x1A); ad.push_back(0xFF);                      // AD: mfr, 26
+    ad.push_back(0x4C); ad.push_back(0x00);                      // Apple
+    ad.push_back(0x02); ad.push_back(0x15);                      // iBeacon
+    for (uint8_t i = 0; i < 16; ++i) {
+        ad.push_back(static_cast<uint8_t>(0xE0 + i));            // proximity UUID
+    }
+    ad.push_back(static_cast<uint8_t>(major >> 8));
+    ad.push_back(static_cast<uint8_t>(major & 0xFF));
+    ad.push_back(static_cast<uint8_t>(minor >> 8));
+    ad.push_back(static_cast<uint8_t>(minor & 0xFF));
+    ad.push_back(0xC5);                                          // TX power
+    return ad;
+}
+
+}  // namespace
+
+TEST(AccessoryScanner, AcceptAllReportsAnIBeaconWithNoServiceUuid)
+{
+    MockScanOps ops;
+    RecordingSink sink;
+    AccessoryScanner s(ops);
+    s.setAcceptAll(true);
+    s.setCaptureAdv(true);
+
+    ASSERT_TRUE(s.start(&sink)) << "accept-all must be allowed with no wanted UUIDs";
+
+    const auto adv = iBeaconAdv();
+    EXPECT_TRUE(s.onAdvReport(0x01, kAddr, adv.data(),
+            static_cast<uint8_t>(adv.size()), -61));
+
+    ASSERT_EQ(sink.matches.size(), 1u);
+    const auto &m = sink.matches[0];
+    EXPECT_EQ(m.matchedUuid, 0) << "there is no service UUID in this frame";
+    EXPECT_EQ(m.addrType, 0x01);
+    EXPECT_EQ(m.rssi, -61);
+    ASSERT_EQ(m.advLen, adv.size());
+    EXPECT_EQ(std::memcmp(m.adv, adv.data(), adv.size()), 0)
+            << "the raw AD must be handed over verbatim";
+}
+
+TEST(AccessoryScanner, AcceptAllIgnoresAConfiguredUuidFilter)
+{
+    // accept-all subsumes any UUID set: the beacon frame must still be reported.
+    MockScanOps ops;
+    RecordingSink sink;
+    AccessoryScanner s(ops);
+    s.setAcceptAll(true);
+    s.setCaptureAdv(true);
+    ASSERT_TRUE(s.addWantedUuid(kHrs));
+    ASSERT_TRUE(s.start(&sink));
+
+    const auto adv = iBeaconAdv();
+    EXPECT_TRUE(s.onAdvReport(0x01, kAddr, adv.data(),
+            static_cast<uint8_t>(adv.size()), -61));
+    EXPECT_EQ(sink.matches.size(), 1u);
+}
+
+TEST(AccessoryScanner, UuidFilterStillIgnoresAnIBeacon)
+{
+    // The acquisition/settings path must not suddenly start matching beacons.
+    MockScanOps ops;
+    RecordingSink sink;
+    AccessoryScanner s(ops);
+    ASSERT_TRUE(s.addWantedUuid(kCsc));
+    ASSERT_TRUE(s.start(&sink));
+
+    const auto adv = iBeaconAdv();
+    EXPECT_FALSE(s.onAdvReport(0x01, kAddr, adv.data(),
+            static_cast<uint8_t>(adv.size()), -61));
+    EXPECT_TRUE(sink.matches.empty());
+}
+
+TEST(AccessoryScanner, RawPayloadIsNotCapturedUnlessAsked)
+{
+    // Acquisition pays nothing for this feature: capture is OFF by default, so
+    // the match carries no raw copy and advLen stays 0.
+    MockScanOps ops;
+    RecordingSink sink;
+    AccessoryScanner s(ops);
+    ASSERT_TRUE(s.addWantedUuid(kCsc));
+    ASSERT_TRUE(s.start(&sink));
+
+    const auto adv = advWith(kCsc, "SPD-BLE0000001");
+    ASSERT_TRUE(s.onAdvReport(0x01, kAddr, adv.data(),
+            static_cast<uint8_t>(adv.size()), -50));
+
+    ASSERT_EQ(sink.matches.size(), 1u);
+    EXPECT_EQ(sink.matches[0].advLen, 0u);
+}
+
+TEST(AccessoryScanner, AcceptAllReportsAnEmptyPayload)
+{
+    MockScanOps ops;
+    RecordingSink sink;
+    AccessoryScanner s(ops);
+    s.setAcceptAll(true);
+    s.setCaptureAdv(true);
+    ASSERT_TRUE(s.start(&sink));
+
+    const uint8_t empty[1] = { 0 };
+    EXPECT_TRUE(s.onAdvReport(0x00, kAddr, empty, 0, -70));
+    ASSERT_EQ(sink.matches.size(), 1u);
+    EXPECT_EQ(sink.matches[0].advLen, 0u);
+}
+
+TEST(AccessoryScanner, AcceptAllRejectsANullPayload)
+{
+    MockScanOps ops;
+    RecordingSink sink;
+    AccessoryScanner s(ops);
+    s.setAcceptAll(true);
+    s.setCaptureAdv(true);
+    ASSERT_TRUE(s.start(&sink));
+
+    EXPECT_FALSE(s.onAdvReport(0x01, kAddr, nullptr, 0, -70));
+    EXPECT_TRUE(sink.matches.empty());
+}
+
+TEST(AccessoryScanner, AcceptAllDeliversAMalformedFrameVerbatimWithoutOverrun)
+{
+    // The frame's AD length runs past the buffer. The scanner copies what the
+    // controller gave it -- bounded to 31 bytes -- and leaves the interpretation
+    // to the app; it must not walk the malformed structure itself.
+    MockScanOps ops;
+    RecordingSink sink;
+    AccessoryScanner s(ops);
+    s.setAcceptAll(true);
+    s.setCaptureAdv(true);
+    ASSERT_TRUE(s.start(&sink));
+
+    const uint8_t bad[4] = { 0x40, 0xFF, 0x4C, 0x00 };  // claims 64 bytes
+    EXPECT_TRUE(s.onAdvReport(0x01, kAddr, bad, sizeof(bad), -55));
+    ASSERT_EQ(sink.matches.size(), 1u);
+    ASSERT_EQ(sink.matches[0].advLen, sizeof(bad));
+    EXPECT_EQ(std::memcmp(sink.matches[0].adv, bad, sizeof(bad)), 0);
+}
+
+TEST(AccessoryScanner, AcceptAllTruncatesAdvLongerThanTheLegacyMaximum)
+{
+    MockScanOps ops;
+    RecordingSink sink;
+    AccessoryScanner s(ops);
+    s.setAcceptAll(true);
+    s.setCaptureAdv(true);
+    ASSERT_TRUE(s.start(&sink));
+
+    std::vector<uint8_t> longAdv(45);
+    for (size_t i = 0; i < longAdv.size(); ++i) {
+        longAdv[i] = static_cast<uint8_t>(i);
+    }
+    EXPECT_TRUE(s.onAdvReport(0x01, kAddr, longAdv.data(),
+            static_cast<uint8_t>(longAdv.size()), -55));
+    ASSERT_EQ(sink.matches.size(), 1u);
+    ASSERT_EQ(sink.matches[0].advLen, AccessoryScanner::kMaxAdvLen);
+    EXPECT_EQ(std::memcmp(sink.matches[0].adv, longAdv.data(),
+            AccessoryScanner::kMaxAdvLen), 0);
+}
+
+TEST(AccessoryScanner, AcceptAllDeliversEveryStructureOfAMultiAdFrame)
+{
+    // Flags + manufacturer + name: the whole payload must survive intact, not
+    // just the manufacturer block. Kept within the 31-byte legacy maximum.
+    MockScanOps ops;
+    RecordingSink sink;
+    AccessoryScanner s(ops);
+    s.setAcceptAll(true);
+    s.setCaptureAdv(true);
+    ASSERT_TRUE(s.start(&sink));
+
+    std::vector<uint8_t> adv;
+    const uint8_t flagsAd[] = { 0x02, 0x01, 0x06 };
+    const uint8_t mfrAd[]   = { 0x06, 0xFF, 0x4C, 0x00, 0x02, 0x15, 0xAA };
+    const uint8_t nameAd[]  = { 0x05, 0x09, 'c', '3', 'n', 'v' };
+    adv.insert(adv.end(), flagsAd, flagsAd + sizeof(flagsAd));
+    adv.insert(adv.end(), mfrAd, mfrAd + sizeof(mfrAd));
+    adv.insert(adv.end(), nameAd, nameAd + sizeof(nameAd));
+    ASSERT_LE(adv.size(), AccessoryScanner::kMaxAdvLen);
+
+    EXPECT_TRUE(s.onAdvReport(0x01, kAddr, adv.data(),
+            static_cast<uint8_t>(adv.size()), -55));
+    ASSERT_EQ(sink.matches.size(), 1u);
+    ASSERT_EQ(sink.matches[0].advLen, adv.size());
+    EXPECT_EQ(std::memcmp(sink.matches[0].adv, adv.data(), adv.size()), 0);
+    EXPECT_STREQ(sink.matches[0].name, "c3nv");
+}
+
+TEST(AccessoryScanner, UuidFilteredReportsStillCarryRawAdvWhenCaptureIsOn)
+{
+    // Capture and filtering are independent: a UUID-filtered session (not just
+    // accept-all) can ask for the raw payload too.
+    MockScanOps ops;
+    RecordingSink sink;
+    AccessoryScanner s(ops);
+    s.setCaptureAdv(true);
+    ASSERT_TRUE(s.addWantedUuid(kCsc));
+    ASSERT_TRUE(s.start(&sink));
+
+    const auto adv = advWith(kCsc, "SPD-BLE0000001");
+    ASSERT_TRUE(s.onAdvReport(0x01, kAddr, adv.data(),
+            static_cast<uint8_t>(adv.size()), -50));
+    ASSERT_EQ(sink.matches.size(), 1u);
+    ASSERT_EQ(sink.matches[0].advLen, adv.size());
+    EXPECT_EQ(std::memcmp(sink.matches[0].adv, adv.data(), adv.size()), 0);
+}

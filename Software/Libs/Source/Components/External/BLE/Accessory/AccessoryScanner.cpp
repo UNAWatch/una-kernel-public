@@ -40,8 +40,9 @@ bool AccessoryScanner::start(MatchCallback *cb)
     if (mScanning) {
         return false;
     }
-    // Scanning for nothing would burn radio time and report nothing.
-    if (mWantedCount == 0) {
+    // Scanning for nothing would burn radio time and report nothing -- unless
+    // accept-all is on, where "nothing wanted" is the whole point.
+    if (!mAcceptAll && mWantedCount == 0) {
         return false;
     }
 
@@ -104,7 +105,7 @@ int8_t AccessoryScanner::findPending(const uint8_t addr[6]) const
 bool AccessoryScanner::onAdvReport(uint8_t addrType, const uint8_t addr[6],
         const uint8_t *data, uint8_t dataLen, int8_t rssi, uint8_t eventType)
 {
-    if (!mScanning || addr == nullptr) {
+    if (!mScanning || addr == nullptr || data == nullptr) {
         return false;
     }
 
@@ -112,7 +113,8 @@ bool AccessoryScanner::onAdvReport(uint8_t addrType, const uint8_t addr[6],
     // address this burst already matched. That exemption is the whole fix: a
     // response carrying just a Local Name has no service UUID, so the filter
     // would drop it and the peer would list as "Unknown" forever.
-    if (mAwaitNames && eventType == kEvtScanRsp) {
+    // Accept-all never holds for a name, so it is excluded here.
+    if (!mAcceptAll && mAwaitNames && eventType == kEvtScanRsp) {
         const int8_t idx = findPending(addr);
         if (idx >= 0) {
             char name[sizeof(Match::name)] {};
@@ -135,7 +137,11 @@ bool AccessoryScanner::onAdvReport(uint8_t addrType, const uint8_t addr[6],
     }
 
     uint16_t matched = 0;
-    if (!advertisesAnyService(data, dataLen, mWanted, mWantedCount, &matched)) {
+    // Accept-all bypasses the UUID filter entirely: beacons carry no service
+    // UUID at all (they are 0xFF manufacturer data), so filtering would drop
+    // every one of them. matchedUuid stays 0.
+    if (!mAcceptAll &&
+            !advertisesAnyService(data, dataLen, mWanted, mWantedCount, &matched)) {
         return false;
     }
 
@@ -146,10 +152,19 @@ bool AccessoryScanner::onAdvReport(uint8_t addrType, const uint8_t addr[6],
     m.matchedUuid = matched;
     parseAdvName(data, dataLen, m.name, sizeof(m.name));
 
-    // Report at once when we already have a name, or when the caller does not
-    // care about names (acquisition connects by address). Holding otherwise
-    // would delay a connection to buy nothing.
-    if (!mAwaitNames || m.name[0] != 0) {
+    if (mCaptureAdv) {
+        // Copy verbatim: the consumer decides what an iBeacon or Eddystone
+        // frame means. Bounded to the legacy 31-byte advertising payload.
+        const uint8_t n = dataLen > kMaxAdvLen ? kMaxAdvLen : dataLen;
+        memcpy(m.adv, data, n);
+        m.advLen = n;
+    }
+
+    // Report at once when we already have a name, when the caller does not
+    // care about names (acquisition connects by address), or in accept-all
+    // mode, where holding for a scan response would delay a sighting for
+    // nothing. Holding otherwise would delay a connection to buy nothing.
+    if (mAcceptAll || !mAwaitNames || m.name[0] != 0) {
         // Discard any nameless entry held for this address first, or it would
         // be emitted again at burst end as a duplicate row. Only reachable if
         // the controller's duplicate filter lets a second UNA_BLE_ADV_IND through,

@@ -157,6 +157,84 @@ TEST(AccessoryAdvParser, HandlesEmptyAndNullInput)
     EXPECT_FALSE(advertisesService(one, 1, kCsc));   // length byte only
 }
 
+// --- iBeacon / manufacturer frames -----------------------------------------
+//
+// An iBeacon is 0xFF manufacturer data with no service UUID. Any UUID-filtered
+// scan must see nothing in it, and the parser must step over it as ONE AD
+// structure -- not wander through its payload looking for something that looks
+// like a UUID list.
+
+namespace {
+
+// A complete iBeacon advertising frame: flags + Apple manufacturer data
+// (company 0x004C, subtype 0x02, 16-byte proximity UUID, major, minor, TX).
+std::vector<uint8_t> iBeaconAdv(uint16_t major = 0x0001, uint16_t minor = 0x0002)
+{
+    std::vector<uint8_t> ad;
+    pushAd(ad, 0x01, { 0x06 });                       // LE General Discoverable
+    std::vector<uint8_t> mfr = { 0x4C, 0x00, 0x02, 0x15 };
+    for (uint8_t i = 0; i < 16; ++i) {
+        mfr.push_back(static_cast<uint8_t>(0xE0 + i));  // proximity UUID
+    }
+    mfr.push_back(static_cast<uint8_t>(major >> 8));
+    mfr.push_back(static_cast<uint8_t>(major & 0xFF));
+    mfr.push_back(static_cast<uint8_t>(minor >> 8));
+    mfr.push_back(static_cast<uint8_t>(minor & 0xFF));
+    mfr.push_back(0xC5);                              // measured TX power
+    pushAd(ad, 0xFF, mfr);
+    return ad;
+}
+
+} // namespace
+
+TEST(AccessoryAdvParser, IBeaconFrameListsNoServiceUuid)
+{
+    const auto ad = iBeaconAdv();
+    EXPECT_FALSE(advertisesService(ad.data(), static_cast<uint8_t>(ad.size()), kHrs));
+    EXPECT_FALSE(advertisesService(ad.data(), static_cast<uint8_t>(ad.size()), kCsc));
+
+    const uint16_t wanted[] = { kHrs, kCps, kCsc };
+    uint16_t matched = 0xBEEF;
+    EXPECT_FALSE(advertisesAnyService(ad.data(), static_cast<uint8_t>(ad.size()),
+            wanted, 3, &matched));
+    EXPECT_EQ(matched, 0xBEEF) << "a miss must not touch the caller's value";
+}
+
+TEST(AccessoryAdvParser, ManufacturerPayloadIsNotWalkedAsAdStructures)
+{
+    // The 0xFF payload below starts 03 03 16 18 -- which, read as an AD header,
+    // would look like a complete 16-bit UUID list holding CSC (0x1816). The
+    // walk must jump the whole manufacturer structure, not resynchronise inside
+    // it.
+    std::vector<uint8_t> ad;
+    pushAd(ad, 0xFF, { 0x03, 0x03, 0x16, 0x18 });
+    EXPECT_FALSE(advertisesService(ad.data(), static_cast<uint8_t>(ad.size()), kCsc));
+}
+
+TEST(AccessoryAdvParser, FindsUuidAfterManufacturerBlock)
+{
+    // A device may advertise manufacturer data and a service UUID together; the
+    // UUID list after the 0xFF block must still be reached.
+    std::vector<uint8_t> ad = iBeaconAdv();
+    pushAd(ad, 0x03, uuid16(kCsc));
+    EXPECT_TRUE(advertisesService(ad.data(), static_cast<uint8_t>(ad.size()), kCsc));
+
+    char out[24] = {};
+    parseAdvName(ad.data(), static_cast<uint8_t>(ad.size()), out, sizeof(out));
+    EXPECT_STREQ(out, "") << "manufacturer data is not a local name";
+}
+
+TEST(AccessoryAdvParser, TruncatedManufacturerFrameTerminates)
+{
+    // Declared manufacturer length longer than the buffer: stop, do not read
+    // past the end, and do not match.
+    uint8_t bad[6] = { 0x1A, 0xFF, 0x4C, 0x00, 0x02, 0x15 };
+    EXPECT_FALSE(advertisesService(bad, sizeof(bad), kCsc));
+    uint16_t matched = 0;
+    const uint16_t wanted[] = { kCsc };
+    EXPECT_FALSE(advertisesAnyService(bad, sizeof(bad), wanted, 1, &matched));
+}
+
 TEST(AccessoryAdvParser, StopsAtMalformedStructureEvenIfLaterDataWouldMatch)
 {
     // Once the walk hits a bad length it must stop, not resynchronise and go on

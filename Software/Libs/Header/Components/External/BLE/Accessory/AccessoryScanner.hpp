@@ -54,15 +54,21 @@ public:
     /// headroom for FTMS. Matches the accessory-kind ceiling, not the link count.
     static constexpr uint8_t kMaxWantedUuids = 4;
 
+    /// Largest legacy advertising payload (AD structures) the controller reports.
+    static constexpr uint8_t kMaxAdvLen = 31;
+
     /**
-     * @brief   One advertiser seen during a scan that matched a wanted UUID.
+     * @brief   One advertiser seen during a scan that matched.
      */
     struct Match {
         uint8_t  addrType;
         uint8_t  addr[6];
         int8_t   rssi;
         uint16_t matchedUuid;   ///< which wanted service this advertiser offers
+                                ///< (0 in accept-all mode -- see setAcceptAll())
         char     name[24];      ///< advertised local name; empty if not present
+        uint8_t  advLen;        ///< bytes of raw AD copied; 0 unless capture is on
+        uint8_t  adv[kMaxAdvLen]; ///< raw AD structures, verbatim
     };
 
     /**
@@ -89,6 +95,25 @@ public:
     void clearWantedUuids() { mWantedCount = 0; }
     bool addWantedUuid(uint16_t uuid);
     uint8_t wantedCount() const { return mWantedCount; }
+
+    /**
+     * @brief   Report every advertiser, not just those listing a wanted UUID.
+     * @param   on: enable accept-all matching. matchedUuid is then 0.
+     * @note    The beacon case: an iBeacon or Eddystone frame has NO service
+     *          UUID -- it is manufacturer data (AD type 0xFF) -- so a
+     *          UUID-filtered scan can never see one. Accept-all is the mode a
+     *          raw-sighting consumer needs; acquisition leaves it OFF.
+     */
+    void setAcceptAll(bool on) { mAcceptAll = on; }
+    bool isAcceptAll() const { return mAcceptAll; }
+
+    /**
+     * @brief   Copy the raw advertising payload into each Match.
+     * @param   on: capture up to kMaxAdvLen bytes verbatim.
+     * @note    OFF by default so the acquisition path does no extra copying.
+     *          Only a raw-sighting consumer (beacons) turns it on.
+     */
+    void setCaptureAdv(bool on) { mCaptureAdv = on; }
 
     /**
      * @brief   Start a scan burst.
@@ -131,7 +156,10 @@ public:
 
     /**
      * @brief   Feed an advertising report. Ignored unless scanning. Reports a
-     *          match to the callback when the payload lists a wanted UUID.
+     *          match to the callback when the payload lists a wanted UUID, or
+     *          when accept-all is on.
+     * @param   data: raw AD structures; may be null only if dataLen is 0 and
+     *          accept-all is off (no match is possible without a payload).
      * @param   eventType: advertising report Event_Type; kEvtScanRsp marks a
      *          scan response, which is exempt from the wanted-UUID filter when
      *          it belongs to an address already matched in this burst.
@@ -189,6 +217,8 @@ private:
     MatchCallback *mpCb { nullptr };
     bool mScanning { false };
     bool mAwaitNames { false };
+    bool mAcceptAll { false };
+    bool mCaptureAdv { false };
 
     uint16_t mWanted[kMaxWantedUuids] {};
     uint8_t  mWantedCount { 0 };
