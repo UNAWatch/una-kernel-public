@@ -1992,6 +1992,17 @@ void AppInstance::slMsgHandler(SDK::MessageBase* msg)
         } break;
 
         case SDK::Message::Scanner::REQUEST_SCAN_START: {
+            // Service-only contract: sightings and the end event go to the
+            // service PID, and whole-app teardown only passes srvPID to
+            // onAppStopped(). A GUI-started session would outlive its owner and
+            // hold the radio against every later session and acquisition.
+            if (msg->getProcessId() != mInfo.srvPID) {
+                LOG_WARNING("[%s] scan session must come from the service "
+                            "(PID 0x%08X, not 0x%08X)\n",
+                        mInfo.name, mInfo.srvPID, msg->getProcessId());
+                mMessageMgr.signalCompletion(msg, SDK::MessageResult::FAIL);
+                break;
+            }
             auto* req = static_cast<SDK::Message::Scanner::RequestScanStart*>(msg);
             LOG_DEBUG("[%s] Requests scan session (accept-all %u, %lu ms)\n",
                     mInfo.name, (req->flags & SDK::Message::Scanner::ACCEPT_ALL) ? 1u : 0u,
@@ -2006,6 +2017,13 @@ void AppInstance::slMsgHandler(SDK::MessageBase* msg)
         } break;
 
         case SDK::Message::Scanner::REQUEST_SCAN_STOP: {
+            if (msg->getProcessId() != mInfo.srvPID) {
+                LOG_WARNING("[%s] scan stop must come from the service "
+                            "(PID 0x%08X, not 0x%08X)\n",
+                        mInfo.name, mInfo.srvPID, msg->getProcessId());
+                mMessageMgr.signalCompletion(msg, SDK::MessageResult::FAIL);
+                break;
+            }
             LOG_DEBUG("[%s] Requests scan session stop\n", mInfo.name);
             App::AccessoryManager::getInstance().stopScanSession(msg->getProcessId());
             mMessageMgr.signalCompletion(msg, SDK::MessageResult::SUCCESS);
