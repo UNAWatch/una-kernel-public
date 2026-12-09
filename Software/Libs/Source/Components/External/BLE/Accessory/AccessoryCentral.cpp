@@ -89,6 +89,9 @@ AccessoryCentral::AccessoryCentral(CoreBlueNRG &core, IAccessoryProfile &profile
             this)) {
         LOG_ERROR("supervisor timer creation failed (RTOS heap?)\n");
     }
+    if (!mSessionMutex.init("BLE.Accessory", true)) {
+        LOG_ERROR("session mutex creation failed (RTOS heap?)\n");
+    }
     // init() is split out from the link's constructor precisely so this failure
     // is visible: osTimerNew allocates, and osTimerStart on a null handle only
     // returns an error, so a heap-exhausted boot would leave the link silently
@@ -111,16 +114,18 @@ AccessoryCentral::~AccessoryCentral()
     }
 }
 
-void AccessoryCentral::requestAcquire()
+bool AccessoryCentral::requestAcquire()
 {
+    OS::MutexCS cs(mSessionMutex);
+
     if (mBeacon) {
         // An app scan session holds the one scan; acquisition is a mode
         // switch, so refuse rather than race it for the radio.
         LOG_WARNING("acquire refused: app scan session holds the radio\n");
-        return;
+        return false;
     }
     if (mState != State::IDLE && mState != State::FAILED) {
-        return;  // already acquiring or streaming
+        return false;  // already acquiring or streaming
     }
     LOG_INFO("acquire requested\n");
     mScanCycles = 0;
@@ -133,10 +138,13 @@ void AccessoryCentral::requestAcquire()
     // the timer then drives the first beginScan() via timCallback().
     setState(State::SCAN_COOLDOWN);
     mTimer.start(kAcquireDelayMs);
+    return true;
 }
 
 bool AccessoryCentral::startDiscoveryScan(ScanCallback *cb)
 {
+    OS::MutexCS cs(mSessionMutex);
+
     if (mState != State::IDLE && mState != State::FAILED) {
         LOG_WARNING("discovery refused: busy (state %u)\n",
                 static_cast<unsigned>(mState));
@@ -153,6 +161,8 @@ bool AccessoryCentral::startDiscoveryScan(ScanCallback *cb)
 
 void AccessoryCentral::stopDiscoveryScan()
 {
+    OS::MutexCS cs(mSessionMutex);
+
     if (!mDiscovery) {
         return;
     }
@@ -166,6 +176,8 @@ void AccessoryCentral::stopDiscoveryScan()
 
 bool AccessoryCentral::startBeaconScan(BeaconSink *sink, const BeaconScanParams &params)
 {
+    OS::MutexCS cs(mSessionMutex);
+
     // Mode switch, not a second owner: the radio runs one procedure at a time,
     // and an acquisition or discovery scan is already using it.
     if (mState != State::IDLE && mState != State::FAILED) {
@@ -174,6 +186,15 @@ bool AccessoryCentral::startBeaconScan(BeaconSink *sink, const BeaconScanParams 
         return false;
     }
     if (sink == nullptr) {
+        return false;
+    }
+    // The deadline uses a signed 32-bit difference (see beginScan): a duration
+    // outside that window would read as already elapsed and tear the session
+    // down from inside this call. Reject it before publishing any state, or
+    // the manager records an owner for a session that has already ended.
+    if (!isBeaconDurationSupported(params.durationMs)) {
+        LOG_WARNING("beacon scan refused: duration %lu ms out of range\n",
+                static_cast<unsigned long>(params.durationMs));
         return false;
     }
     if (!params.acceptAll && params.uuidCount == 0) {
@@ -199,13 +220,18 @@ bool AccessoryCentral::startBeaconScan(BeaconSink *sink, const BeaconScanParams 
     mSlowRetry = false;
 
     // beginScan() may defer the first burst (phone mid-transfer) and retry on
-    // its own timer; the session is accepted either way.
+    // its own timer; the session is accepted either way. It can also END the
+    // session synchronously (deadline already reached, or the controller
+    // refused past the back-off cap), in which case mBeacon is now false and
+    // there is no session to report as started.
     beginScan();
-    return true;
+    return mBeacon;
 }
 
 void AccessoryCentral::stopBeaconScan(BeaconEnd reason)
 {
+    OS::MutexCS cs(mSessionMutex);
+
     if (!mBeacon) {
         return;
     }
@@ -396,7 +422,7 @@ bool AccessoryCentral::beginScan()
             LOG_INFO("phone syncing - scan paused\n");
         }
         setState(State::SCAN_COOLDOWN);
-        mTimer.start(kPhoneRecheckMs);
+        mTimer.start(beaconDelay(kPhoneRecheckMs));
         return false;
     }
     if (mScanPausedForPhone) {
@@ -471,7 +497,7 @@ bool AccessoryCentral::beginScan()
         LOG_ERROR("scan-start failed; backing off %lu ms\n",
                 static_cast<unsigned long>(backoff));
         setState(State::SCAN_COOLDOWN);
-        mTimer.start(backoff);
+        mTimer.start(beaconDelay(backoff));
         return false;
     }
 
@@ -480,7 +506,7 @@ bool AccessoryCentral::beginScan()
     if (mBeacon) {
         LOG_INFO("beacon scan burst (%lu ms)\n",
                 static_cast<unsigned long>(mBeaconBurstMs));
-        mTimer.start(mBeaconBurstMs);
+        mTimer.start(beaconDelay(mBeaconBurstMs));
     } else {
         LOG_INFO("scanning for service 0x%04X...\n", mProfile.serviceUuid());
         mTimer.start(kScanBurstMs);  // bound the burst; timCallback cools down
@@ -491,6 +517,13 @@ bool AccessoryCentral::beginScan()
 void AccessoryCentral::timCallback(void *arg)
 {
     (void)arg;
+    // Serialise the whole step with start/stop: osTimerStop() cannot cancel a
+    // callback that has already begun, so without this lock a teardown that
+    // lands between the beacon checks below and setState() would have its IDLE
+    // overwritten, the gap timer restarted, and the next step would run an
+    // unrequested scan with mBeacon already false.
+    OS::MutexCS cs(mSessionMutex);
+
     switch (mState) {
         case State::SCANNING:
             if (mBeacon) {
@@ -505,7 +538,7 @@ void AccessoryCentral::timCallback(void *arg)
                 }
                 setState(State::SCAN_COOLDOWN);
                 stopScanLocked();
-                mTimer.start(mBeaconGapMs);
+                mTimer.start(beaconDelay(mBeaconGapMs));
                 break;
             }
             // Burst elapsed with no match: stop and idle a gap (set state before
@@ -759,6 +792,21 @@ void AccessoryCentral::onGapProcComplete(uint8_t procedureCode, uint8_t status,
     // next start() -- including the connect that this event usually precedes.
     mScanner.onDiscoveryComplete();
 
+    if (mBeacon) {
+        // This runs on the BLE event thread with the core mutex held. The
+        // session mutex may not be taken here: the timer path takes it and
+        // then the core lock, so doing the reverse would deadlock. Marshal the
+        // re-arm onto the BLE thread, which runs posted work outside the core
+        // lock; if the queue is full, the burst timer already running will
+        // perform the same transition when it expires.
+        if (mState == State::SCANNING &&
+                !mCore.post(&AccessoryCentral::beaconGapWork, this)) {
+            LOG_WARNING("beacon gap work dropped (work queue full); "
+                        "burst timer will re-arm\n");
+        }
+        return;
+    }
+
     if (mState == State::CONNECT_WAIT) {
         // The scan-terminate (because we found an accessory) completed -- the
         // radio is free, so hand the peer to the link.
@@ -767,12 +815,36 @@ void AccessoryCentral::onGapProcComplete(uint8_t procedureCode, uint8_t status,
     } else if (mState == State::SCANNING) {
         // Bounded discovery window ended without a match -- re-arm scanning,
         // honouring the slow-retry duty cycle so this path can't collapse the
-        // 30 s low-duty back-off into continuous scanning. An app scan session
-        // re-arms on its own gap instead.
+        // 30 s low-duty back-off into continuous scanning.
         setState(State::RESCAN_PENDING);
-        mTimer.start(mBeacon ? mBeaconGapMs
-                             : (mSlowRetry ? kSlowRescanGapMs : 50));
+        mTimer.start(mSlowRetry ? kSlowRescanGapMs : 50);
     }
+}
+
+uint32_t AccessoryCentral::beaconDelay(uint32_t delayMs) const
+{
+    if (!mBeacon || mBeaconDeadlineMs == 0) {
+        return delayMs;   // no session deadline to honour
+    }
+    return boundBeaconDelay(OS::GetTimeMs(), mBeaconDeadlineMs, delayMs);
+}
+
+void AccessoryCentral::beaconGapWork(void *ctx)
+{
+    static_cast<AccessoryCentral *>(ctx)->beaconGapComplete();
+}
+
+void AccessoryCentral::beaconGapComplete()
+{
+    OS::MutexCS cs(mSessionMutex);
+
+    // The session may have ended (or been preempted) between the GAP event and
+    // this work item running; only touch it if it is still the same burst.
+    if (!mBeacon || mState != State::SCANNING) {
+        return;
+    }
+    setState(State::SCAN_COOLDOWN);
+    mTimer.start(beaconDelay(mBeaconGapMs));
 }
 
 }  /* namespace Ble */

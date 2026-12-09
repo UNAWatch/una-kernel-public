@@ -37,6 +37,7 @@
 #include "IAccessoryProfile.hpp"
 #include "AccessoryScanner.hpp"
 #include "AccessoryLink.hpp"
+#include "BeaconSessionTiming.hpp"
 #include "GapScanOpsBlueNRG.hpp"
 
 namespace Ble
@@ -222,10 +223,14 @@ public:
 
     /**
      * @brief   Begin acquiring the accessory (scan -> connect -> stream).
-     *          No-op if already acquiring/streaming. Call from the workout
-     *          prepare path.
+     *          Call from the workout prepare path.
+     * @retval  'true' if the request was accepted. 'false' if already
+     *          acquiring/streaming, or an app scan session holds the radio.
+     * @note    The caller must not record ownership or change the HR source
+     *          policy until this returns true: a refused request leaves the
+     *          link exactly as it was.
      */
-    void requestAcquire();
+    bool requestAcquire();
 
     /**
      * @brief   Tear down: disconnect the accessory, stop scanning, return to
@@ -396,6 +401,18 @@ private:
     uint32_t             mBeaconGapMs { 0 };
     uint32_t             mBeaconDeadlineMs { 0 };  // 0 => no deadline
 
+    // Serialises every beacon-session transition (admission, teardown, the
+    // timer's burst/gap step and the proc-complete re-arm). The timer is a
+    // FreeRTOS one-shot: osTimerStop() does not join a callback that has
+    // already started, so without this lock a teardown racing the callback
+    // could have its IDLE overwritten and the timer restarted.
+    //
+    // Recursive: the timer path re-enters through beginScan()/stopBeaconScan().
+    // Lock order is session -> core (stopScanLocked/start call mCore), never
+    // the reverse. onGapProcComplete() runs with the core mutex held, so it
+    // marshals its re-arm onto the BLE thread instead of taking this lock.
+    OS::Mutex            mSessionMutex { };
+
     OS::Timer<AccessoryCentral> mTimer;
     void timCallback(void *arg);
 
@@ -411,6 +428,15 @@ private:
     bool beginScan();
     void terminateDiscovery();
     void fail(FailReason reason);
+
+    /// Bound a session timer so it fires no later than the session deadline.
+    uint32_t beaconDelay(uint32_t delayMs) const;
+
+    /// Re-arm the gap after the controller ended a beacon burst by itself.
+    /// Posted to the BLE thread because onGapProcComplete() holds the core
+    /// mutex, and the session mutex must never be taken while holding it.
+    static void beaconGapWork(void *ctx);
+    void beaconGapComplete();
 
     /// Hand the pending peer to the link once the scan has stopped.
     void handOverToLink();

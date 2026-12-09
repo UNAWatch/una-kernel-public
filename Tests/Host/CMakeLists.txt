@@ -128,6 +128,7 @@ add_executable(una-host-tests
     kernel/AccessoryScanner_test.cpp
     kernel/ActivityTracker_test.cpp
     kernel/AppSurfaceInfo_test.cpp
+    kernel/BeaconSessionTiming_test.cpp
     kernel/AppType_test.cpp
     kernel/AirohaReferenceLocation_test.cpp
     kernel/BaroCadence_test.cpp
