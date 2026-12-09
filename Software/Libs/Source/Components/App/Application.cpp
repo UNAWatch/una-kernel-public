@@ -1743,6 +1743,24 @@ void AppInstance::appMsgHandler(SDK::MessageBase* msg)
             mMessageMgr.signalCompletion(msg, SDK::MessageResult::SUCCESS);
         } break;
 
+        // Sleep mode on or off for an app the user asked to keep the watch quiet,
+        // such as a nap timer. The answer carries the state before the request,
+        // read here, so the app knows whether to turn it off again at its end.
+        // The change itself is the backend's, on its own thread.
+        case SDK::MessageType::REQUEST_SLEEP_MODE_SET: {
+            auto* sleepMsg = static_cast<SDK::Message::RequestSleepModeSet*>(msg);
+            LOG_DEBUG("[%s] Requests sleep mode %s\n", mInfo.name, sleepMsg->on ? "on" : "off");
+
+            sleepMsg->wasActive = Settings::LocalManager::GetInstance().getSettings().sleep.active;
+
+            // FAIL when the backend queue would not take it, so the app does
+            // not count on a change that will never be made.
+            const bool queued = mLifeCycleCb && mBase &&
+                    mLifeCycleCb->onSleepModeRequest(mBase, sleepMsg->on);
+            mMessageMgr.signalCompletion(msg, queued ? SDK::MessageResult::SUCCESS
+                                                     : SDK::MessageResult::FAIL);
+        } break;
+
         // Not gated on alertMutedFlag: muting covers alerts the watch raises at
         // the user (phone notifications, calls, low battery), not feedback an
         // app produces as part of a session the user deliberately started.
