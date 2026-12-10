@@ -2291,11 +2291,13 @@ void Backend::reloadSettingsAfterMsd()
     Settings::LocalManager &slm = Settings::LocalManager::GetInstance();
     Settings::DebugManager &sdm = Settings::DebugManager::GetInstance();
     Settings::AppSorting &sam = Settings::AppSorting::GetInstance();
+    Settings::NotificationApps &snm = Settings::NotificationApps::GetInstance();
 
     sm.load();
     slm.load();
     sdm.load();
     sam.load();
+    snm.load();   // notification_apps.json may have been edited over USB
 
     // USB MSD writes bypass the managers' atomic write(), so refresh each
     // ".bak" from the just-reloaded primary to keep a crash-safe fallback.
@@ -2303,6 +2305,7 @@ void Backend::reloadSettingsAfterMsd()
     slm.refreshBackup();
     sdm.refreshBackup();
     sam.refreshBackup();
+    snm.refreshBackup();
 
     applyActivityHrThreshold();   // HR zones may have changed via MSD
 

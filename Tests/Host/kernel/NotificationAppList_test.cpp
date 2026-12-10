@@ -611,3 +611,43 @@ TEST(NotificationAppList, DisplayNamesKeepWhereLongIdsDifferWhenTheirEndsMatch)
         EXPECT_LE(name.size(), 31u) << name;
     }
 }
+
+TEST(NotificationAppList, DisplayNamesTellApartNamesThatDifferOnlyPastTheCut)
+{
+    // Both names fit in storage (32 bytes) but not in a 31-byte row: cut, they
+    // would read the same, so each gets the part of its ID that differs.
+    const std::string x31(31, 'x');
+    const std::vector<NotificationAppList::App> apps = {
+        seenApp("com.acme.one", x31 + "1", 1),
+        seenApp("com.beta.two", x31 + "2", 2),
+    };
+
+    const std::vector<std::string> names = NotificationAppList::displayNames(apps, 31);
+    ASSERT_EQ(names.size(), 2u);
+    EXPECT_EQ(names[0], std::string(21, 'x') + "\xE2\x80\xA6 (Acme)");
+    EXPECT_EQ(names[1], std::string(21, 'x') + "\xE2\x80\xA6 (Beta)");
+    for (const std::string& name : names) {
+        EXPECT_LE(name.size(), 31u) << name;
+    }
+}
+
+TEST(NotificationAppList, DisplayNamesCutALongNameToTheRow)
+{
+    // Long names that still differ once cut are only cut, with no brackets.
+    const std::string tail(30, 'x');
+    const std::vector<NotificationAppList::App> apps = {
+        seenApp("com.acme.one", "Alpha" + tail, 1),
+        seenApp("com.acme.two", "Beta" + tail, 2),
+    };
+
+    const std::vector<std::string> names = NotificationAppList::displayNames(apps, 31);
+    ASSERT_EQ(names.size(), 2u);
+    EXPECT_EQ(names[0], "Alpha" + std::string(23, 'x') + "\xE2\x80\xA6");
+    EXPECT_EQ(names[1], "Beta" + std::string(24, 'x') + "\xE2\x80\xA6");
+    EXPECT_EQ(names[0].size(), 31u);
+    EXPECT_EQ(names[1].size(), 31u);
+
+    // Without a limit, names are shown whole.
+    const std::vector<std::string> whole = NotificationAppList::displayNames(apps);
+    EXPECT_EQ(whole[0], "Alpha" + tail);
+}

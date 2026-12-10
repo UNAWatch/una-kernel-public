@@ -382,13 +382,32 @@ std::string NotificationAppList::displayName(const App& app)
 std::vector<std::string> NotificationAppList::displayNames(const std::vector<App>& apps,
                                                           size_t maxLen)
 {
+    static constexpr std::string_view kEllipsis = "\xE2\x80\xA6";   // U+2026
+    const std::string ellipsis(kEllipsis);
+
+    // Each name as shown on its own: cut to maxLen, ending in "..." if cut.
+    // Names are compared as shown, so two that differ only past the cut are
+    // told apart like any other same-named apps.
+    auto shortened = [&](const std::string& name) {
+        if (name.size() <= maxLen) {
+            return name;
+        }
+        if (maxLen <= kEllipsis.size()) {
+            return normalize(name, maxLen);
+        }
+        return normalize(name, maxLen - kEllipsis.size()) + ellipsis;
+    };
+
     std::vector<std::string> bases;
+    std::vector<std::string> shown;
     std::vector<std::string> keys;
     bases.reserve(apps.size());
+    shown.reserve(apps.size());
     keys.reserve(apps.size());
     for (const App& app : apps) {
         bases.push_back(displayName(app));
-        keys.push_back(lowered(bases.back()));
+        shown.push_back(shortened(bases.back()));
+        keys.push_back(lowered(shown.back()));
     }
 
     // The part, if any, to add in brackets to each name.
@@ -454,10 +473,8 @@ std::vector<std::string> NotificationAppList::displayNames(const std::vector<App
     // long, keep the name's first letter and part of the bracketed part:
     // its end, where long IDs that start alike differ ("A… (…qrstuvwxyzabx1)"),
     // or, given keepFrom, the part from there ("A… (…acme.foo.tracker.a…)").
-    static constexpr std::string_view kEllipsis = "\xE2\x80\xA6";   // U+2026
     static constexpr size_t kBrackets = 3;                           // " (" and ")"
     static constexpr size_t kKeepEnd = std::string::npos;
-    const std::string ellipsis(kEllipsis);
     auto fit = [&](const std::string& name, const std::string& part, size_t keepFrom) {
         if (name.size() + kBrackets + part.size() <= maxLen) {
             return name + " (" + part + ")";
@@ -488,7 +505,7 @@ std::vector<std::string> NotificationAppList::displayNames(const std::vector<App
     std::vector<std::string> names;
     names.reserve(apps.size());
     for (size_t i = 0; i < apps.size(); ++i) {
-        names.push_back(extra[i].empty() ? bases[i] : fit(bases[i], extra[i], kKeepEnd));
+        names.push_back(extra[i].empty() ? shown[i] : fit(bases[i], extra[i], kKeepEnd));
     }
 
     // Names the shortening left the same (their bracketed parts end alike):
