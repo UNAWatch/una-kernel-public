@@ -651,3 +651,27 @@ TEST(NotificationAppList, DisplayNamesCutALongNameToTheRow)
     const std::vector<std::string> whole = NotificationAppList::displayNames(apps);
     EXPECT_EQ(whole[0], "Alpha" + tail);
 }
+
+TEST(NotificationAppList, DisplayNamesUseTheFullIdWhenCutNamesAndPartsMatch)
+{
+    // Four names alike once cut: "alpha.end" and "beta.end" both get "End",
+    // so those two show their full IDs instead.
+    const std::string x31(31, 'x');
+    const std::vector<NotificationAppList::App> apps = {
+        seenApp("com.acme.alpha.end",   x31 + "1", 1),
+        seenApp("com.acme.alpha.other", x31 + "2", 2),
+        seenApp("com.acme.beta.end",    x31 + "3", 3),
+        seenApp("com.acme.beta.other",  x31 + "4", 4),
+    };
+
+    const std::vector<std::string> names = NotificationAppList::displayNames(apps, 31);
+    ASSERT_EQ(names.size(), 4u);
+    EXPECT_EQ(names[0], std::string(7, 'x') + "\xE2\x80\xA6 (com.acme.alpha.end)");
+    EXPECT_EQ(names[2], std::string(8, 'x') + "\xE2\x80\xA6 (com.acme.beta.end)");
+    for (size_t i = 0; i < names.size(); ++i) {
+        EXPECT_LE(names[i].size(), 31u) << names[i];
+        for (size_t j = i + 1; j < names.size(); ++j) {
+            EXPECT_NE(names[i], names[j]) << i << " " << j;
+        }
+    }
+}
