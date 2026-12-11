@@ -73,6 +73,7 @@ struct Backend : public IGuiBackend,
                  public Ble::BatteryService::Callback,
                  public Ble::FileTransferService::Callback,
                  public Ble::NotificationService::Callback,
+                 public Ble::NotificationService::AppNameQuery,
                  public Ble::MediaService::Callback,
                  public Ble::CustomCommandService::Callback,
                  public Interface::IGps::Callback,
@@ -254,6 +255,8 @@ private:
      * @retval  'true' if the event was queued.
      */
     virtual bool sendEventToBackend(const G2BEvent::Data &data) override;
+
+    virtual bool getNotificationApps(NotificationAppList &out) override;
 
     /**
      * @brief   Hand an event to the GUI. Same policy as above.
@@ -459,6 +462,9 @@ private:
     void guiHandler(const G2BEvent::AccessoryForget &evt);
     void guiHandler(const G2BEvent::AccessoryRemember &evt);
 
+    void guiHandler(const G2BEvent::NotificationAllApps &evt);
+    void guiHandler(const G2BEvent::NotificationAppSet &evt);
+
     // Ble::AccessoryCentral::ScanCallback - forwards discovery results to GUI.
     void onScanResult(const Ble::AccessoryCentral::ScanResult &result) override;
 
@@ -540,6 +546,7 @@ private:
      virtual void onNotificationAdd(std::shared_ptr<PhoneNotification> &notification, bool isNew) override;
      virtual void onNotificationRemove(uint32_t uid) override;
      virtual void onNotificationRemoveAll() override;
+     virtual bool wantsAppName(const std::string &appId) override;
      // BLE Media (Now Playing)
      virtual void onNowPlaying(const std::shared_ptr<NowPlaying> &nowPlaying) override;
      // BLE CustomCommandService

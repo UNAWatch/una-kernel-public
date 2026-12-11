@@ -637,6 +637,12 @@ public:
     void accessoryForget(uint8_t index);
     void accessoryRemember(const B2GEvent::AccessoryScanResult &dev);
 
+    // --- Phone notification apps (Settings > Phone > Notifications) ------
+    /// The apps seen so far, most recent first, and the "All apps" switch.
+    bool getNotificationApps(NotificationAppList &out);
+    void notificationAllApps(bool on);
+    void notificationAppSet(const std::string &appId, bool on);
+
     // --- Compass (Settings > Sensors > Compass) --------------------------
     void magFeedStart();
     void magFeedStop();

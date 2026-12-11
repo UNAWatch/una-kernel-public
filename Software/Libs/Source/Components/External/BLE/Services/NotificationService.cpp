@@ -126,6 +126,9 @@ void NotificationService::onConnect(const Ble::Address &addr)
     // Fresh link: ANCS is not usable until its discovery finishes (onReady).
     mFlags.clear(Flag::AncsReady | Flag::LinkDown);
 
+    // Not through the queue, so a full queue cannot lose it.
+    mAppNameRequests.onConnect();
+
     QueueEvent evt { };
     evt.evtID = EventID::EVT_ID_CONNECT;
 
@@ -355,6 +358,7 @@ bool NotificationService::notifHandler(const NotifInfo &notif)
     notification->uid = notif.uid;
 
     bool isNewNotification = false;
+    bool askAppName = false;   // Android notification whose attributes were fetched
 
     if (notif.platform == PhoneNotification::Platform::IOS) {
 
@@ -411,7 +415,7 @@ bool NotificationService::notifHandler(const NotifInfo &notif)
 
         std::array<CANS::AttrInfo, 6> baseAttrList =
         {{
-            {CANS::AttributeID::ATTRIBUTE_ID_APP_ID, 32, {}},
+            {CANS::AttributeID::ATTRIBUTE_ID_APP_ID, 64, {}},
             {CANS::AttributeID::ATTRIBUTE_ID_TITLE, 255, {}},
             {CANS::AttributeID::ATTRIBUTE_ID_SUBTITLE, 255, {}},
             {CANS::AttributeID::ATTRIBUTE_ID_TIMESTAMP, 16, {}},
@@ -435,6 +439,10 @@ bool NotificationService::notifHandler(const NotifInfo &notif)
                 LOG_ERROR("[UID: %u] Unable to retrieve message content\n", notif.uid);
                 return false;
             }
+
+            // The app's name is asked for below, once the notification is
+            // known not to be skipped as old.
+            askAppName = true;
         } else {
             return false;
         }
@@ -456,6 +464,29 @@ bool NotificationService::notifHandler(const NotifInfo &notif)
         LOG_WARNING("[UID: %u] Skip old notification at %u, now %u\n",
                 notif.uid, (uint32_t)nt, (uint32_t)lt);
         return true;
+    }
+
+    // App display name, for the notification settings list. Asked for
+    // separately and only when wanted: if the phone does not answer, the
+    // notification is still shown, just without a name.
+    if (askAppName && mAppNameRequests.mayAsk(notification->appId) &&
+            mAppNameQuery != nullptr && mAppNameQuery->wantsAppName(notification->appId))
+    {
+        std::array<CANS::AttrInfo, 1> nameAttrList =
+        {{
+            {CANS::AttributeID::ATTRIBUTE_ID_APP_NAME, 32, {}}
+        }};
+        if (!androidFetchAttr(nameAttrList.data(), nameAttrList.size(),
+                notification))
+        {
+            LOG_WARNING("[UID: %u] Phone sent no app name; not asking again until it reconnects\n",
+                    notif.uid);
+            mAppNameRequests.onFailed();
+        } else {
+            // Not asked about again on this connection, even if the answer
+            // had no name or the settings list cannot keep the app.
+            mAppNameRequests.onAnswered(notification->appId);
+        }
     }
 
     // Execute callback
@@ -617,6 +648,7 @@ bool NotificationService::androidFetchAttr(CANS::AttrInfo *attrs,
                 notification->appId = attr.strv;
                 break;
             case CANS::ATTRIBUTE_ID_APP_NAME:
+                notification->appName = attr.strv;
                 break;
             case CANS::ATTRIBUTE_ID_TIMESTAMP:
                 notification->timestamp = CANS::ConvertDateToTm(attr.strv.data(),

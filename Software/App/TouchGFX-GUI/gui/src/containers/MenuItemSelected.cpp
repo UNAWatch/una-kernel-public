@@ -1,5 +1,12 @@
 #include <gui/containers/MenuItemSelected.hpp>
 #include <texts/TextKeysAndLanguages.hpp>
+#include <gui/common/GuiConfig.hpp>
+
+namespace
+{
+constexpr int16_t kDividerInset     = 30;  // keeps the line clear of the round edge
+constexpr int16_t kDividerThickness = 2;
+}
 
 MenuItemSelected::MenuItemSelected()
 {
@@ -21,6 +28,22 @@ void MenuItemSelected::initialize()
     reset();
     mMsgIdType = text.getTypedText().getId();
     mMsgIdTipType = textTip.getTypedText().getId();
+
+    const int16_t lineWidth = getWidth() - 2 * kDividerInset;
+    lineAbove.setPosition(kDividerInset, 0, lineWidth, kDividerThickness);
+    lineBelow.setPosition(kDividerInset, getHeight() - kDividerThickness, lineWidth, kDividerThickness);
+    lineAbove.setColor(Gui::Config::Color::GRAY);
+    lineBelow.setColor(Gui::Config::Color::GRAY);
+    lineAbove.setVisible(false);
+    lineBelow.setVisible(false);
+    add(lineAbove);
+    add(lineBelow);
+}
+
+void MenuItemSelected::setDividers(bool above, bool below)
+{
+    mDividerAbove = above;
+    mDividerBelow = below;
 }
 
 void MenuItemSelected::config(TypedTextId msgId)
@@ -151,6 +174,10 @@ void MenuItemSelected::reset()
     mMsgIdTipType = T_TMP_ITALIC_18;
     textTipBuffer[0] = 0;
 
+    mWideText = touchgfx::WIDE_TEXT_NONE;
+
+    mDividerAbove = false;
+    mDividerBelow = false;
 
     mIconId = BITMAP_INVALID;
     mpExtIcon = nullptr;
@@ -159,6 +186,18 @@ void MenuItemSelected::reset()
 void MenuItemSelected::alignTextY(TextArea &t) const
 {
     t.resizeHeightToCurrentText();
+    // Wrapped text: at most two lines (more crowd the row), and never taller
+    // than the row. Text cut off this way ends in "..." (the *_ELLIPSIS
+    // wide-text actions).
+    int16_t maxHeight = getHeight();
+    if (mWideText != touchgfx::WIDE_TEXT_NONE) {
+        const int16_t lineHeight = t.getTypedText().getFont()->getHeight();
+        const int16_t twoLines = 2 * lineHeight + t.getLinespacing();
+        maxHeight = twoLines < maxHeight ? twoLines : maxHeight;
+    }
+    if (t.getHeight() > maxHeight) {
+        t.setHeight(maxHeight);
+    }
     int16_t h = t.getHeight();
     t.setY((getHeight() - h) / 2);
 }
@@ -180,6 +219,8 @@ void MenuItemSelected::updStyle()
     if (mMsgIdTipType != TYPED_TEXT_INVALID) {
         textTip.setTypedText(touchgfx::TypedText(mMsgIdTipType));
     }
+
+    text.setWideTextAction(mWideText);
 
     if (mIconId != BITMAP_INVALID) {
         icon.setBitmap(touchgfx::Bitmap(mIconId));
@@ -206,7 +247,9 @@ void MenuItemSelected::updStyle()
             break;
 
         case STYLE_TOGGLE:
-            text.setWidth(130);
+            // Text that may be cut short with "..." stops a little before
+            // the switch, so the two do not run together.
+            text.setWidth(mWideText == touchgfx::WIDE_TEXT_NONE ? 130 : kToggleWrapTextWidth);
             text.setX(21);
             alignTextY(text);
 
@@ -242,10 +285,15 @@ void MenuItemSelected::updStyle()
             break;
     }
 
+    lineAbove.setVisible(mDividerAbove);
+    lineBelow.setVisible(mDividerBelow);
+
     text.invalidate();
     textTip.invalidate();
     toggleSwitch.invalidate();
     icon.invalidate();
+    lineAbove.invalidate();
+    lineBelow.invalidate();
 }
 
 MenuItemSelected &MenuItemSelected::operator=(const MenuItemSelected &other)
@@ -255,6 +303,9 @@ MenuItemSelected &MenuItemSelected::operator=(const MenuItemSelected &other)
 
         mMsgId = other.mMsgId;
         mMsgIdType = other.mMsgIdType;
+        mWideText = other.mWideText;
+        mDividerAbove = other.mDividerAbove;
+        mDividerBelow = other.mDividerBelow;
         Unicode::strncpy(textBuffer, other.textBuffer, TEXT_SIZE);
 
         mMsgIdTip = other.mMsgIdTip;
@@ -269,4 +320,9 @@ MenuItemSelected &MenuItemSelected::operator=(const MenuItemSelected &other)
         updStyle();
     }
     return *this;
+}
+
+void MenuItemSelected::setMsgWideTextAction(touchgfx::WideTextAction action)
+{
+    mWideText = action;
 }
