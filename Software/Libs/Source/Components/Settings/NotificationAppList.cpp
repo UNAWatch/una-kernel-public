@@ -454,10 +454,11 @@ std::vector<std::string> NotificationAppList::displayNames(const std::vector<App
         }
     }
 
-    // Any still the same: the full ID tells them apart.
+    // Any still the same as shown (name as cut, then bracketed part): the
+    // full ID tells them apart.
     std::vector<std::string> full(apps.size());
     for (size_t i = 0; i < apps.size(); ++i) {
-        full[i] = lowered(bases[i] + extra[i]);
+        full[i] = keys[i] + '\n' + lowered(extra[i]);
     }
     for (size_t i = 0; i < apps.size(); ++i) {
         for (size_t j = 0; j < apps.size(); ++j) {
