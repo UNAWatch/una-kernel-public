@@ -12,8 +12,11 @@
  * notifications, A to Z by name, each with its own ON/OFF switch. Apps
  * start ON, so turning "All apps" off hides nothing until an app is switched
  * off. Every change is saved at once.
+ *
+ * The rows are filled as the menu shows them (Menu::RowSource), so every
+ * remembered app is listed, more than the menu's fixed rows.
  */
-class SettingsPhoneNotifView : public SettingsPhoneNotifViewBase
+class SettingsPhoneNotifView : public SettingsPhoneNotifViewBase, private Menu::RowSource
 {
 public:
     SettingsPhoneNotifView();
@@ -27,14 +30,12 @@ protected:
     virtual void handleKeyEvent(uint8_t key) override;
 
 private:
-    /// App rows the menu can hold after the "All apps" row.
-    static constexpr uint16_t kMaxAppRows = Menu::skMaxNumberOfItems - 1;
-
     NotificationAppList mApps;
     std::vector<std::string> mLabels;   ///< Name shown for each of mApps.apps
 
-    void showAllApps();
-    void showApp(uint16_t row);
+    void fillRow(int16_t index, MenuItemSelected& sel, MenuItemNotSelected& notSel) override;
+    void fillAllApps(MenuItemSelected& sel, MenuItemNotSelected& notSel);
+    void fillApp(uint16_t row, MenuItemSelected& sel, MenuItemNotSelected& notSel);
     void updateRowCount();
 
     /// A name from NotificationAppList::displayNames(), as UTF-16.

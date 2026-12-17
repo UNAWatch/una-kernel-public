@@ -283,20 +283,39 @@ TEST(NotificationAppList, FullListDropsTheOldestSwitchedOnApp)
     EXPECT_FALSE(list.isAllowed(idFor(0)));
 }
 
-TEST(NotificationAppList, FullListOfSwitchedOffAppsKeepsThemAll)
+TEST(NotificationAppList, FullListOfSwitchedOffAppsDropsTheOldest)
 {
+    // Every app switched off: a new app still gets a row, in place of the
+    // switched-off app seen longest ago.
     NotificationAppList list;
     for (size_t i = 0; i < NotificationAppList::kMaxApps; ++i) {
-        list.recordSeen(idFor(i), "", kT0);
+        list.recordSeen(idFor(i), "", kT0 + static_cast<uint32_t>(i));
         list.setAllowed(idFor(i), false);
     }
-    const auto before = list.apps;
-    EXPECT_FALSE(list.recordSeen("com.new", "New", kT0 + 1));
-    EXPECT_EQ(list.apps, before);
+    EXPECT_TRUE(list.recordSeen("com.new", "New", kT0 + 1000));
+    EXPECT_EQ(list.apps.size(), NotificationAppList::kMaxApps);
+    EXPECT_EQ(list.find(idFor(0)), nullptr);
+    for (size_t i = 1; i < NotificationAppList::kMaxApps; ++i) {
+        ASSERT_NE(list.find(idFor(i)), nullptr) << i;
+        EXPECT_FALSE(list.find(idFor(i))->allowed) << i;
+    }
+    ASSERT_NE(list.find("com.new"), nullptr);
+    EXPECT_TRUE(list.find("com.new")->allowed);
+}
 
-    // Not remembered, but still shown.
-    list.allApps = false;
-    EXPECT_TRUE(list.isAllowed("com.new"));
+TEST(NotificationAppList, FullListKeepsSwitchedOffAppsWhileAnyIsSwitchedOn)
+{
+    // The one switched-on app goes, even though it was seen most recently.
+    NotificationAppList list;
+    for (size_t i = 0; i < NotificationAppList::kMaxApps; ++i) {
+        list.recordSeen(idFor(i), "", kT0 + static_cast<uint32_t>(i));
+        if (i + 1 < NotificationAppList::kMaxApps) {
+            list.setAllowed(idFor(i), false);
+        }
+    }
+    EXPECT_TRUE(list.recordSeen("com.new", "New", kT0 + 1000));
+    EXPECT_EQ(list.find(idFor(NotificationAppList::kMaxApps - 1)), nullptr);
+    EXPECT_NE(list.find(idFor(0)), nullptr);
 }
 
 TEST(NotificationAppList, FullListStillUpdatesKnownApps)

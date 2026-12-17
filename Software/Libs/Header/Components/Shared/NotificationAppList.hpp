@@ -31,9 +31,9 @@
 class NotificationAppList {
 public:
     /// Most apps remembered. When full, the switched-on app seen longest ago
-    /// makes room for a new one. Switched-off apps are the user's choices and
-    /// are never dropped.
-    static constexpr size_t kMaxApps = 32;
+    /// makes room for a new one; if every app is switched off, the one seen
+    /// longest ago does, so a new app always gets a row.
+    static constexpr size_t kMaxApps = 64;
 
     /// Longest app ID and name kept, in bytes. iOS sends at most 32 bytes of
     /// the app ID already (NotificationService asks for no more).
