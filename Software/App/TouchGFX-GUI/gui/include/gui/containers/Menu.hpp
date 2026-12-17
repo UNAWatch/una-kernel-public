@@ -13,6 +13,28 @@ public:
 
     static const uint16_t skMaxNumberOfItems = 30;
 
+    /**
+     * Supplies rows as the wheel shows them, for lists longer than
+     * skMaxNumberOfItems or built from data. Without one, rows come from the
+     * items that getSelectedItem() and getNotSelectedItem() return.
+     */
+    class RowSource {
+    public:
+        /// Configure row `index` into `sel` (the row in the centre) and
+        /// `notSel` (the rows around it), as a screen configures the items
+        /// from getSelectedItem() and getNotSelectedItem().
+        virtual void fillRow(int16_t index, MenuItemSelected& sel, MenuItemNotSelected& notSel) = 0;
+    protected:
+        virtual ~RowSource() = default;
+    };
+
+    /// Most rows a list with a row source can have.
+    static const uint16_t skMaxSourcedItems = 200;
+
+    /// Take rows from `source` (nullptr: from the fixed items, the default).
+    /// Set it before setNumberOfItems().
+    void setRowSource(RowSource* source);
+
     virtual void invalidate();
 
     void setNumberOfItems(int16_t numberOfItems);
@@ -65,6 +87,13 @@ protected:
 
     MenuItemSelected mSelItems[skMaxNumberOfItems] { };
     MenuItemNotSelected mNotSelItems[skMaxNumberOfItems] { };
+
+    RowSource* mRowSource = nullptr;
+
+    /// The fixed item slot that holds row `index`. With a row source, the
+    /// slot is filled from it first; a slot is reused for several rows,
+    /// which is fine as the wheel copies an item as soon as it is filled.
+    int16_t slotFor(int16_t itemIndex);
 };
 
 #endif // MENU_HPP

@@ -16,7 +16,7 @@ namespace Settings
 
 /// Big enough for NotificationAppList::kMaxApps apps with the longest IDs and
 /// names (about 140 bytes each as JSON).
-constexpr size_t kNotificationAppsFileSize = 5 * 1024;
+constexpr size_t kNotificationAppsFileSize = 10 * 1024;
 
 class NotificationApps
     : public Settings::ManagerBase<NotificationAppList, kNotificationAppsFileSize> {

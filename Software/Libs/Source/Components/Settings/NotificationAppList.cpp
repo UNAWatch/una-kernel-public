@@ -47,20 +47,18 @@ bool NotificationAppList::recordSeen(std::string_view appId,
     if (apps.size() >= kMaxApps) {
         // Make room by dropping the switched-on app seen longest ago: it
         // comes back switched on if it notifies again, so nothing changes
-        // for the user. Switched-off apps are never dropped: if every app is
-        // off, the new one is not remembered (but is still shown, as
-        // isAllowed() allows apps not in the list).
+        // for the user. Only if every app is switched off does the one seen
+        // longest ago go: it has not even tried to notify for the longest
+        // time, and a new app must always get a row the user can switch.
         auto oldest = apps.end();
+        auto oldestOff = apps.end();
         for (auto it = apps.begin(); it != apps.end(); ++it) {
-            if (it->allowed &&
-                (oldest == apps.end() || it->lastSeen < oldest->lastSeen)) {
-                oldest = it;
+            auto& slot = it->allowed ? oldest : oldestOff;
+            if (slot == apps.end() || it->lastSeen < slot->lastSeen) {
+                slot = it;
             }
         }
-        if (oldest == apps.end()) {
-            return false;
-        }
-        apps.erase(oldest);
+        apps.erase(oldest != apps.end() ? oldest : oldestOff);
     }
 
     App app;

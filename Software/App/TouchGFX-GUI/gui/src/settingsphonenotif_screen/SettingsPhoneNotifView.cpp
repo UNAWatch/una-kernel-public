@@ -39,41 +39,48 @@ void SettingsPhoneNotifView::setupScreen()
 
     menu.setTitle(T_TEXT_NOTIF_DOT_UC);
     menu.setInfoMsgColor(Gui::Config::Color::MENU_NOT_SELECTED_TIP_ON);
+    menu.setRowSource(this);
 
-    showAllApps();
     updateRowCount();
     menu.invalidate();
 }
 
 void SettingsPhoneNotifView::tearDownScreen()
 {
+    menu.setRowSource(nullptr);
     SettingsPhoneNotifViewBase::tearDownScreen();
 }
 
 void SettingsPhoneNotifView::setApps(const NotificationAppList& apps)
 {
     mApps = apps;
-    // A to Z; if the menu cannot hold them all, the most recently seen.
-    mApps.apps = apps.sortedForDisplay(kMaxAppRows);
+    // A to Z; every remembered app, as rows are filled as they are shown.
+    mApps.apps = apps.sortedForDisplay(Menu::skMaxSourcedItems - 1);
     // A UTF-8 byte is never more than one character, so names that fit in
     // kLabelLen - 1 bytes keep their bracketed part in the row's buffer.
     mLabels = NotificationAppList::displayNames(mApps.apps, kLabelLen - 1);
 
-    showAllApps();
-    for (uint16_t i = 0; i < mApps.apps.size(); ++i) {
-        showApp(i);
-    }
     updateRowCount();
     menu.invalidate();
 }
 
-void SettingsPhoneNotifView::showAllApps()
+void SettingsPhoneNotifView::fillRow(int16_t index, MenuItemSelected& sel, MenuItemNotSelected& notSel)
+{
+    if (index == Ids::ID_ALL_APPS) {
+        fillAllApps(sel, notSel);
+    } else if (index >= Ids::ID_FIRST_APP &&
+               index < Ids::ID_FIRST_APP + static_cast<int16_t>(mApps.apps.size())) {
+        fillApp(static_cast<uint16_t>(index - Ids::ID_FIRST_APP), sel, notSel);
+    }
+}
+
+void SettingsPhoneNotifView::fillAllApps(MenuItemSelected& sel, MenuItemNotSelected& notSel)
 {
     touchgfx::Unicode::UnicodeChar label[kLabelLen];
     touchgfx::Unicode::strncpy(label, kAllAppsLabel, kLabelLen);
 
-    MenuItemSelected* pS = menu.getSelectedItem(Ids::ID_ALL_APPS);
-    MenuItemNotSelected* pN = menu.getNotSelectedItem(Ids::ID_ALL_APPS);
+    MenuItemSelected* pS = &sel;
+    MenuItemNotSelected* pN = &notSel;
 
     pS->configToggle(label);
     pS->setMsgTypedTextId(T_TMP_SEMIBOLD_25);
@@ -90,16 +97,15 @@ void SettingsPhoneNotifView::showAllApps()
     pN->setDividers(dividers, dividers);
 }
 
-void SettingsPhoneNotifView::showApp(uint16_t row)
+void SettingsPhoneNotifView::fillApp(uint16_t row, MenuItemSelected& sel, MenuItemNotSelected& notSel)
 {
     const NotificationAppList::App& app = mApps.apps[row];
-    const int16_t item = Ids::ID_FIRST_APP + row;
 
     touchgfx::Unicode::UnicodeChar label[kLabelLen];
     appLabel(mLabels[row], label, kLabelLen);
 
-    MenuItemSelected* pS = menu.getSelectedItem(item);
-    MenuItemNotSelected* pN = menu.getNotSelectedItem(item);
+    MenuItemSelected* pS = &sel;
+    MenuItemNotSelected* pN = &notSel;
 
     // Long names go on two lines, broken between words. A word too long for
     // a line is broken anywhere instead, or it would be cut off at both ends.
@@ -155,17 +161,15 @@ void SettingsPhoneNotifView::handleKeyEvent(uint8_t key)
 
         if (item == Ids::ID_ALL_APPS) {
             mApps.allApps = !mApps.allApps;
-            showAllApps();
             updateRowCount();
             presenter->saveAllApps(mApps.allApps);
         } else if (item >= Ids::ID_FIRST_APP &&
                    item < Ids::ID_FIRST_APP + static_cast<int16_t>(mApps.apps.size())) {
             NotificationAppList::App& app = mApps.apps[item - Ids::ID_FIRST_APP];
             app.allowed = !app.allowed;
-            showApp(item - Ids::ID_FIRST_APP);
             presenter->saveApp(app.id, app.allowed);
         }
-        menu.invalidate();
+        menu.invalidate();   // refills the rows shown from mApps
     }
 
     if (key == Gui::Config::Button::R2) {
