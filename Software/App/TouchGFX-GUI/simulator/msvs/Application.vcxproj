@@ -18,6 +18,7 @@
     <ClCompile Include="$(ApplicationRoot)\simulator\main.cpp"/>
     <ClCompile Include="$(ApplicationRoot)\generated\simulator\src\mainBase.cpp"/>
     <ClCompile Include="..\..\..\..\ThirdParty\Nayuki\qrcodegen.c"/>
+    <ClCompile Include="..\..\..\..\Libs\Source\Components\Settings\NotificationAppList.cpp"/>
     <ClCompile Include="..\..\gui\src\common\FrontendApplication.cpp"/>
     <ClCompile Include="..\..\generated\gui_generated\src\common\FrontendApplicationBase.cpp"/>
     <ClCompile Include="..\..\gui\src\containers\CountdownTimer.cpp"/>
@@ -107,6 +108,9 @@
     <ClCompile Include="..\..\gui\src\settingsphone2_screen\SettingsPhone2Presenter.cpp"/>
     <ClCompile Include="..\..\gui\src\settingsphone2_screen\SettingsPhone2View.cpp"/>
     <ClCompile Include="..\..\generated\gui_generated\src\settingsphone2_screen\SettingsPhone2ViewBase.cpp"/>
+    <ClCompile Include="..\..\gui\src\settingsphonenotif_screen\SettingsPhoneNotifPresenter.cpp"/>
+    <ClCompile Include="..\..\gui\src\settingsphonenotif_screen\SettingsPhoneNotifView.cpp"/>
+    <ClCompile Include="..\..\generated\gui_generated\src\settingsphonenotif_screen\SettingsPhoneNotifViewBase.cpp"/>
     <ClCompile Include="..\..\gui\src\settings_screen\SettingsPresenter.cpp"/>
     <ClCompile Include="..\..\gui\src\settingsreset_screen\SettingsResetPresenter.cpp"/>
     <ClCompile Include="..\..\gui\src\settingsreset_screen\SettingsResetView.cpp"/>
@@ -403,6 +407,7 @@
     <ClInclude Include="$(TouchGFXReleasePath)\framework\include\touchgfx\widgets\Widget.hpp"/>
     <ClInclude Include="$(ApplicationRoot)\generated\simulator\include\simulator\mainBase.hpp"/>
     <ClInclude Include="..\..\..\..\ThirdParty\Nayuki\qrcodegen.h"/>
+    <ClInclude Include="..\..\..\..\Libs\Header\Components\Shared\NotificationAppList.hpp"/>
     <ClInclude Include="..\..\generated\simulator\include\simulator\video\DirectFrameBufferVideoController.hpp"/>
     <ClInclude Include="..\..\gui\include\gui\common\FrontendApplication.hpp"/>
     <ClInclude Include="..\..\generated\gui_generated\include\gui_generated\common\FrontendApplicationBase.hpp"/>
@@ -500,6 +505,9 @@
     <ClInclude Include="..\..\gui\include\gui\settingsphone2_screen\SettingsPhone2Presenter.hpp"/>
     <ClInclude Include="..\..\gui\include\gui\settingsphone2_screen\SettingsPhone2View.hpp"/>
     <ClInclude Include="..\..\generated\gui_generated\include\gui_generated\settingsphone2_screen\SettingsPhone2ViewBase.hpp"/>
+    <ClInclude Include="..\..\gui\include\gui\settingsphonenotif_screen\SettingsPhoneNotifPresenter.hpp"/>
+    <ClInclude Include="..\..\gui\include\gui\settingsphonenotif_screen\SettingsPhoneNotifView.hpp"/>
+    <ClInclude Include="..\..\generated\gui_generated\include\gui_generated\settingsphonenotif_screen\SettingsPhoneNotifViewBase.hpp"/>
     <ClInclude Include="..\..\gui\include\gui\settings_screen\SettingsPresenter.hpp"/>
     <ClInclude Include="..\..\gui\include\gui\settingsreset_screen\SettingsResetPresenter.hpp"/>
     <ClInclude Include="..\..\gui\include\gui\settingsreset_screen\SettingsResetView.hpp"/>

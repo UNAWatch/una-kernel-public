@@ -3,6 +3,7 @@
 
 #include <gui_generated/containers/MenuItemSelectedBase.hpp>
 #include <touchgfx/Unicode.hpp>
+#include <touchgfx/widgets/Box.hpp>
 
 class MenuItemSelected : public MenuItemSelectedBase
 {
@@ -29,8 +30,23 @@ public:
     void setMsgTypedTextId(TypedTextId msgIdType);
     void setTipTypedTextId(TypedTextId msgIdType);
 
+    /// How text too wide for the row is handled (default: not wrapped).
+    /// With wrapping, the text is centred vertically and takes at most two
+    /// lines; the *_ELLIPSIS actions end cut-off text with "…" in fonts that
+    /// have it.
+    void setMsgWideTextAction(touchgfx::WideTextAction action);
+
+    /// Width of the text beside the switch when it wraps: it stops short of
+    /// the switch so cut-off text does not run into it.
+    static constexpr int16_t kToggleWrapTextWidth = 122;
+
     void setToggle(bool state);
     bool getToggle();
+
+    /// Thin lines along the row's top and/or bottom edge, to set it apart
+    /// from the rows around it. Off by default; config*() turns them off,
+    /// so call this after configuring the row.
+    void setDividers(bool above, bool below);
 
     MenuItemSelected &operator=(const MenuItemSelected &other);
 
@@ -52,9 +68,16 @@ protected:
     TypedTextId mMsgIdTip = {TYPED_TEXT_INVALID};
     TypedTextId mMsgIdTipType = {TYPED_TEXT_INVALID};
 
+    touchgfx::WideTextAction mWideText = touchgfx::WIDE_TEXT_NONE;
+
     BitmapId mIconId = {BITMAP_INVALID};
     const uint8_t *mpExtIcon {};
     BitmapId mDynamicIconId = {BITMAP_INVALID};
+
+    bool mDividerAbove = false;
+    bool mDividerBelow = false;
+    touchgfx::Box lineAbove;
+    touchgfx::Box lineBelow;
 
     void reset();
     void alignTextY(TextArea &t) const;

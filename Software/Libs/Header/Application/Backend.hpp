@@ -73,6 +73,7 @@ struct Backend : public IGuiBackend,
                  public Ble::BatteryService::Callback,
                  public Ble::FileTransferService::Callback,
                  public Ble::NotificationService::Callback,
+                 public Ble::NotificationService::AppNameQuery,
                  public Ble::MediaService::Callback,
                  public Ble::CustomCommandService::Callback,
                  public Interface::IGps::Callback,
@@ -406,6 +407,18 @@ private:
     /// can read it.
     std::atomic<bool> mMsdOpen {false};
 
+    /// Unplugs whose settings reload has not finished. Counted by
+    /// onDisconnect(), on the thread that reported the unplug, from before it
+    /// takes the volume back until the reload is done. An open that finds the
+    /// cable gone closes on the Backend thread and clears mMsdOpen, which can
+    /// happen while that reload is still running.
+    std::atomic<uint32_t> mMsdReloads {0};
+
+    /// The settings files may hold edits made over USB that are not loaded
+    /// yet: the drive is open, or an unplug's reload has not finished. Saving
+    /// what is held in memory now would undo those edits.
+    bool settingsOnUsb() const { return mMsdOpen || mMsdReloads > 0; }
+
     /// Drive held closed: after closeMsdByHand(), as the host configuring
     /// the device again (which closing it causes) must not reopen it; and
     /// after a software reset with the cable in, unless
@@ -458,6 +471,14 @@ private:
     void guiHandler(const G2BEvent::AccessoryScanStop &evt);
     void guiHandler(const G2BEvent::AccessoryForget &evt);
     void guiHandler(const G2BEvent::AccessoryRemember &evt);
+
+    void guiHandler(const G2BEvent::NotificationAppsReq &evt);
+    void guiHandler(const G2BEvent::NotificationAllApps &evt);
+    void guiHandler(const G2BEvent::NotificationAppSet &evt);
+
+    /// Send the GUI a copy of the notification app list as saved. Not sent if
+    /// the settings lock times out: the GUI keeps the copy it has.
+    void sendNotificationApps();
 
     // Ble::AccessoryCentral::ScanCallback - forwards discovery results to GUI.
     void onScanResult(const Ble::AccessoryCentral::ScanResult &result) override;
@@ -540,6 +561,8 @@ private:
      virtual void onNotificationAdd(std::shared_ptr<PhoneNotification> &notification, bool isNew) override;
      virtual void onNotificationRemove(uint32_t uid) override;
      virtual void onNotificationRemoveAll() override;
+     virtual void onAppName(const std::string &appId, const std::string &name) override;
+     virtual bool wantsAppName(const std::string &appId) override;
      // BLE Media (Now Playing)
      virtual void onNowPlaying(const std::shared_ptr<NowPlaying> &nowPlaying) override;
      // BLE CustomCommandService

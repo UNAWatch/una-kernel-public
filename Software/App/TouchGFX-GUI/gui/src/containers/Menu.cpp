@@ -33,9 +33,15 @@ void Menu::invalidate()
     wheel.invalidate();
 }
 
+void Menu::setRowSource(RowSource* source)
+{
+    mRowSource = source;
+}
+
 void Menu::setNumberOfItems(int16_t numberOfItems)
 {
-    if (numberOfItems <= skMaxNumberOfItems) {
+    const int16_t maxItems = (mRowSource != nullptr) ? skMaxSourcedItems : skMaxNumberOfItems;
+    if (numberOfItems <= maxItems) {
         // A circular wheel repeats items to fill the slots above/below the
         // centre; with a single item that renders as duplicate entries. Only
         // wrap when there is more than one item.
@@ -178,14 +184,24 @@ MenuItemNotSelected *Menu::getNotSelectedItem(int16_t itemIndex)
     return nullptr;
 }
 
+int16_t Menu::slotFor(int16_t itemIndex)
+{
+    if (mRowSource == nullptr) {
+        return itemIndex;
+    }
+    const int16_t slot = itemIndex % skMaxNumberOfItems;
+    mRowSource->fillRow(itemIndex, mSelItems[slot], mNotSelItems[slot]);
+    return slot;
+}
+
 void Menu::wheelUpdateItem(MenuItemNotSelected &item, int16_t itemIndex)
 {
-    item = mNotSelItems[itemIndex];
+    item = mNotSelItems[slotFor(itemIndex)];
 }
 
 void Menu::wheelUpdateCenterItem(MenuItemSelected &item, int16_t itemIndex)
 {
-    item = mSelItems[itemIndex];
+    item = mSelItems[slotFor(itemIndex)];
 }
 
 void Menu::scrollWheelAnimationEndCb()

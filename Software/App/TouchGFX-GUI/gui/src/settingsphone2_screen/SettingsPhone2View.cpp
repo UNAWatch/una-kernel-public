@@ -17,6 +17,13 @@ void SettingsPhone2View::setupScreen()
     MenuItemSelected *pS = nullptr;
     MenuItemNotSelected *pN = nullptr;
 
+    // NOTIFICATIONS
+    pS = menu.getSelectedItem(Gui::Config::Menu::Top::Settings::Phone::ID_NOTIFICATIONS);
+    pS->config(T_TEXT_NOTIFICATIONS);
+
+    pN = menu.getNotSelectedItem(Gui::Config::Menu::Top::Settings::Phone::ID_NOTIFICATIONS);
+    pN->config(T_TEXT_NOTIFICATIONS);
+
     // PAIR
     pS = menu.getSelectedItem(Gui::Config::Menu::Top::Settings::Phone::ID_PAIR);
     pS->config(T_TEXT_PAIR_ANOTHER);
@@ -51,7 +58,12 @@ void SettingsPhone2View::tearDownScreen()
 void SettingsPhone2View::connected(bool connected)
 {
     if (connected) {
-        menu.selectItem(Gui::Config::Menu::Top::Settings::Phone::ID_UNPAIR);
+        // Pairing another phone is hidden while one is connected. Only a
+        // cursor on that row moves: connect is reported more than once, and
+        // a cursor on Unpair must not jump to Notifications under the user.
+        if (menu.getSelectedItem() >= Gui::Config::Menu::Top::Settings::Phone::ID_PAIR) {
+            menu.selectItem(Gui::Config::Menu::Top::Settings::Phone::ID_DEFAULT);
+        }
         menu.setNumberOfItems(Gui::Config::Menu::Top::Settings::Phone::ID_PAIR);
     } else {
         menu.setNumberOfItems(Gui::Config::Menu::Top::Settings::Phone::ID_COUNT);
@@ -73,6 +85,9 @@ void SettingsPhone2View::handleKeyEvent(uint8_t key)
         uint32_t id = menu.getSelectedItem();
 
         switch (id) {
+            case Gui::Config::Menu::Top::Settings::Phone::ID_NOTIFICATIONS:
+                application().gotoSettingsPhoneNotifScreenNoTransition();
+                break;
             case Gui::Config::Menu::Top::Settings::Phone::ID_UNPAIR:
                 presenter->unpair();
                 application().gotoSettingsPhone1ScreenNoTransition();

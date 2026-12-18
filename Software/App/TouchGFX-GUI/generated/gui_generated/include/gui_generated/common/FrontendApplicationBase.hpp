@@ -107,6 +107,9 @@ public:
     // SettingsPhone2
     void gotoSettingsPhone2ScreenNoTransition();
 
+    // SettingsPhoneNotif
+    void gotoSettingsPhoneNotifScreenNoTransition();
+
     // SettingsSounds
     void gotoSettingsSoundsScreenNoTransition();
 
@@ -264,6 +267,9 @@ protected:
 
     // SettingsPhone2
     void gotoSettingsPhone2ScreenNoTransitionImpl();
+
+    // SettingsPhoneNotif
+    void gotoSettingsPhoneNotifScreenNoTransitionImpl();
 
     // SettingsSounds
     void gotoSettingsSoundsScreenNoTransitionImpl();
