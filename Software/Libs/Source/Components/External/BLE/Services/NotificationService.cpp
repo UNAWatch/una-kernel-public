@@ -12,6 +12,7 @@
 #include "Logger.h"
 
 #include "NotificationService.hpp"
+#include "NotificationText.hpp"
 #include "Crc/Crc32.hpp"
 
 namespace Ble
@@ -457,6 +458,14 @@ bool NotificationService::notifHandler(const NotifInfo &notif)
                 notif.uid, (uint32_t)nt, (uint32_t)lt);
         return true;
     }
+
+    // The notification fonts hold ASCII only: replace typographic spaces,
+    // dashes, quotes and invisible marks that would show as "?".
+    NotificationText::simplify(notification->title);
+    NotificationText::simplify(notification->subTitle);
+    NotificationText::simplify(notification->msg);
+    NotificationText::simplify(notification->positiveAction);
+    NotificationText::simplify(notification->negativeAction);
 
     // Execute callback
     mObserver.notify(&NotificationService::Callback::onNotificationAdd,
