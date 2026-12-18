@@ -62,6 +62,8 @@ HidService *HidService::spInstance = nullptr;
 
 HidService::HidService(Interface::IBle &ble) : mBle(ble)
 {
+    mPressLock.init(LOG_MODULE_PRX);
+
     mSrv = mBle.addService(UUID(kUuidHidService));
     // Added last and optional: a full attribute table must not cost the
     // watch its phone link.
@@ -106,7 +108,9 @@ HidService::~HidService()
 
 SDK::Remote::State HidService::state()
 {
-    if (!mBle.isServiceActive(mSrv)) {
+    // None of these take Bluetooth's lock: apps ask from their kernel threads,
+    // which must not wait for a heart-rate broadcast's restart.
+    if (mBle.isSwitchingMode() || !mBle.isServiceActive(mSrv)) {
         return SDK::Remote::State::UNAVAILABLE;
     }
     if (!mBle.isConnected()) {
@@ -116,11 +120,10 @@ SDK::Remote::State HidService::state()
                        : SDK::Remote::State::CONNECTED;
 }
 
-void HidService::sendReport(uint8_t bits, bool &ok)
+bool HidService::sendReport(uint8_t bits)
 {
-    if (!mBle.setCharacteristicValue(mChrReport, &bits, sizeof(bits))) {
-        ok = false;
-    }
+    return mBle.setCharacteristicValueNoWait(mChrReport, &bits, sizeof(bits),
+            skSendBudgetMs);
 }
 
 bool HidService::press(uint32_t keys, uint32_t holdMs)
@@ -130,27 +133,49 @@ bool HidService::press(uint32_t keys, uint32_t holdMs)
         return false;
     }
 
-    const SDK::Remote::State st = state();
-    if (st == SDK::Remote::State::UNAVAILABLE
-            || st == SDK::Remote::State::DISCONNECTED) {
-        LOG_WARNING("Key 0x%02X not sent: state %u\n", bits, (unsigned)st);
-        return false;
-    }
-
     if (holdMs == 0) {
         holdMs = skDefaultHoldMs;
     } else if (holdMs > skMaxHoldMs) {
         holdMs = skMaxHoldMs;
     }
 
+    // One press at a time: otherwise one caller's release would let go of the
+    // other's keys while they are meant to be held.
+    if (!mPressLock.lock(skPressMaxMs)) {
+        LOG_WARNING("Key 0x%02X not sent: another press is still going\n", bits);
+        return false;
+    }
+
+    const SDK::Remote::State st = state();
+    if (st == SDK::Remote::State::UNAVAILABLE
+            || st == SDK::Remote::State::DISCONNECTED) {
+        mPressLock.release();
+        LOG_WARNING("Key 0x%02X not sent: state %u\n", bits, (unsigned)st);
+        return false;
+    }
+
     // Sent even when no subscription was seen on this connection: the phone
     // may have kept its subscription from the bond, and then the BLE chip
     // delivers the report without the phone writing the CCCD again.
-    bool ok = true;
-    sendReport(bits, ok);
+    const bool down = sendReport(bits);
     OS::Delay(holdMs);
-    sendReport(0, ok);   // always release, so no key sticks down
 
+    // Always release, so no key sticks down; the phone keeps the last report
+    // it got. Retried, unless the link is going: a disconnect releases the
+    // keys on the phone anyway.
+    bool up = false;
+    for (uint32_t i = 0; i < skReleaseAttempts && !up; i++) {
+        if (i > 0) {
+            if (!mBle.isConnected() || mBle.isSwitchingMode()) {
+                break;
+            }
+            OS::Delay(20);
+        }
+        up = sendReport(0);
+    }
+    mPressLock.release();
+
+    const bool ok = down && up;
     LOG_INFO("Key 0x%02X %s (hold %lu ms, subscribed %u)\n", bits,
             ok ? "sent" : "FAILED", (unsigned long)holdMs, mSubscribed ? 1u : 0u);
     return ok;

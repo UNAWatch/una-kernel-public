@@ -21,6 +21,7 @@
 #define __COMPONENT_BLE_SERVICE_HID_HPP
 
 #include "IBle.hpp"
+#include "OS.hpp"
 #include "SDK/Messages/RemoteMessages.hpp"
 
 namespace Ble
@@ -35,11 +36,14 @@ public:
     /// The one instance, or nullptr before Backend creates it.
     static HidService* instance() { return spInstance; }
 
-    /// What the phone can receive right now.
+    /// What the phone can receive right now. Never waits on Bluetooth's lock:
+    /// UNAVAILABLE while Bluetooth restarts for a heart-rate broadcast.
     SDK::Remote::State state();
 
     /**
-     * @brief   Press the keys, hold them, release them.
+     * @brief   Press the keys, hold them, release them. One press at a time:
+     *          a second caller waits for the first to finish. Never waits for
+     *          a Bluetooth restart.
      * @param   keys: SDK::Remote::Key bitmask; bits beyond the six keys are ignored.
      * @param   holdMs: time the keys stay down; 0 = default.
      * @retval  'true' if both reports were handed to the BLE chip.
@@ -52,6 +56,14 @@ private:
     static constexpr uint32_t skKeyMask = 0x3F;
     static constexpr uint32_t skDefaultHoldMs = 60;
     static constexpr uint32_t skMaxHoldMs = 1000;
+    static constexpr uint32_t skSendBudgetMs = 250;     // per report, for a full TX pool
+    static constexpr uint32_t skReleaseAttempts = 3;
+    // Longest a press takes: the hold, and each report's wait for the
+    // driver's lock (100 ms), its TX pool budget and the retry pause
+    static constexpr uint32_t skPressMaxMs = skMaxHoldMs
+            + (1 + skReleaseAttempts) * (100 + skSendBudgetMs + 20);
+
+    OS::Mutex mPressLock { };
 
     Interface::IBle &mBle;
     ServiceHandle mSrv { };
@@ -62,7 +74,7 @@ private:
 
     volatile bool mSubscribed = false;
 
-    void sendReport(uint8_t bits, bool &ok);
+    bool sendReport(uint8_t bits);
 
     // IBle::StatusCallback
     virtual void onEnable() override;

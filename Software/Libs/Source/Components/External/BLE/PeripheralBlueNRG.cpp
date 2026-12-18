@@ -576,11 +576,13 @@ void PeripheralBlueNRG::setCharacteristicDroppable(CharacteristicHandle handle)
 
 bool PeripheralBlueNRG::isServiceActive(ServiceHandle handle)
 {
-    mCore.lock();
+    // No lock: apps ask this from their kernel threads, which must not wait for
+    // a mode switch (it holds the lock for the whole restart). The services are
+    // registered at boot, and 'active' is one byte the switch rewrites, so this
+    // reads either the old table's answer or the new one's. Services also ask
+    // it from onEnable(), inside the switch, once their table is built.
     ServiceHolder *hsrv = findService(handle);
-    const bool active = hsrv && hsrv->active;
-    mCore.release();
-    return active;
+    return hsrv && hsrv->active;
 }
 
 ServiceHandle PeripheralBlueNRG::getServiceByUUID(const UUID &uuid)
@@ -740,6 +742,45 @@ bool PeripheralBlueNRG::trySetCharacteristicValue(Ble::CharacteristicHandle hand
     return status == UNA_BLE_STATUS_SUCCESS;
 }
 
+bool PeripheralBlueNRG::setCharacteristicValueNoWait(Ble::CharacteristicHandle handle,
+        const uint8_t *pData, uint8_t len, uint32_t budgetMs)
+{
+    // For apps' kernel threads, which must not wait for a mode switch: that
+    // holds mCore for the whole restart (a second or two). Other holders keep
+    // it far shorter, so a bounded wait is enough outside a switch, and a
+    // switch that starts just after the mSwitching check costs at most this.
+    static constexpr uint32_t skLockWaitMs = 100;
+    static constexpr uint32_t skPollMs = 5;
+
+    una_ble_status status = UNA_BLE_STATUS_FAILED;
+    const uint32_t startMs = OS::GetTimeMs();
+    for (;;) {
+        if (mSwitching || !mCore.tryLock(skLockWaitMs)) {
+            return false;
+        }
+        CharacteristicHolder *hchr = findCharacteristic(handle);
+        if (mSwitching || hchr == nullptr || hchr->handle == 0
+                || hchr->service == nullptr || hchr->service->handle == 0) {
+            // Switching, or not in the attribute table (left out, or not in this mode)
+            mCore.release();
+            return false;
+        }
+        status = una_ble_gatt_update_char_value(hchr->service->handle,
+                hchr->handle, 0, len, (uint8_t*) pData);
+        mCore.release();
+
+        if (status == UNA_BLE_STATUS_SUCCESS) {
+            noteTraffic();
+            return true;
+        }
+        if (status != UNA_BLE_STATUS_INSUFFICIENT_RESOURCES
+                || OS::GetTimeMs() - startMs >= budgetMs) {
+            return false;
+        }
+        OS::Delay(skPollMs);    // TX pool full: the HCI thread frees it
+    }
+}
+
 void PeripheralBlueNRG::attachStatusCallback(
         Interface::IBle::StatusCallback *pCallback)
 {
@@ -772,12 +813,16 @@ bool PeripheralBlueNRG::pair()
 {
     bool status { };
 
-    if (mBroadcast) {
+    mCore.lock();
+
+    // Under the lock: a switch sets these while holding it, so this sees
+    // either the mode before the switch or the one after, and a refused pairing
+    // leaves the broadcast's advertising alone.
+    if (mBroadcast || mSwitching) {
+        mCore.release();
         LOG_WARNING("No pairing while broadcasting\n");
         return false;
     }
-
-    mCore.lock();
 
     if (mState != State::ENABLED && mState != State::ADVERTISE) {
         mCore.release();

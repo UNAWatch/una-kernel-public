@@ -612,6 +612,19 @@ public:
     }
 
     /**
+     * @brief   setCharacteristicValue() for threads that must not wait for a
+     *          Bluetooth restart (apps' kernel threads): it gives up at once
+     *          while the mode is switching, never waits long for the driver's
+     *          lock, and retries a full TX pool for at most budgetMs.
+     * @retval  'true' if the value was set.
+     */
+    virtual bool setCharacteristicValueNoWait(Ble::CharacteristicHandle handle,
+            const uint8_t *pData, uint8_t len, uint32_t budgetMs) {
+        (void)handle; (void)pData; (void)len; (void)budgetMs;
+        return false;
+    }
+
+    /**
      * @brief   Attach a status callback for BLE events.
      * @note    It is allowed attach multiple callbacks.
      * @param   pCallback: Pointer to the callback interface.

@@ -201,6 +201,9 @@ public:
     virtual bool trySetCharacteristicValue(Ble::CharacteristicHandle handle,
             const uint8_t *pData, uint8_t len, bool *pPoolFull = nullptr) override;
 
+    virtual bool setCharacteristicValueNoWait(Ble::CharacteristicHandle handle,
+            const uint8_t *pData, uint8_t len, uint32_t budgetMs) override;
+
     /**
      * @brief   Attach a status callback for BLE events.
      * @note    It is allowed attach multiple callbacks.

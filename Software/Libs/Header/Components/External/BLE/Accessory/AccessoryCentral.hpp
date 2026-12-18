@@ -164,6 +164,16 @@ public:
     bool isStreaming() const { return mLink.isStreaming(); }
 
     /**
+     * @brief   Whether an app's acquisition is under way (searching, linking
+     *          or streaming): not idle, not failed, not a settings discovery.
+     *          Backend releases and re-requests it around a Bluetooth restart.
+     */
+    bool isAcquiring() const
+    {
+        return !mDiscovery && mState != State::IDLE && mState != State::FAILED;
+    }
+
+    /**
      * @brief   Attach (or clear, nullptr) the decoded-sample sink.
      */
     void attachSampleCallback(SampleCallback *cb) { mpSampleCb = cb; }

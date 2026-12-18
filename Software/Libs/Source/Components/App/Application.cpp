@@ -2011,9 +2011,9 @@ void AppInstance::slMsgHandler(SDK::MessageBase* msg)
             }
             {
                 // Once per boot: what the first app to ask was told, and why.
-                static bool sLogged = false;
-                if (!sLogged) {
-                    sLogged = true;
+                // Atomic: apps ask from their own threads.
+                static std::atomic<bool> sLogged { false };
+                if (!sLogged.exchange(true)) {
                     LOG_INFO("[%s] Remote state %u (BLE chip room %d records)\n", mInfo.name,
                             (unsigned)req->state,
                             ComponentFactory::GetInstance().getBle().freeAttributeRecords());

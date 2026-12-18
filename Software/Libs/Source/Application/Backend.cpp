@@ -487,9 +487,17 @@ void Backend::bleMonitorTimCallback(void *arg)
 {
     Interface::IBle &ble = ComponentFactory::GetInstance().getBle();
 
-    // A heart-rate broadcast whose app went quiet: back to the phone link.
-    if (pBleHeartRateService && pBleHeartRateService->stale(OS::GetTimeMs())) {
-        pBleHeartRateService->stopStale();
+    if (pBleHeartRateService) {
+        // A heart-rate broadcast whose app went quiet: back to the phone link.
+        // Otherwise, if Bluetooth isn't in the mode asked for and isn't
+        // switching, the request to switch was lost (Backend's queue was
+        // full): ask again.
+        if (!pBleHeartRateService->stopIfStale()
+                && pBleHeartRateService->wanted() != ble.isBroadcastMode()
+                && !ble.isSwitchingMode()) {
+            LOG_WARNING("Bluetooth not in the asked mode: switching\n");
+            onHrBroadcastModeWanted();
+        }
     }
 
     if (ble.isConnected()) {
@@ -769,8 +777,12 @@ void Backend::guiHandler(const G2BEvent::BleStopFCC &evt)
 void Backend::onHrBroadcastModeWanted()
 {
     // Called on an app's kernel thread or the timer thread: the restart
-    // blocks for a second or two, so it runs on Backend's own thread.
-    sendEventToBackend(G2BEvent::BleBroadcastMode{});
+    // blocks for a second or two, so it runs on Backend's own thread. Never
+    // waits for room in the queue; if the event is dropped, the BLE monitor
+    // sees the mismatch and asks again.
+    if (!sendEventToBackend(G2BEvent::BleBroadcastMode{})) {
+        LOG_WARNING("Broadcast mode change not queued; the BLE monitor retries\n");
+    }
 }
 
 void Backend::guiHandler(const G2BEvent::BleBroadcastMode &evt)
@@ -781,19 +793,39 @@ void Backend::guiHandler(const G2BEvent::BleBroadcastMode &evt)
     }
     Interface::IBle &ble = ComponentFactory::GetInstance().getBle();
 
+    // The restart resets the chip, which also carries an accessory strap's
+    // link, without the disconnection event the strap's link waits for. Let
+    // go of the strap first and acquire it again after.
+    Ble::AccessoryCentral *central = Ble::AccessoryCentral::instance();
+    bool reacquireAccessory = false;
+
     mBleMonitorTimer.stop();
-    // Twice at most: a failed switch into broadcast clears the wish, and the
-    // second pass restores the phone link.
-    for (int pass = 0; pass < 2; pass++) {
-        const bool want = pBleHeartRateService->wanted();
+    // Three passes at most: a failed switch into broadcast clears the wish and
+    // the next pass restores the phone link; a failure that belonged to an
+    // older session leaves the newer one to the next pass.
+    for (int pass = 0; pass < 3; pass++) {
+        uint32_t session = 0;
+        const bool want = pBleHeartRateService->wanted(session);
         if (want == ble.isBroadcastMode() && ble.isEnabled()) {
             break;
         }
-        const bool ok = ble.setBroadcastMode(want);
-        pBleHeartRateService->onModeApplied(want, ok);
+        if (!reacquireAccessory && central != nullptr && central->isAcquiring()) {
+            LOG_INFO("Accessory released for the Bluetooth restart\n");
+            central->release();
+            reacquireAccessory = true;
+        }
+        bool ok = ble.setBroadcastMode(want);
+        if (ok && want && !pBleHeartRateService->ready()) {
+            LOG_ERROR("Broadcast mode on, but the heart rate service is not ready\n");
+            ok = false;
+        }
+        pBleHeartRateService->onModeApplied(want, ok, session);
         if (ok) {
             break;
         }
+    }
+    if (reacquireAccessory) {
+        central->requestAcquire();
     }
     sendEventToGui(B2GEvent::BleBond {ble.getBondedCount()});
     mBleMonitorTimer.start(skBleMonitorPeriodMs);

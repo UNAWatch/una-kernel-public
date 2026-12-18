@@ -41,9 +41,12 @@ HeartRateService *HeartRateService::spInstance = nullptr;
 HeartRateService::HeartRateService(Interface::IBle &ble, Callback *pCallback)
     : mBle(ble), mpCallback(pCallback)
 {
+    mLock.init(LOG_MODULE_PRX);
+
+    // Broadcast-only, and not optional: it is the reason for the broadcast
+    // table, so if it doesn't go in, the switch into broadcast fails.
     mSrv = mBle.addService(UUID(kUuidHeartRateService));
     mBle.setServiceBroadcastOnly(mSrv);
-    mBle.setServiceOptional(mSrv);
 
     mChrMeasurement = mBle.addCharacteristic(mSrv, UUID(kUuidHrMeasurement),
             2, CharProp::NOTIFY);
@@ -91,22 +94,14 @@ State HeartRateService::state(uint32_t pid) const
     return mConnected ? State::CONNECTED : State::WAITING;
 }
 
-void HeartRateService::setWanted(bool on)
-{
-    if (mWanted == on) {
-        return;
-    }
-    mWanted = on;
-    if (mpCallback) {
-        mpCallback->onHrBroadcastModeWanted();
-    }
-}
-
 bool HeartRateService::request(uint8_t command, uint8_t bpm, uint32_t pid,
         uint8_t &stateOut, uint32_t &sentOut)
 {
     bool ok = true;
+    bool modeChanged = false;   // tell Backend once the lock is released
+    bool feed = false;
 
+    mLock.lock();
     switch (static_cast<Command>(command)) {
         case Command::QUERY:
             break;
@@ -116,13 +111,15 @@ bool HeartRateService::request(uint8_t command, uint8_t bpm, uint32_t pid,
                 ok = false;
                 break;
             }
-            mLastFeedMs = OS::GetTimeMs();
+            mLastFeedTicks = osKernelGetTickCount();
             if (!mWanted) {
                 LOG_INFO("Broadcast asked for (pid 0x%08lX)\n", (unsigned long)pid);
                 mOwner = pid;
                 mFailed = false;
                 mSent = 0;
-                setWanted(true);
+                mSession = mSession + 1;
+                mWanted = true;
+                modeChanged = true;
             }
             break;
 
@@ -131,43 +128,54 @@ bool HeartRateService::request(uint8_t command, uint8_t bpm, uint32_t pid,
                 ok = false;
                 break;
             }
-            mLastFeedMs = OS::GetTimeMs();
-            if (bpm != 0) {
-                send(bpm);
-            }
+            mLastFeedTicks = osKernelGetTickCount();
+            feed = (bpm != 0);
             break;
 
         case Command::STOP:
-            if (mOwner != pid) {
+            if (mOwner == 0 || mOwner != pid) {
                 ok = false;
                 break;
             }
             LOG_INFO("Broadcast stopped by the app (%lu readings sent)\n",
                     (unsigned long)mSent);
             mOwner = 0;
-            setWanted(false);
+            modeChanged = mWanted;
+            mWanted = false;
             break;
 
         default:
             ok = false;
             break;
     }
+    mLock.release();
 
+    if (modeChanged && mpCallback) {
+        mpCallback->onHrBroadcastModeWanted();
+    }
+    if (feed) {
+        send(bpm);
+    }
+
+    mLock.lock();
     stateOut = static_cast<uint8_t>(state(pid));
     sentOut = mSent;
+    mLock.release();
     return ok;
 }
 
 void HeartRateService::send(uint8_t bpm)
 {
-    // Only to a subscribed receiver, and never while Bluetooth is switching:
-    // the call would wait on the chip for the length of the restart.
+    // Only to a subscribed receiver, and never waiting on Bluetooth: an app's
+    // kernel thread must not wait out a restart.
     if (!mSubscribed || !live()) {
         return;
     }
     const uint8_t value[2] = { kMeasurementFlags, bpm };
-    if (mBle.setCharacteristicValue(mChrMeasurement, value, sizeof(value))) {
+    if (mBle.setCharacteristicValueNoWait(mChrMeasurement, value, sizeof(value), 50)) {
+        mLock.lock();
         mSent = mSent + 1;
+        mLock.release();
     }
 }
 
@@ -176,30 +184,57 @@ bool HeartRateService::live() const
     return mActive && mBle.isBroadcastMode() && !mBle.isSwitchingMode();
 }
 
-void HeartRateService::onModeApplied(bool on, bool ok)
+bool HeartRateService::wanted(uint32_t &session)
 {
-    if (on && !ok) {
+    mLock.lock();
+    const bool want = mWanted;
+    session = mSession;
+    mLock.release();
+    return want;
+}
+
+void HeartRateService::onModeApplied(bool on, bool ok, uint32_t session)
+{
+    if (!on || ok) {
+        return;
+    }
+    mLock.lock();
+    if (mWanted && session == mSession) {
         LOG_ERROR("Broadcast could not start: back to the phone link\n");
         mFailed = true;
         mOwner = 0;
         mWanted = false;    // Backend switches back without another callback
+    } else {
+        // An older switch failed; whatever was asked since stands, and
+        // Backend applies it next.
+        LOG_WARNING("An earlier broadcast switch failed\n");
     }
+    mLock.release();
 }
 
-bool HeartRateService::stale(uint32_t nowMs) const
+bool HeartRateService::stopIfStale()
 {
-    return mWanted && (nowMs - mLastFeedMs) > SDK::HrBroadcast::kStaleMs;
-}
+    // In ticks: their difference stays right when the counter wraps, which
+    // the milliseconds converted from them don't.
+    static constexpr uint32_t skStaleTicks = pdMS_TO_TICKS(SDK::HrBroadcast::kStaleMs);
 
-void HeartRateService::stopStale()
-{
-    if (!mWanted) {
-        return;
+    mLock.lock();
+    const bool stale = mWanted
+            && (uint32_t)(osKernelGetTickCount() - mLastFeedTicks) >= skStaleTicks;
+    if (stale) {
+        mOwner = 0;
+        mWanted = false;
     }
-    LOG_WARNING("No heart rate from the app for %lu s: broadcast stopped\n",
-            (unsigned long)(SDK::HrBroadcast::kStaleMs / 1000));
-    mOwner = 0;
-    setWanted(false);
+    mLock.release();
+
+    if (stale) {
+        LOG_WARNING("No heart rate from the app for %lu s: broadcast stopped\n",
+                (unsigned long)(SDK::HrBroadcast::kStaleMs / 1000));
+        if (mpCallback) {
+            mpCallback->onHrBroadcastModeWanted();
+        }
+    }
+    return stale;
 }
 
 void HeartRateService::onEnable()
@@ -215,7 +250,12 @@ void HeartRateService::onEnable()
                 mBle.freeAttributeRecords());
         return;
     }
-    mBle.setCharacteristicValue(mChrLocation, &kLocationWrist, sizeof(kLocationWrist));
+    // Part of setting it up: without it, ready() stays false and Backend
+    // counts the switch as failed.
+    if (!mBle.setCharacteristicValue(mChrLocation, &kLocationWrist, sizeof(kLocationWrist))) {
+        LOG_ERROR("Heart rate service: body sensor location not set\n");
+        return;
+    }
     mActive = true;
     LOG_INFO("Heart rate service ready\n");
 }

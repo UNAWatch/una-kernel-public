@@ -12,7 +12,11 @@
  * alone (IBle::setBroadcastMode) and the phone link pauses. Backend does the
  * switch on its own thread when asked through Callback; a broadcast that gets
  * no reading for SDK::HrBroadcast::kStaleMs is stopped (Backend's BLE
- * monitor asks stale()).
+ * monitor calls stopIfStale()).
+ *
+ * Apps call request() from their own kernel threads and Backend reports
+ * switches from its thread, so the session (owner, wish, feed time) changes
+ * under one lock. The lock is never held while Bluetooth is called.
  ******************************************************************************
  */
 
@@ -20,6 +24,7 @@
 #define __COMPONENT_BLE_SERVICE_HRS_HPP
 
 #include "IBle.hpp"
+#include "OS.hpp"
 #include "SDK/Messages/HrBroadcastMessages.hpp"
 
 namespace Ble
@@ -57,14 +62,27 @@ public:
     /// Whether Bluetooth should be in broadcast mode now.
     bool wanted() const { return mWanted; }
 
-    /// Backend: the switch to the wanted mode finished, or failed.
-    void onModeApplied(bool on, bool ok);
+    /// The same, with the session it is for: pass it to onModeApplied().
+    bool wanted(uint32_t &session);
 
-    /// Backend's BLE monitor: the broadcast got no reading for too long.
-    bool stale(uint32_t nowMs) const;
+    /// Backend, after switching into broadcast: the service made it into the
+    /// attribute table and is set up. Without it the switch counts as failed.
+    bool ready() const { return live(); }
 
-    /// Stop the broadcast because the app went quiet (see stale()).
-    void stopStale();
+    /**
+     * @brief   Backend: the switch to the wanted mode finished, or failed.
+     * @param   session: from wanted(session) before the switch. A failure only
+     *          ends that session: if an app stopped and another started while
+     *          Bluetooth was restarting, the newer one stands.
+     */
+    void onModeApplied(bool on, bool ok, uint32_t session);
+
+    /**
+     * @brief   Backend's BLE monitor: stop a broadcast that got no START or
+     *          UPDATE for SDK::HrBroadcast::kStaleMs (its app went quiet).
+     * @retval  'true' if it was stopped (Callback has been told).
+     */
+    bool stopIfStale();
 
 private:
     static HeartRateService *spInstance;
@@ -75,17 +93,21 @@ private:
     CharacteristicHandle mChrMeasurement { };
     CharacteristicHandle mChrLocation { };
 
+    OS::Mutex mLock { };                // the session below; never held over a Bluetooth call
     volatile bool mWanted = false;      // an app asked for the broadcast
     volatile bool mFailed = false;      // the last switch into it failed
+    volatile uint32_t mOwner = 0;       // the broadcasting app's process
+    volatile uint32_t mSession = 0;     // counts STARTs that began a broadcast
+    volatile uint32_t mLastFeedTicks = 0;   // RTOS ticks at the last START or UPDATE
+    volatile uint32_t mSent = 0;        // readings delivered since START
+
     volatile bool mConnected = false;   // a receiver is connected
     volatile bool mSubscribed = false;  // ... and asked for readings
-    volatile uint32_t mOwner = 0;       // the broadcasting app's process
-    volatile uint32_t mLastFeedMs = 0;  // last START or UPDATE
-    volatile uint32_t mSent = 0;        // readings delivered since START
     volatile bool mActive = false;      // in the live attribute table (set in onEnable)
 
+    /// With mLock held.
     SDK::HrBroadcast::State state(uint32_t pid) const;
-    void setWanted(bool on);
+    /// Hand one reading to a subscribed receiver, without waiting on Bluetooth.
     void send(uint8_t bpm);
     /// Broadcasting and in the table, without waiting on Bluetooth's lock:
     /// apps ask from the kernel's app thread, which mustn't wait for a restart.
