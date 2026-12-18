@@ -13,9 +13,12 @@
  *    list may not be able to keep the app (it is full of switched-off
  *    apps). Without this rule either would cost a round trip on every
  *    notification from that app.
- *  - A request the phone does not answer stalls the notification for the
- *    request timeout, so after one failure no more are sent until the phone
- *    reconnects.
+ *  - A request is sent after the app's notification has been passed on, but
+ *    one the phone does not answer still holds up the next notification for
+ *    the request timeout. So after the phone fails to answer, or rejects a
+ *    request, no more are sent until it reconnects. A request that could not
+ *    be sent at all (the link was busy) is not a failure: the app is asked
+ *    about again on its next notification.
  *  - At most kMaxAskedApps apps are asked about per connection. Past that,
  *    no more requests are sent until the phone reconnects: forgetting an
  *    app asked about earlier would let it be asked about again.
@@ -33,8 +36,8 @@
  ******************************************************************************
  */
 
-#ifndef __APP_NAME_REQUESTS_HPP
-#define __APP_NAME_REQUESTS_HPP
+#ifndef APP_NAME_REQUESTS_HPP
+#define APP_NAME_REQUESTS_HPP
 
 #include <algorithm>
 #include <atomic>
@@ -74,7 +77,7 @@ public:
         mAsked.push_back(id);
     }
 
-    /// The phone did not answer the request.
+    /// The phone did not answer the request, or rejected it.
     void onFailed() { mFailed = true; }
 
     /// The phone connected (again): forget everything before the next
@@ -99,4 +102,4 @@ private:
     std::vector<std::string> mAsked;      ///< Answered on this connection
 };
 
-#endif /* __APP_NAME_REQUESTS_HPP */
+#endif // APP_NAME_REQUESTS_HPP

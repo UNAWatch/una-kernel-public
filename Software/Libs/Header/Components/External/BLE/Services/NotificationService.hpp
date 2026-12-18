@@ -38,14 +38,18 @@ public:
         virtual void onNotificationAdd(std::shared_ptr<PhoneNotification> &notification, bool isNew){}
         virtual void onNotificationRemove(uint32_t uid){}
         virtual void onNotificationRemoveAll(){}
+        /// An Android app's display name, fetched after its notification was
+        /// passed on (see AppNameQuery). Called on the notification thread.
+        virtual void onAppName(const std::string &appId, const std::string &name){}
     protected:
         virtual ~Callback() = default;
     };
 
     /**
      * @brief   Decides whether to ask the phone for an app's display name.
-     * @note    Called on the notification thread. Asking costs an extra
-     *          round trip per notification, so answer yes only for apps
+     * @note    Called on the notification thread. The name is asked for after
+     *          the notification has been passed on, but the round trip still
+     *          holds up the next notification, so answer yes only for apps
      *          whose name is not known yet.
      */
     class AppNameQuery {
@@ -192,9 +196,17 @@ private:
             std::shared_ptr<PhoneNotification> notification);
     PhoneNotification::Category iosGetCategory(ANCS::CategoryID id);
 
+    /// @param  pNoAnswer: if given, set true when the request was sent and the
+    ///         phone did not answer or rejected it, false otherwise (also when
+    ///         the request could not be sent: the link was busy or it did not
+    ///         fit, which may pass).
     bool androidFetchAttr(CANS::AttrInfo *attrs, uint16_t attrCount,
-            std::shared_ptr<PhoneNotification> notification);
+            std::shared_ptr<PhoneNotification> notification, bool *pNoAnswer = nullptr);
     PhoneNotification::Category androidGetCategory(CANS::CategoryID id);
+
+    /// Ask the phone for an Android app's display name, after its
+    /// notification has been passed on, and report it through onAppName().
+    void fetchAppName(uint32_t uid, const std::string &appId);
 
 
 };

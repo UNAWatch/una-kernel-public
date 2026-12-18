@@ -32,6 +32,7 @@ protected:
 private:
     NotificationAppList mApps;
     std::vector<std::string> mLabels;   ///< Name shown for each of mApps.apps
+    bool mLoaded = false;               ///< setApps() has been called
 
     void fillRow(int16_t index, MenuItemSelected& sel, MenuItemNotSelected& notSel) override;
     void fillAllApps(MenuItemSelected& sel, MenuItemNotSelected& notSel);

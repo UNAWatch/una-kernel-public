@@ -5,7 +5,14 @@
  ******************************************************************************
  */
 
+// The GUI simulators also build this file (the Notifications screen uses the
+// list), with only Libs/Header on their include path; see
+// GuiBackendInterface.hpp.
+#if !defined(SIMULATOR)
 #include "NotificationAppList.hpp"
+#else
+#include "Components/Shared/NotificationAppList.hpp"
+#endif
 
 #include <algorithm>
 #include <cctype>

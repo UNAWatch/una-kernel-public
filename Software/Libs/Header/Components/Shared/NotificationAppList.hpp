@@ -19,8 +19,8 @@
  ******************************************************************************
  */
 
-#ifndef __NOTIFICATION_APP_LIST_HPP
-#define __NOTIFICATION_APP_LIST_HPP
+#ifndef NOTIFICATION_APP_LIST_HPP
+#define NOTIFICATION_APP_LIST_HPP
 
 #include <cstddef>
 #include <cstdint>
@@ -153,4 +153,4 @@ public:
     static const char* knownName(std::string_view appId);
 };
 
-#endif /* __NOTIFICATION_APP_LIST_HPP */
+#endif // NOTIFICATION_APP_LIST_HPP

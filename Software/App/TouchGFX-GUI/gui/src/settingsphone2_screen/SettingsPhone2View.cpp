@@ -58,7 +58,12 @@ void SettingsPhone2View::tearDownScreen()
 void SettingsPhone2View::connected(bool connected)
 {
     if (connected) {
-        menu.selectItem(Gui::Config::Menu::Top::Settings::Phone::ID_DEFAULT);
+        // Pairing another phone is hidden while one is connected. Only a
+        // cursor on that row moves: connect is reported more than once, and
+        // a cursor on Unpair must not jump to Notifications under the user.
+        if (menu.getSelectedItem() >= Gui::Config::Menu::Top::Settings::Phone::ID_PAIR) {
+            menu.selectItem(Gui::Config::Menu::Top::Settings::Phone::ID_DEFAULT);
+        }
         menu.setNumberOfItems(Gui::Config::Menu::Top::Settings::Phone::ID_PAIR);
     } else {
         menu.setNumberOfItems(Gui::Config::Menu::Top::Settings::Phone::ID_COUNT);

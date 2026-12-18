@@ -132,6 +132,9 @@ public:
     virtual void onAccessoryScanResult() { }
     virtual void onAccessoryStatus() { }
 
+    // Phone notification apps: a new copy is in Model::notificationApps().
+    virtual void onNotificationApps() { }
+
     // Compass (Settings > Sensors > Compass).
     virtual void onMagAzimuth(float degrees, bool valid, float faceTiltDeg)
     {

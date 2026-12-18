@@ -642,6 +642,7 @@ protected:
     void onDataEvent(const B2GEvent::MagCalDone &evt);
 
     void onDataEvent(const B2GEvent::HomeWidget &evt);
+    void onDataEvent(const B2GEvent::NotificationApps &evt);
 
 public:
     // --- External accessories (Settings ▸ Sensors) -----------------------
@@ -672,8 +673,14 @@ public:
     void accessoryRemember(const B2GEvent::AccessoryScanResult &dev);
 
     // --- Phone notification apps (Settings > Phone > Notifications) ------
-    /// The apps seen so far, most recent first, and the "All apps" switch.
-    bool getNotificationApps(NotificationAppList &out);
+    /// The apps seen so far (in no particular order) and the "All apps"
+    /// switch, as last sent by the backend; null until the first copy comes.
+    const std::shared_ptr<const NotificationAppList>& notificationApps() const
+    {
+        return mNotificationApps;
+    }
+    /// Ask for a fresh copy; ModelListener::onNotificationApps() follows.
+    void requestNotificationApps();
     void notificationAllApps(bool on);
     void notificationAppSet(const std::string &appId, bool on);
 
@@ -687,6 +694,7 @@ private:
     B2GEvent::AccessoryConfig                  mAccessoryConfig {};
     std::vector<B2GEvent::AccessoryScanResult> mAccessoryScanResults;
     B2GEvent::AccessoryStatus                  mAccessoryStatus {};
+    std::shared_ptr<const NotificationAppList> mNotificationApps;
 
 };
 

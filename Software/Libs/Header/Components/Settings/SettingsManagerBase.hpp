@@ -10,6 +10,7 @@
 
 #include <cstdint>
 #include <cstdio>
+#include <type_traits>
 #include "OS.hpp"
 #include "File.hpp"
 #include "Logger_fwd.h"
@@ -61,6 +62,17 @@ public:
         return tmp;
     }
 
+    // As getSettings(), but a lock timeout returns false and leaves `out` as
+    // it was, rather than handing back defaults that look like real settings.
+    bool tryGetSettings(SettingsType& out) {
+        if (!mMutex.lock(skMutexTimeout)) {
+            return false;
+        }
+        out = mSettings;
+        mMutex.release();
+        return true;
+    }
+
     bool saveSettings(const SettingsType& settings) {
         bool status = false;
         if (mMutex.lock(skMutexTimeout)) {
@@ -77,12 +89,22 @@ public:
     // nothing changes, so getSettings() keeps matching what the next load()
     // reads. Unlike getSettings() + saveSettings(), a lock timeout cannot turn
     // the copy into defaults, and no load() can slip in between.
+    // `change` may return bool: false leaves everything as it was, writes
+    // nothing and makes updateSettings() return false. It runs under the lock,
+    // so a check it makes holds until the write is done.
     template<typename Change>
     bool updateSettings(Change change) {
         bool status = false;
         if (mMutex.lock(skMutexTimeout)) {
             SettingsType settings = mSettings;
-            change(settings);
+            if constexpr (std::is_same_v<decltype(change(settings)), bool>) {
+                if (!change(settings)) {
+                    mMutex.release();
+                    return false;
+                }
+            } else {
+                change(settings);
+            }
             const size_t len = create(settings, mBuffer, sizeof(mBuffer));
             if (len > 0 && write(mBuffer, len)) {
                 mSettings = settings;

@@ -11,9 +11,20 @@ void SettingsPhoneNotifPresenter::activate()
 {
     model->resetIdleTimer();
 
-    NotificationAppList apps;
-    model->getNotificationApps(apps);
-    view.setApps(apps);
+    // The last copy at once, if there is one, then a fresh one: the backend
+    // answers with onNotificationApps(). The screen never reads the settings
+    // itself, so it cannot wait on a settings file being written.
+    if (const auto& apps = model->notificationApps()) {
+        view.setApps(*apps);
+    }
+    model->requestNotificationApps();
+}
+
+void SettingsPhoneNotifPresenter::onNotificationApps()
+{
+    if (const auto& apps = model->notificationApps()) {
+        view.setApps(*apps);
+    }
 }
 
 void SettingsPhoneNotifPresenter::deactivate()

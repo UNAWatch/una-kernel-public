@@ -1,9 +1,9 @@
 /**
  ******************************************************************************
  * @file    SettingsManagerBase_test.cpp
- * @brief   Host tests for Settings::ManagerBase::updateSettings(): the cached
- *          settings change only once the file is written, over a fake
- *          volume that fails on demand.
+ * @brief   Host tests for Settings::ManagerBase::updateSettings() and
+ *          tryGetSettings(): the cached settings change only once the file is
+ *          written, over a fake volume that fails on demand.
  ******************************************************************************
  */
 
@@ -44,6 +44,16 @@ public:
         return updateSettings([this, on](TestSettings &s) {
             ++changes;
             s.flag = on;
+        });
+    }
+
+    /// A change that may call itself off: returning false saves nothing.
+    bool setFlagIf(bool on, bool go)
+    {
+        return updateSettings([this, on, go](TestSettings &s) {
+            ++changes;
+            s.flag = on;
+            return go;
         });
     }
 
@@ -168,4 +178,61 @@ TEST_F(SettingsUpdate, NoLockChangesNothing)
     EXPECT_EQ(m->changes, 0);
     EXPECT_EQ(files()[kPath], text(7, false));
     EXPECT_EQ(files().count(kBak), 0u);
+}
+
+// A change that returns false is dropped: the cache and the file stay as they
+// were, and nothing is written (the backup included).
+TEST_F(SettingsUpdate, ChangeThatSaysNoSavesNothing)
+{
+    files()[kPath] = text(7, false);
+    TestManager m;
+    ASSERT_TRUE(m.load());
+
+    EXPECT_FALSE(m.setFlagIf(true, false));
+
+    EXPECT_EQ(m.changes, 1);
+    EXPECT_FALSE(m.getSettings().flag);
+    EXPECT_EQ(files()[kPath], text(7, false));
+    EXPECT_EQ(files().count(kBak), 0u);
+}
+
+TEST_F(SettingsUpdate, ChangeThatSaysYesIsSaved)
+{
+    files()[kPath] = text(7, false);
+    TestManager m;
+    ASSERT_TRUE(m.load());
+
+    EXPECT_TRUE(m.setFlagIf(true, true));
+
+    EXPECT_TRUE(m.getSettings().flag);
+    EXPECT_EQ(files()[kPath], text(7, true));
+}
+
+TEST_F(SettingsUpdate, TryGetSettingsCopiesTheCache)
+{
+    files()[kPath] = text(7, true);
+    TestManager m;
+    ASSERT_TRUE(m.load());
+
+    TestSettings out;
+    EXPECT_TRUE(m.tryGetSettings(out));
+    EXPECT_EQ(out.level, 7);
+    EXPECT_TRUE(out.flag);
+}
+
+// No lock: tryGetSettings() says so and leaves the copy alone, where
+// getSettings() would hand back defaults that look like real settings.
+TEST_F(SettingsUpdate, TryGetSettingsWithoutTheLockLeavesTheCopy)
+{
+    files()[kPath] = text(7, true);
+    std::unique_ptr<TestManager> m;
+    {
+        OS::MutexInitFailure noMutex;
+        m = std::make_unique<TestManager>();
+    }
+
+    TestSettings out;
+    out.level = 42;
+    EXPECT_FALSE(m->tryGetSettings(out));
+    EXPECT_EQ(out.level, 42);
 }

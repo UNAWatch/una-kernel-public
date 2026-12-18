@@ -480,32 +480,63 @@ bool NotificationService::notifHandler(const NotifInfo &notif)
     NotificationText::simplify(notification->msg);
     NotificationText::simplify(notification->positiveAction);
     NotificationText::simplify(notification->negativeAction);
-    // App display name, for the notification settings list. Asked for
-    // separately and only when wanted: if the phone does not answer, the
-    // notification is still shown, just without a name.
-    if (askAppName && mAppNameRequests.mayAsk(notification->appId) &&
-            mAppNameQuery != nullptr && mAppNameQuery->wantsAppName(notification->appId))
-    {
-        std::array<CANS::AttrInfo, 1> nameAttrList =
-        {{
-            {CANS::AttributeID::ATTRIBUTE_ID_APP_NAME, 32, {}}
-        }};
-        if (!androidFetchAttr(nameAttrList.data(), nameAttrList.size(),
-                notification))
-        {
-            LOG_WARNING("[UID: %u] Phone sent no app name; not asking again until it reconnects\n",
-                    notif.uid);
-            mAppNameRequests.onFailed();
-        } else {
-            // Not asked about again on this connection, even if the answer
-            // had no name or the settings list cannot keep the app.
-            mAppNameRequests.onAnswered(notification->appId);
-        }
+
+    // Asked for before the notification goes on, as the observers may change
+    // it: the answer must be about the notification as the phone sent it.
+    const bool fetchName = askAppName && mAppNameRequests.mayAsk(notification->appId) &&
+            mAppNameQuery != nullptr && mAppNameQuery->wantsAppName(notification->appId);
+    const std::string appId = notification->appId;
 
     // Execute callback
     mObserver.notify(&NotificationService::Callback::onNotificationAdd,
             notification, isNewNotification);
+
+    // App display name, for the notification settings list. Asked for after
+    // the notification has gone on, so it is never held up by the round trip,
+    // and only when wanted.
+    if (fetchName) {
+        fetchAppName(notif.uid, appId);
+    }
     return true;
+}
+
+void NotificationService::fetchAppName(uint32_t uid, const std::string &appId)
+{
+    // Into a notification of its own: the one passed on may already be in
+    // the GUI's hands, and is not to be written to.
+    auto scratch = std::make_shared<PhoneNotification>();
+    if (!scratch) {
+        return;
+    }
+    scratch->uid = uid;
+    scratch->platform = PhoneNotification::Platform::ANDROID;
+
+    std::array<CANS::AttrInfo, 1> nameAttrList =
+    {{
+        {CANS::AttributeID::ATTRIBUTE_ID_APP_NAME, 32, {}}
+    }};
+    bool noAnswer = false;
+    if (!androidFetchAttr(nameAttrList.data(), nameAttrList.size(), scratch, &noAnswer)) {
+        if (noAnswer) {
+            // The phone ignored or rejected the request (an app without the
+            // name attribute does): asking again would hold up every
+            // notification for nothing.
+            LOG_WARNING("[UID: %u] Phone sent no app name; not asking again until it reconnects\n", uid);
+            mAppNameRequests.onFailed();
+        } else {
+            // Not sent (the link was busy): asked again on the app's next
+            // notification.
+            LOG_DEBUG("[UID: %u] App name request not sent; will ask again\n", uid);
+        }
+        return;
+    }
+
+    // Not asked about again on this connection, even if the answer had no
+    // name or the settings list cannot keep the app.
+    mAppNameRequests.onAnswered(appId);
+    if (!scratch->appName.empty()) {
+        mObserver.notify(&NotificationService::Callback::onAppName, appId, scratch->appName);
+    }
 }
 
 bool NotificationService::iosFetchAttr(ANCS::AttrInfo *attrs,
@@ -611,8 +642,11 @@ PhoneNotification::Category NotificationService::iosGetCategory(ANCS::CategoryID
 }
 
 bool NotificationService::androidFetchAttr(CANS::AttrInfo *attrs,
-        uint16_t attrCount, std::shared_ptr<PhoneNotification> notification)
+        uint16_t attrCount, std::shared_ptr<PhoneNotification> notification, bool *pNoAnswer)
 {
+    if (pNoAnswer != nullptr) {
+        *pNoAnswer = false;
+    }
     uint16_t mtu = mBle.getMaxCharacteristicLen();
 
     uint16_t len = CANS::CreateAttributeRequest(notification->uid, attrs,
@@ -639,6 +673,9 @@ bool NotificationService::androidFetchAttr(CANS::AttrInfo *attrs,
     {
         LOG_ERROR("[UID: %u] Fetching attributes failed\n", notification->uid);
         mParserANDROID.reset();
+        if (pNoAnswer != nullptr) {
+            *pNoAnswer = true;
+        }
         return false;
     }
 

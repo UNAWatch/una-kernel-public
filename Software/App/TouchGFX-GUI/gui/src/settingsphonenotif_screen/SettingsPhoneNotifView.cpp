@@ -7,8 +7,7 @@ namespace
 {
 namespace Ids = Gui::Config::Menu::Top::Settings::Phone::Notifications;
 
-constexpr const char* kAllAppsLabel = "All apps";
-constexpr uint16_t    kLabelLen     = 32;   // the menu items' text buffer size
+constexpr uint16_t kLabelLen = 32;   // the menu items' text buffer size
 
 /// Does every word of the text fit on one line this wide in this font?
 bool wordsFit(const touchgfx::Unicode::UnicodeChar* text, const touchgfx::Font* font, uint16_t width)
@@ -42,6 +41,9 @@ void SettingsPhoneNotifView::setupScreen()
     menu.setRowSource(this);
 
     updateRowCount();
+    // Nothing to show until the backend's copy of the list comes (setApps):
+    // the switches would only be a guess.
+    menu.showListContent(mLoaded);
     menu.invalidate();
 }
 
@@ -53,6 +55,15 @@ void SettingsPhoneNotifView::tearDownScreen()
 
 void SettingsPhoneNotifView::setApps(const NotificationAppList& apps)
 {
+    // A new copy can come while the screen is up (a switch saved, a new app
+    // seen): keep the cursor on the app it was on, wherever that app now is.
+    const int16_t oldItem = static_cast<int16_t>(menu.getSelectedItem());
+    std::string selectedId;
+    if (mLoaded && oldItem >= Ids::ID_FIRST_APP &&
+            oldItem < Ids::ID_FIRST_APP + static_cast<int16_t>(mApps.apps.size())) {
+        selectedId = mApps.apps[oldItem - Ids::ID_FIRST_APP].id;
+    }
+
     mApps = apps;
     // A to Z; every remembered app, as rows are filled as they are shown.
     mApps.apps = apps.sortedForDisplay(Menu::skMaxSourcedItems - 1);
@@ -61,6 +72,21 @@ void SettingsPhoneNotifView::setApps(const NotificationAppList& apps)
     mLabels = NotificationAppList::displayNames(mApps.apps, kLabelLen - 1);
 
     updateRowCount();
+
+    if (!mLoaded) {
+        mLoaded = true;
+        menu.showListContent(true);
+    } else if (!selectedId.empty()) {
+        for (size_t i = 0; i < mApps.apps.size(); ++i) {
+            if (mApps.apps[i].id == selectedId) {
+                const int16_t item = Ids::ID_FIRST_APP + static_cast<int16_t>(i);
+                if (item != oldItem) {
+                    menu.snapToItem(item);
+                }
+                break;
+            }
+        }
+    }
     menu.invalidate();
 }
 
@@ -76,17 +102,14 @@ void SettingsPhoneNotifView::fillRow(int16_t index, MenuItemSelected& sel, MenuI
 
 void SettingsPhoneNotifView::fillAllApps(MenuItemSelected& sel, MenuItemNotSelected& notSel)
 {
-    touchgfx::Unicode::UnicodeChar label[kLabelLen];
-    touchgfx::Unicode::strncpy(label, kAllAppsLabel, kLabelLen);
-
     MenuItemSelected* pS = &sel;
     MenuItemNotSelected* pN = &notSel;
 
-    pS->configToggle(label);
+    pS->configToggle(T_TEXT_ALL_APPS);
     pS->setMsgTypedTextId(T_TMP_SEMIBOLD_25);
     pS->setToggle(mApps.allApps);
 
-    pN->configTip(label, mApps.allApps ? T_TEXT_ON_UC : T_TEXT_OFF_UC);
+    pN->configTip(T_TEXT_ALL_APPS, mApps.allApps ? T_TEXT_ON_UC : T_TEXT_OFF_UC);
     pN->setTipColor(mApps.allApps ? Gui::Config::Color::MENU_NOT_SELECTED_TIP_ON
                                   : Gui::Config::Color::MENU_NOT_SELECTED_TIP_OFF);
 
@@ -156,7 +179,10 @@ void SettingsPhoneNotifView::handleKeyEvent(uint8_t key)
         menu.selectNext();
     }
 
-    if (key == Gui::Config::Button::R1) {
+    // A switch is flipped at once so the press is felt, and saved by the
+    // backend, which answers with the list as saved (setApps): a switch it
+    // could not save goes back.
+    if (key == Gui::Config::Button::R1 && mLoaded) {
         const int16_t item = static_cast<int16_t>(menu.getSelectedItem());
 
         if (item == Ids::ID_ALL_APPS) {

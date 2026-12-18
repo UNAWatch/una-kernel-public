@@ -188,15 +188,15 @@ void MenuItemSelected::alignTextY(TextArea &t) const
     t.resizeHeightToCurrentText();
     // Wrapped text: at most two lines (more crowd the row), and never taller
     // than the row. Text cut off this way ends in "..." (the *_ELLIPSIS
-    // wide-text actions).
-    int16_t maxHeight = getHeight();
+    // wide-text actions). Rows that do not wrap are left as they were, so
+    // taller text there stays centred rather than cut at the bottom.
     if (mWideText != touchgfx::WIDE_TEXT_NONE) {
         const int16_t lineHeight = t.getTypedText().getFont()->getHeight();
         const int16_t twoLines = 2 * lineHeight + t.getLinespacing();
-        maxHeight = twoLines < maxHeight ? twoLines : maxHeight;
-    }
-    if (t.getHeight() > maxHeight) {
-        t.setHeight(maxHeight);
+        const int16_t maxHeight = twoLines < getHeight() ? twoLines : getHeight();
+        if (t.getHeight() > maxHeight) {
+            t.setHeight(maxHeight);
+        }
     }
     int16_t h = t.getHeight();
     t.setY((getHeight() - h) / 2);
