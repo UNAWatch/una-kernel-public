@@ -475,6 +475,79 @@ public:
     virtual bool delCharacteristic(Ble::CharacteristicHandle handle) = 0;
 
     /**
+     * @brief   Give a characteristic one read-only descriptor with a fixed
+     *          value (for example a HID Report Reference, 0x2908). It is added
+     *          after the characteristic's CCCD, if it has one.
+     * @param   handle: the characteristic.
+     * @param   uuid16: 16-bit descriptor UUID.
+     * @param   pValue: descriptor value; copied.
+     * @param   len: value length, at most 4 bytes.
+     * @retval  'true' if the descriptor was recorded.
+     */
+    virtual bool addReadOnlyDescriptor(Ble::CharacteristicHandle handle,
+            uint16_t uuid16, const uint8_t *pValue, uint8_t len)
+    {
+        (void)handle; (void)uuid16; (void)pValue; (void)len;
+        return false;
+    }
+
+    /**
+     * @brief   Mark a service as optional: if the BLE chip has no room for it,
+     *          it is left out and BLE starts without it, instead of failing.
+     * @param   handle: the service.
+     */
+    virtual void setServiceOptional(Ble::ServiceHandle handle) { (void)handle; }
+
+    /**
+     * @brief   Whether a service made it into the BLE chip's attribute table.
+     *          Valid once BLE is enabled.
+     */
+    virtual bool isServiceActive(Ble::ServiceHandle handle) { (void)handle; return false; }
+
+    /**
+     * @brief   Mark a characteristic of an optional service as droppable: when
+     *          the chip has no room for the whole service, it is added without
+     *          its droppable characteristics if that fits.
+     */
+    virtual void setCharacteristicDroppable(Ble::CharacteristicHandle handle) { (void)handle; }
+
+    /**
+     * @brief   Attribute records the BLE chip still had free when an optional
+     *          service did not fit; -1 if not measured. For diagnostics.
+     */
+    virtual int freeAttributeRecords() { return -1; }
+
+    /**
+     * @brief   Put a service in the broadcast table only: it is added while
+     *          broadcast mode is on, and every other service only while it is
+     *          off. Call before enable().
+     */
+    virtual void setServiceBroadcastOnly(Ble::ServiceHandle handle) { (void)handle; }
+
+    /**
+     * @brief   Let any device read, write and subscribe to a characteristic
+     *          without pairing (the default needs an encrypted link).
+     */
+    virtual void setCharacteristicOpen(Ble::CharacteristicHandle handle) { (void)handle; }
+
+    /**
+     * @brief   Switch between the phone link and broadcast mode. Broadcast mode
+     *          restarts Bluetooth with only the broadcast-only services and
+     *          advertises them to any device, under an address the paired
+     *          phone does not know; the phone link pauses until it is off
+     *          again. Blocks for the restart (a second or two).
+     * @retval  'true' if Bluetooth is up in the asked mode.
+     */
+    virtual bool setBroadcastMode(bool on) { (void)on; return false; }
+
+    /// Whether broadcast mode is on (or being switched on).
+    virtual bool isBroadcastMode() { return false; }
+
+    /// Whether Bluetooth is restarting between the modes. Takes no lock, so
+    /// threads that must not wait for the restart can check it first.
+    virtual bool isSwitchingMode() { return false; }
+
+    /**
      * @brief   Retrieve a service handle by its UUID.
      * @param   uuid: UUID of the desired service.
      * @retval  Handle to the service, or invalid handle if not found.
@@ -536,6 +609,19 @@ public:
             const uint8_t *pData, uint8_t len, bool *pPoolFull = nullptr) {
         if (pPoolFull) { *pPoolFull = false; }
         return setCharacteristicValue(handle, pData, len);
+    }
+
+    /**
+     * @brief   setCharacteristicValue() for threads that must not wait for a
+     *          Bluetooth restart (apps' kernel threads): it gives up at once
+     *          while the mode is switching, never waits long for the driver's
+     *          lock, and retries a full TX pool for at most budgetMs.
+     * @retval  'true' if the value was set.
+     */
+    virtual bool setCharacteristicValueNoWait(Ble::CharacteristicHandle handle,
+            const uint8_t *pData, uint8_t len, uint32_t budgetMs) {
+        (void)handle; (void)pData; (void)len; (void)budgetMs;
+        return false;
     }
 
     /**
