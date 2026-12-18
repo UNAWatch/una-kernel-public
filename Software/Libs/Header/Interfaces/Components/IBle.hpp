@@ -543,6 +543,10 @@ public:
     /// Whether broadcast mode is on (or being switched on).
     virtual bool isBroadcastMode() { return false; }
 
+    /// Whether Bluetooth is restarting between the modes. Takes no lock, so
+    /// threads that must not wait for the restart can check it first.
+    virtual bool isSwitchingMode() { return false; }
+
     /**
      * @brief   Retrieve a service handle by its UUID.
      * @param   uuid: UUID of the desired service.

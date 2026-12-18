@@ -82,10 +82,14 @@ private:
     volatile uint32_t mOwner = 0;       // the broadcasting app's process
     volatile uint32_t mLastFeedMs = 0;  // last START or UPDATE
     volatile uint32_t mSent = 0;        // readings delivered since START
+    volatile bool mActive = false;      // in the live attribute table (set in onEnable)
 
     SDK::HrBroadcast::State state(uint32_t pid) const;
     void setWanted(bool on);
     void send(uint8_t bpm);
+    /// Broadcasting and in the table, without waiting on Bluetooth's lock:
+    /// apps ask from the kernel's app thread, which mustn't wait for a restart.
+    bool live() const;
 
     // IBle::StatusCallback
     virtual void onEnable() override;

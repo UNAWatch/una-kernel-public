@@ -82,7 +82,7 @@ State HeartRateService::state(uint32_t pid) const
         // Still switching back to the phone link?
         return mBle.isBroadcastMode() ? State::STARTING : State::OFF;
     }
-    if (!mBle.isBroadcastMode() || !mBle.isServiceActive(mSrv)) {
+    if (!live()) {
         return State::STARTING;
     }
     if (mSubscribed) {
@@ -162,13 +162,18 @@ void HeartRateService::send(uint8_t bpm)
 {
     // Only to a subscribed receiver, and never while Bluetooth is switching:
     // the call would wait on the chip for the length of the restart.
-    if (!mSubscribed || !mBle.isBroadcastMode() || !mBle.isServiceActive(mSrv)) {
+    if (!mSubscribed || !live()) {
         return;
     }
     const uint8_t value[2] = { kMeasurementFlags, bpm };
     if (mBle.setCharacteristicValue(mChrMeasurement, value, sizeof(value))) {
         mSent = mSent + 1;
     }
+}
+
+bool HeartRateService::live() const
+{
+    return mActive && mBle.isBroadcastMode() && !mBle.isSwitchingMode();
 }
 
 void HeartRateService::onModeApplied(bool on, bool ok)
@@ -201,6 +206,7 @@ void HeartRateService::onEnable()
 {
     mConnected = false;
     mSubscribed = false;
+    mActive = false;
     if (!mBle.isBroadcastMode()) {
         return;     // only in the broadcast table
     }
@@ -210,6 +216,7 @@ void HeartRateService::onEnable()
         return;
     }
     mBle.setCharacteristicValue(mChrLocation, &kLocationWrist, sizeof(kLocationWrist));
+    mActive = true;
     LOG_INFO("Heart rate service ready\n");
 }
 

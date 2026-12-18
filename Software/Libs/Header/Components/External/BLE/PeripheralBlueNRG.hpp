@@ -150,6 +150,8 @@ public:
 
     virtual bool isBroadcastMode() override { return mBroadcast; }
 
+    virtual bool isSwitchingMode() override { return mSwitching; }
+
     /**
      * @brief   Retrieve a service handle by its UUID.
      * @param   uuid: UUID of the desired service.
