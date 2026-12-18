@@ -229,7 +229,10 @@ void Backend::thread()
 
         pBleCurrentTimeService = new (std::nothrow) Ble::CurrentTimeService(ble, this, true);
 
-        pBleBatteryService = new (std::nothrow) Ble::BatteryService(ble, this);
+        // Left out in the remote firmware: the BlueNRG-2 takes no more services
+        // than UNA's six, and the HID remote needs a slot. The watch still shows
+        // its battery; phones lose the standard Battery Service (0x180F).
+        // pBleBatteryService = new (std::nothrow) Ble::BatteryService(ble, this);
 
         pBleFileTransferService = new (std::nothrow) Ble::FileTransferService(ble, this, mBleFileSystem);
 

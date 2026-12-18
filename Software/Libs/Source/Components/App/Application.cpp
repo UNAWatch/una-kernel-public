@@ -2007,6 +2007,16 @@ void AppInstance::slMsgHandler(SDK::MessageBase* msg)
                 }
                 req->state = static_cast<uint8_t>(hid->state());
             }
+            {
+                // Once per boot: what the first app to ask was told, and why.
+                static bool sLogged = false;
+                if (!sLogged) {
+                    sLogged = true;
+                    LOG_INFO("[%s] Remote state %u (BLE chip room %d records)\n", mInfo.name,
+                            (unsigned)req->state,
+                            ComponentFactory::GetInstance().getBle().freeAttributeRecords());
+                }
+            }
             mMessageMgr.signalCompletion(msg, ok ? SDK::MessageResult::SUCCESS
                                                  : SDK::MessageResult::FAIL);
         } break;

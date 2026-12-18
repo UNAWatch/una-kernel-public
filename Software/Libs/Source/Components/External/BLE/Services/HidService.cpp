@@ -83,6 +83,9 @@ HidService::HidService(Interface::IBle &ble) : mBle(ble)
 
     mBle.attachCharacteristicCallback(mChrReport, this);
     mBle.attachCharacteristicCallback(mChrControlPoint, this);
+    // Phones write it only to say they suspend; when the chip is short of
+    // room the remote goes in without it rather than not at all.
+    mBle.setCharacteristicDroppable(mChrControlPoint);
     mBle.attachStatusCallback(this);
 
     spInstance = this;
@@ -156,7 +159,8 @@ bool HidService::press(uint32_t keys, uint32_t holdMs)
 void HidService::onEnable()
 {
     if (!mBle.isServiceActive(mSrv)) {
-        LOG_WARNING("HID service is not in the attribute table\n");
+        LOG_WARNING("HID service is not in the attribute table (chip room %d records)\n",
+                mBle.freeAttributeRecords());
         return;
     }
 

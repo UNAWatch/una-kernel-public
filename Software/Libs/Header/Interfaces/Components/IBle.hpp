@@ -505,6 +505,19 @@ public:
     virtual bool isServiceActive(Ble::ServiceHandle handle) { (void)handle; return false; }
 
     /**
+     * @brief   Mark a characteristic of an optional service as droppable: when
+     *          the chip has no room for the whole service, it is added without
+     *          its droppable characteristics if that fits.
+     */
+    virtual void setCharacteristicDroppable(Ble::CharacteristicHandle handle) { (void)handle; }
+
+    /**
+     * @brief   Attribute records the BLE chip still had free when an optional
+     *          service did not fit; -1 if not measured. For diagnostics.
+     */
+    virtual int freeAttributeRecords() { return -1; }
+
+    /**
      * @brief   Retrieve a service handle by its UUID.
      * @param   uuid: UUID of the desired service.
      * @retval  Handle to the service, or invalid handle if not found.

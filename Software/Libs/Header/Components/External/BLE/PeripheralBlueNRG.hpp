@@ -138,6 +138,10 @@ public:
 
     virtual bool isServiceActive(ServiceHandle handle) override;
 
+    virtual void setCharacteristicDroppable(CharacteristicHandle handle) override;
+
+    virtual int freeAttributeRecords() override { return mFreeRecords; }
+
     /**
      * @brief   Retrieve a service handle by its UUID.
      * @param   uuid: UUID of the desired service.
@@ -422,6 +426,10 @@ private:
     };
     ServiceHolder mServiceHolder[skServicesMax] {};
 
+    // Attribute records the BLE chip still had free when an optional service
+    // did not fit (-1: not measured, everything fitted).
+    int mFreeRecords = -1;
+
     // Characteristics
     static const uint32_t skCharacteristicsMax = 24;
     static const uint8_t skDescValueMax = 4;
@@ -436,6 +444,8 @@ private:
         uint16_t descUuid16;
         uint8_t descLen;
         uint8_t descValue[skDescValueMax];
+        bool droppable;     // may be left out when the chip is short of room
+        bool skipped;       // left out of the attribute table this time
 
         void clear()
         {
@@ -448,6 +458,8 @@ private:
             descUuid16 = 0;
             descLen = 0;
             memset(descValue, 0, sizeof(descValue));
+            droppable = false;
+            skipped = false;
         }
     };
     CharacteristicHolder mCharacteristicHolder[skCharacteristicsMax] {};

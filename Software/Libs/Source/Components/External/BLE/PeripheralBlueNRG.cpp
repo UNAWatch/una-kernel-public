@@ -455,6 +455,8 @@ CharacteristicHandle PeripheralBlueNRG::addCharacteristic(
 
                     mCharacteristicHolder[i].descUuid16 = 0;
                     mCharacteristicHolder[i].descLen = 0;
+                    mCharacteristicHolder[i].droppable = false;
+                    mCharacteristicHolder[i].skipped = false;
 
                     // Update handles number in service
                     uint8_t hnum = 2;
@@ -537,6 +539,16 @@ void PeripheralBlueNRG::setServiceOptional(ServiceHandle handle)
     ServiceHolder *hsrv = findService(handle);
     if (hsrv) {
         hsrv->optional = true;
+    }
+    mCore.release();
+}
+
+void PeripheralBlueNRG::setCharacteristicDroppable(CharacteristicHandle handle)
+{
+    mCore.lock();
+    CharacteristicHolder *hchr = findCharacteristic(handle);
+    if (hchr) {
+        hchr->droppable = true;
     }
     mCore.release();
 }
@@ -912,6 +924,23 @@ bool PeripheralBlueNRG::initServices()
 
             mServiceHolder[i].active = false;
 
+            // Records the droppable characteristics take (with CCCD and descriptor)
+            uint8_t droppableRecords = 0;
+            for (uint32_t j = 0; j < skCharacteristicsMax; j++) {
+                CharacteristicHolder &c = mCharacteristicHolder[j];
+                c.skipped = false;
+                if (c.uuid.isValid() && c.service == &mServiceHolder[i] && c.droppable) {
+                    droppableRecords += 2;
+                    if (c.properties & (CharProp::NOTIFY | CharProp::INDICATE)) {
+                        droppableRecords += 1;
+                    }
+                    if (c.descUuid16 != 0) {
+                        droppableRecords += 1;
+                    }
+                }
+            }
+            bool skipDroppable = false;
+
             // Add service
             status = una_ble_gatt_add_service(blueSrvUuidType, &blueSrvUuid,
                     UNA_BLE_PRIMARY_SERVICE, mServiceHolder[i].handlesNum,
@@ -920,12 +949,40 @@ bool PeripheralBlueNRG::initServices()
             if (status != UNA_BLE_STATUS_SUCCESS) {
                 LOG_ERROR("una_ble_gatt_add_service() failed [0x%02X].\nUUID %s\n",
                                             status, srvuuid.toString(tbuff));
-                if (mServiceHolder[i].optional) {
+                if (!mServiceHolder[i].optional) {
+                    return false;
+                }
+
+                // Measure the room left: the largest service the chip still
+                // takes, added and deleted again at once.
+                mFreeRecords = 0;
+                for (int n = mServiceHolder[i].handlesNum - 1; n >= 1; n--) {
+                    uint16_t probe = 0;
+                    if (una_ble_gatt_add_service(blueSrvUuidType, &blueSrvUuid,
+                            UNA_BLE_PRIMARY_SERVICE, (uint8_t)n, &probe)
+                            == UNA_BLE_STATUS_SUCCESS) {
+                        una_ble_gatt_del_service(probe);
+                        mFreeRecords = n;
+                        break;
+                    }
+                }
+                LOG_WARNING("BLE chip has room for %d attribute records; UUID %s needs %u "
+                        "(%u droppable)\n", mFreeRecords, srvuuid.toString(tbuff),
+                        (unsigned)mServiceHolder[i].handlesNum, (unsigned)droppableRecords);
+
+                const int reduced = (int)mServiceHolder[i].handlesNum - droppableRecords;
+                if (droppableRecords > 0 && reduced <= mFreeRecords
+                        && una_ble_gatt_add_service(blueSrvUuidType, &blueSrvUuid,
+                                UNA_BLE_PRIMARY_SERVICE, (uint8_t)reduced,
+                                &mServiceHolder[i].handle) == UNA_BLE_STATUS_SUCCESS) {
+                    skipDroppable = true;
+                    LOG_WARNING("UUID %s added without its droppable characteristics\n",
+                            srvuuid.toString(tbuff));
+                } else {
                     // No room for an optional service: start BLE without it.
                     mServiceHolder[i].handle = 0;
                     continue;
                 }
-                return false;
             }
             LOG_DEBUG("Service added. UUID %s\n", srvuuid.toString(tbuff));
 
@@ -936,6 +993,12 @@ bool PeripheralBlueNRG::initServices()
                 if (mCharacteristicHolder[j].uuid.isValid()
                         && mCharacteristicHolder[j].service == &mServiceHolder[i])
                 {
+                    if (skipDroppable && mCharacteristicHolder[j].droppable) {
+                        mCharacteristicHolder[j].handle = 0;
+                        mCharacteristicHolder[j].skipped = true;
+                        continue;
+                    }
+
                     // Get characteristic UUID
                     const UUID &chruuid = mCharacteristicHolder[j].uuid;
 
