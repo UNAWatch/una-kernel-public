@@ -449,6 +449,18 @@ private:
     /// can read it.
     std::atomic<bool> mMsdOpen {false};
 
+    /// Unplugs whose settings reload has not finished. Counted by
+    /// onDisconnect(), on the thread that reported the unplug, from before it
+    /// takes the volume back until the reload is done. An open that finds the
+    /// cable gone closes on the Backend thread and clears mMsdOpen, which can
+    /// happen while that reload is still running.
+    std::atomic<uint32_t> mMsdReloads {0};
+
+    /// The settings files may hold edits made over USB that are not loaded
+    /// yet: the drive is open, or an unplug's reload has not finished. Saving
+    /// what is held in memory now would undo those edits.
+    bool settingsOnUsb() const { return mMsdOpen || mMsdReloads > 0; }
+
     /// Drive held closed: after closeMsdByHand(), as the host configuring
     /// the device again (which closing it causes) must not reopen it; and
     /// after a software reset with the cable in, unless
