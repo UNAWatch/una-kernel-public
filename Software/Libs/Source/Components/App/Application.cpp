@@ -14,6 +14,8 @@
 #include "ComponentFactory.hpp"
 #include "SDK/Messages/SensorLayerMessages.hpp"
 #include "SDK/Messages/AccessoryMessages.hpp"
+#include "SDK/Messages/RemoteMessages.hpp"
+#include "BLE/Services/HidService.hpp"
 #include "SensorLayer/Core/SensorManager.hpp"
 #include "App/AccessoryManager.hpp"
 #include "Buzzer.hpp"
@@ -1988,6 +1990,25 @@ void AppInstance::slMsgHandler(SDK::MessageBase* msg)
             LOG_DEBUG("[%s] Requests accessory release\n", mInfo.name);
             App::AccessoryManager::getInstance().release(msg->getProcessId());
             mMessageMgr.signalCompletion(msg, SDK::MessageResult::SUCCESS);
+        } break;
+
+        case SDK::MessageType::REQUEST_REMOTE_KEY: {
+            auto* req = static_cast<SDK::Message::Remote::RequestKey*>(msg);
+            Ble::HidService *hid = Ble::HidService::instance();
+
+            bool ok = true;
+            if (hid == nullptr) {
+                req->state = static_cast<uint8_t>(SDK::Remote::State::UNAVAILABLE);
+                ok = (req->keys == 0);
+            } else {
+                if (req->keys != 0) {
+                    LOG_DEBUG("[%s] Remote key 0x%08X\n", mInfo.name, req->keys);
+                    ok = hid->press(req->keys, req->holdMs);
+                }
+                req->state = static_cast<uint8_t>(hid->state());
+            }
+            mMessageMgr.signalCompletion(msg, ok ? SDK::MessageResult::SUCCESS
+                                                 : SDK::MessageResult::FAIL);
         } break;
 
         default:

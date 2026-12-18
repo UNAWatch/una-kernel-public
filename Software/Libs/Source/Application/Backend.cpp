@@ -250,6 +250,10 @@ void Backend::thread()
             pBleMediaService->attachCallback(this);
         }
 
+        // HID remote (camera shutter, media keys) for apps: REQUEST_REMOTE_KEY.
+        // Created last; optional, so BLE still starts if the chip has no room.
+        pBleHidService = new (std::nothrow) Ble::HidService(ble);
+
         if (settingsDebug.bleCfg.useNUS && settingsDebug.logCfg.logToBLE &&
                 pBleNordicUartService)
         {

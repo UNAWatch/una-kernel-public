@@ -27,6 +27,7 @@
 #include "BLE/Services/FileTransferService.hpp"
 #include "BLE/Services/NotificationService.hpp"
 #include "BLE/Services/MediaService.hpp"
+#include "BLE/Services/HidService.hpp"
 #include "BLE/Services/CustomCommandService.hpp"
 #include "BLE/Services/NordicUartService.hpp"
 
@@ -160,6 +161,7 @@ private:
     Ble::FileTransferService *pBleFileTransferService = nullptr;
     Ble::NotificationService *pBleNotificationService = nullptr;
     Ble::MediaService *pBleMediaService = nullptr;
+    Ble::HidService *pBleHidService = nullptr;
     Ble::CustomCommandService *pBleCustomCommandService = nullptr;
     Ble::NordicUartService *pBleNordicUartService = nullptr;
 

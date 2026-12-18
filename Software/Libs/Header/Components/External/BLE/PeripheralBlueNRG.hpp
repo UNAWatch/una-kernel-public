@@ -131,6 +131,13 @@ public:
      */
     virtual bool delCharacteristic(CharacteristicHandle handle) override;
 
+    virtual bool addReadOnlyDescriptor(CharacteristicHandle handle,
+            uint16_t uuid16, const uint8_t *pValue, uint8_t len) override;
+
+    virtual void setServiceOptional(ServiceHandle handle) override;
+
+    virtual bool isServiceActive(ServiceHandle handle) override;
+
     /**
      * @brief   Retrieve a service handle by its UUID.
      * @param   uuid: UUID of the desired service.
@@ -401,18 +408,23 @@ private:
         UUID uuid;
         uint8_t handlesNum;
         uint16_t handle;
+        bool optional;      // may be left out if the BLE chip has no room
+        bool active;        // made it into the attribute table
 
         void clear()
         {
             uuid.clear();
             handlesNum = 0;
             handle = 0;
+            optional = false;
+            active = false;
         }
     };
     ServiceHolder mServiceHolder[skServicesMax] {};
 
     // Characteristics
-    static const uint32_t skCharacteristicsMax = 20;
+    static const uint32_t skCharacteristicsMax = 24;
+    static const uint8_t skDescValueMax = 4;
     struct CharacteristicHolder {
         UUID uuid;
         uint16_t len;
@@ -420,6 +432,10 @@ private:
         ServiceHolder *service;
         uint16_t handle;
         Interface::IBle::CharacteristicCallback *callback;
+        // One optional read-only descriptor (0 = none)
+        uint16_t descUuid16;
+        uint8_t descLen;
+        uint8_t descValue[skDescValueMax];
 
         void clear()
         {
@@ -429,6 +445,9 @@ private:
             service = nullptr;
             handle = 0;
             callback = nullptr;
+            descUuid16 = 0;
+            descLen = 0;
+            memset(descValue, 0, sizeof(descValue));
         }
     };
     CharacteristicHolder mCharacteristicHolder[skCharacteristicsMax] {};

@@ -8,6 +8,7 @@
  */
 
 #include "PeripheralBlueNRG.hpp"
+#include "VendorBleExtras.h"
 
 #define LOG_MODULE_PRX      "PeripheralBlueNRG"
 #define LOG_MODULE_LEVEL    LOG_LEVEL_INFO
@@ -452,6 +453,9 @@ CharacteristicHandle PeripheralBlueNRG::addCharacteristic(
                     mCharacteristicHolder[i].service = hsrv;
                     hchr = &mCharacteristicHolder[i];
 
+                    mCharacteristicHolder[i].descUuid16 = 0;
+                    mCharacteristicHolder[i].descLen = 0;
+
                     // Update handles number in service
                     uint8_t hnum = 2;
                     if (mCharacteristicHolder[i].properties & (CharProp::NOTIFY | CharProp::INDICATE)) {
@@ -490,6 +494,9 @@ bool PeripheralBlueNRG::delCharacteristic(CharacteristicHandle handle)
             if (mCharacteristicHolder[i].properties & (CharProp::NOTIFY | CharProp::INDICATE)) {
                 hnum += 1;
             }
+            if (mCharacteristicHolder[i].descUuid16 != 0) {
+                hnum += 1;
+            }
             mCharacteristicHolder[i].service->handlesNum -= hnum;
 
             mCharacteristicHolder[i].clear();
@@ -501,6 +508,46 @@ bool PeripheralBlueNRG::delCharacteristic(CharacteristicHandle handle)
     mCore.release();
 
     return status;
+}
+
+bool PeripheralBlueNRG::addReadOnlyDescriptor(CharacteristicHandle handle,
+        uint16_t uuid16, const uint8_t *pValue, uint8_t len)
+{
+    if (uuid16 == 0 || pValue == nullptr || len == 0 || len > skDescValueMax) {
+        return false;
+    }
+
+    bool status = false;
+    mCore.lock();
+    CharacteristicHolder *hchr = findCharacteristic(handle);
+    if (hchr && hchr->service && hchr->descUuid16 == 0) {
+        hchr->descUuid16 = uuid16;
+        hchr->descLen = len;
+        memcpy(hchr->descValue, pValue, len);
+        hchr->service->handlesNum += 1;
+        status = true;
+    }
+    mCore.release();
+    return status;
+}
+
+void PeripheralBlueNRG::setServiceOptional(ServiceHandle handle)
+{
+    mCore.lock();
+    ServiceHolder *hsrv = findService(handle);
+    if (hsrv) {
+        hsrv->optional = true;
+    }
+    mCore.release();
+}
+
+bool PeripheralBlueNRG::isServiceActive(ServiceHandle handle)
+{
+    mCore.lock();
+    ServiceHolder *hsrv = findService(handle);
+    const bool active = hsrv && hsrv->active;
+    mCore.release();
+    return active;
 }
 
 ServiceHandle PeripheralBlueNRG::getServiceByUUID(const UUID &uuid)
@@ -863,6 +910,8 @@ bool PeripheralBlueNRG::initServices()
                 blueSrvUuid.uuid_16 = srvuuid.get16();
             }
 
+            mServiceHolder[i].active = false;
+
             // Add service
             status = una_ble_gatt_add_service(blueSrvUuidType, &blueSrvUuid,
                     UNA_BLE_PRIMARY_SERVICE, mServiceHolder[i].handlesNum,
@@ -871,9 +920,16 @@ bool PeripheralBlueNRG::initServices()
             if (status != UNA_BLE_STATUS_SUCCESS) {
                 LOG_ERROR("una_ble_gatt_add_service() failed [0x%02X].\nUUID %s\n",
                                             status, srvuuid.toString(tbuff));
+                if (mServiceHolder[i].optional) {
+                    // No room for an optional service: start BLE without it.
+                    mServiceHolder[i].handle = 0;
+                    continue;
+                }
                 return false;
             }
             LOG_DEBUG("Service added. UUID %s\n", srvuuid.toString(tbuff));
+
+            bool serviceComplete = true;
 
             // Add characteristics
             for (uint32_t j = 0; j < skCharacteristicsMax; j++) {
@@ -924,11 +980,56 @@ bool PeripheralBlueNRG::initServices()
                     if (status != UNA_BLE_STATUS_SUCCESS) {
                         LOG_ERROR("una_ble_gatt_add_char() failed [0x%02X].\nUUID %s\n",
                                                         status, chruuid.toString(tbuff));
+                        if (mServiceHolder[i].optional) {
+                            serviceComplete = false;
+                            break;
+                        }
                         return false;
                     }
                     LOG_DEBUG("Characteristic added. UUID %s\n", chruuid.toString(tbuff));
+
+                    // Optional read-only descriptor, after the CCCD
+                    if (mCharacteristicHolder[j].descUuid16 != 0) {
+                        una_ble_uuid descUuid { };
+                        descUuid.uuid_16 = mCharacteristicHolder[j].descUuid16;
+                        uint16_t descHandle = 0;
+                        status = una_ble_gatt_add_char_desc(mServiceHolder[i].handle,
+                                mCharacteristicHolder[j].handle,
+                                UNA_BLE_UUID_TYPE_16, &descUuid,
+                                mCharacteristicHolder[j].descLen,
+                                mCharacteristicHolder[j].descLen,
+                                mCharacteristicHolder[j].descValue,
+                                UNA_BLE_ATTR_PERMISSION_ENCRY_READ,
+                                UNA_BLE_ATTR_ACCESS_READ_ONLY,
+                                UNA_BLE_GATT_DONT_NOTIFY_EVENTS,
+                                16, 0, &descHandle);
+                        if (status != UNA_BLE_STATUS_SUCCESS) {
+                            LOG_ERROR("una_ble_gatt_add_char_desc() failed [0x%02X].\nUUID %s\n",
+                                    status, chruuid.toString(tbuff));
+                            if (mServiceHolder[i].optional) {
+                                serviceComplete = false;
+                                break;
+                            }
+                            return false;
+                        }
+                    }
                 }
             }
+
+            if (!serviceComplete) {
+                // Half a service would confuse the phone: take it out again.
+                LOG_WARNING("Optional service left out. UUID %s\n", srvuuid.toString(tbuff));
+                una_ble_gatt_del_service(mServiceHolder[i].handle);
+                mServiceHolder[i].handle = 0;
+                for (uint32_t j = 0; j < skCharacteristicsMax; j++) {
+                    if (mCharacteristicHolder[j].service == &mServiceHolder[i]) {
+                        mCharacteristicHolder[j].handle = 0;
+                    }
+                }
+                continue;
+            }
+
+            mServiceHolder[i].active = true;
         }
     }
 

@@ -475,6 +475,36 @@ public:
     virtual bool delCharacteristic(Ble::CharacteristicHandle handle) = 0;
 
     /**
+     * @brief   Give a characteristic one read-only descriptor with a fixed
+     *          value (for example a HID Report Reference, 0x2908). It is added
+     *          after the characteristic's CCCD, if it has one.
+     * @param   handle: the characteristic.
+     * @param   uuid16: 16-bit descriptor UUID.
+     * @param   pValue: descriptor value; copied.
+     * @param   len: value length, at most 4 bytes.
+     * @retval  'true' if the descriptor was recorded.
+     */
+    virtual bool addReadOnlyDescriptor(Ble::CharacteristicHandle handle,
+            uint16_t uuid16, const uint8_t *pValue, uint8_t len)
+    {
+        (void)handle; (void)uuid16; (void)pValue; (void)len;
+        return false;
+    }
+
+    /**
+     * @brief   Mark a service as optional: if the BLE chip has no room for it,
+     *          it is left out and BLE starts without it, instead of failing.
+     * @param   handle: the service.
+     */
+    virtual void setServiceOptional(Ble::ServiceHandle handle) { (void)handle; }
+
+    /**
+     * @brief   Whether a service made it into the BLE chip's attribute table.
+     *          Valid once BLE is enabled.
+     */
+    virtual bool isServiceActive(Ble::ServiceHandle handle) { (void)handle; return false; }
+
+    /**
      * @brief   Retrieve a service handle by its UUID.
      * @param   uuid: UUID of the desired service.
      * @retval  Handle to the service, or invalid handle if not found.
