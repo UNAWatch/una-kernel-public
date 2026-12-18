@@ -157,6 +157,7 @@ add_executable(una-host-tests
     kernel/ParserCAMS_test.cpp
     kernel/ParserCANS_test.cpp
     kernel/PhoneNotification_test.cpp
+    kernel/NotificationText_test.cpp
     kernel/GuardPath_test.cpp
     kernel/HrSourceArbiter_test.cpp
     kernel/HrTracker_test.cpp
