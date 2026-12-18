@@ -2495,10 +2495,10 @@ void Backend::onReadTime(std::tm &localTime)
     }
 }
 
-void Backend::onWriteTimeZoneDST(int16_t tz, uint16_t dstOffset)
+void Backend::onWriteTimeZoneDST(int tz, int dstOffset)
 {
-    int16_t tzCurrent         = Driver::Rtc::GetInstance().getTimeZone();
-    uint16_t dstOffsetCurrent = Driver::Rtc::GetInstance().getDstOffset();
+    int tzCurrent        = Driver::Rtc::GetInstance().getTimeZone();
+    int dstOffsetCurrent = Driver::Rtc::GetInstance().getDstOffset();
 
     // BLE TimeZone already includes DST,
     // however in the system we use them separately
@@ -2540,7 +2540,7 @@ void Backend::onWriteTimeZoneDST(int16_t tz, uint16_t dstOffset)
     onWriteTime(localTime);
 }
 
-void Backend::onReadTimeZoneDST(int16_t &tz, uint16_t &dstOffset)
+void Backend::onReadTimeZoneDST(int &tz, int &dstOffset)
 {
     dstOffset = Driver::Rtc::GetInstance().getDstOffset();
 
