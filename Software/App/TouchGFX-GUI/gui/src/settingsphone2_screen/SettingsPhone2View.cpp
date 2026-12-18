@@ -1,4 +1,5 @@
 #include <gui/settingsphone2_screen/SettingsPhone2View.hpp>
+#include <gui/common/BacklightLabels.hpp>
 
 SettingsPhone2View::SettingsPhone2View()
 {
@@ -23,6 +24,34 @@ void SettingsPhone2View::setupScreen()
 
     pN = menu.getNotSelectedItem(Gui::Config::Menu::Top::Settings::Phone::ID_PAIR);
     pN->config(T_TEXT_PAIR_ANOTHER);
+
+    // NOTIF. TIME carries its value as a tip, so its items are configured by
+    // setNotifTime(), which the presenter calls.
+
+    menu.invalidate();
+}
+
+void SettingsPhone2View::setNotifTime(uint8_t seconds)
+{
+    // A value the menu does not offer shows as the first one, which is also
+    // what the settings fall back to.
+    mNotifTime = 0;
+    for (uint8_t i = 0; i < WatchSettingsLocal::kNotifTimeCount; ++i) {
+        if (WatchSettingsLocal::kNotifTimesS[i] == seconds) {
+            mNotifTime = i;
+            break;
+        }
+    }
+
+    showNotifTime();
+}
+
+void SettingsPhone2View::showNotifTime()
+{
+    const TypedTextId tipId = Gui::Labels::backlightTimeout(WatchSettingsLocal::kNotifTimesS[mNotifTime]);
+
+    menu.getSelectedItem(Gui::Config::Menu::Top::Settings::Phone::ID_NOTIF_TIME)->configTip(T_TEXT_NOTIF_TIME, tipId);
+    menu.getNotSelectedItem(Gui::Config::Menu::Top::Settings::Phone::ID_NOTIF_TIME)->configTip(T_TEXT_NOTIF_TIME, tipId);
 
     menu.invalidate();
 }
@@ -51,7 +80,12 @@ void SettingsPhone2View::tearDownScreen()
 void SettingsPhone2View::connected(bool connected)
 {
     if (connected) {
-        menu.selectItem(Gui::Config::Menu::Top::Settings::Phone::ID_UNPAIR);
+        // Move off PAIR only, as it is about to be hidden: a selection that
+        // jumped from NOTIF. TIME to UNPAIR could turn the next press into an
+        // unpair.
+        if (menu.getSelectedItem() >= Gui::Config::Menu::Top::Settings::Phone::ID_PAIR) {
+            menu.selectItem(Gui::Config::Menu::Top::Settings::Phone::ID_UNPAIR);
+        }
         menu.setNumberOfItems(Gui::Config::Menu::Top::Settings::Phone::ID_PAIR);
     } else {
         menu.setNumberOfItems(Gui::Config::Menu::Top::Settings::Phone::ID_COUNT);
@@ -76,6 +110,12 @@ void SettingsPhone2View::handleKeyEvent(uint8_t key)
             case Gui::Config::Menu::Top::Settings::Phone::ID_UNPAIR:
                 presenter->unpair();
                 application().gotoSettingsPhone1ScreenNoTransition();
+                break;
+            case Gui::Config::Menu::Top::Settings::Phone::ID_NOTIF_TIME:
+                // Step 5, 10, 15, 5 sec.
+                mNotifTime = (mNotifTime + 1) % WatchSettingsLocal::kNotifTimeCount;
+                showNotifTime();
+                presenter->saveNotifTime(WatchSettingsLocal::kNotifTimesS[mNotifTime]);
                 break;
             case Gui::Config::Menu::Top::Settings::Phone::ID_PAIR:
                 presenter->startPairing();

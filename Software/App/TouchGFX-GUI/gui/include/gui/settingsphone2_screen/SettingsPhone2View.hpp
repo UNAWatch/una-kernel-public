@@ -14,8 +14,14 @@ public:
 
     void connected(bool connected);
     void bonded(uint8_t count);
+    void setNotifTime(uint8_t seconds);
 
 protected:
+    /// Index into WatchSettingsLocal::kNotifTimesS.
+    uint8_t mNotifTime = 0;
+
+    void showNotifTime();
+
     virtual void handleKeyEvent(uint8_t key) override;
 };
 

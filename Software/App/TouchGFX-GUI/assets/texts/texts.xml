@@ -872,6 +872,9 @@
       <Text Id="TEXT_PAIR_ANOTHER" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Pair Another</Translation>
       </Text>
+      <Text Id="TEXT_NOTIF_TIME" Alignment="Left" TypographyId="Poppins_Regular_18">
+        <Translation Language="GB">Notif. Time</Translation>
+      </Text>
       <Text Id="TEXT_DEVICE_PAIRED" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">device paired</Translation>
       </Text>
