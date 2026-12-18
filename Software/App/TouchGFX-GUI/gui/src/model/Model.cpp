@@ -2012,9 +2012,17 @@ void Model::accessorySetMode(uint8_t mode)
     mBackend.sendEventToBackend(G2BEvent::AccessorySetMode{mode});
 }
 
-bool Model::getNotificationApps(NotificationAppList &out)
+void Model::onDataEvent(const B2GEvent::NotificationApps &evt)
 {
-    return mBackend.getNotificationApps(out);
+    if (evt.apps) {
+        mNotificationApps = evt.apps;
+        modelListener->onNotificationApps();
+    }
+}
+
+void Model::requestNotificationApps()
+{
+    mBackend.sendEventToBackend(G2BEvent::NotificationAppsReq{});
 }
 
 void Model::notificationAllApps(bool on)

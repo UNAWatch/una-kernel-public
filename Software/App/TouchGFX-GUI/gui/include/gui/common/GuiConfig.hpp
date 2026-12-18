@@ -276,7 +276,7 @@ enum Id {
 
 namespace Notifications
 {
-/// Row 0 is the "All apps" switch; the apps follow, most recent first.
+/// Row 0 is the "All apps" switch; the apps follow, A to Z by name.
 constexpr int16_t ID_ALL_APPS   = 0;
 constexpr int16_t ID_FIRST_APP  = 1;
 } // namespace Notifications

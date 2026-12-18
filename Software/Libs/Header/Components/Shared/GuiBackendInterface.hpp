@@ -258,7 +258,9 @@ struct MagCalStart { uint32_t seconds; };
 struct MagCalCancel {};
 struct AccessoryForget { uint8_t index; };
 
-// Phone notification apps (Settings -> Phone -> Notifications)
+// Phone notification apps (Settings -> Phone -> Notifications). Each of these
+// is answered with B2GEvent::NotificationApps, holding the list as saved.
+struct NotificationAppsReq {};
 struct NotificationAllApps { bool on; };
 struct NotificationAppSet {
     char id[NotificationAppList::kMaxIdLen + 1];
@@ -359,6 +361,7 @@ using Data = std::variant<
         AccessoryRemember,
         AccessoryStatusForward,
 
+        NotificationAppsReq,
         NotificationAllApps,
         NotificationAppSet,
 
@@ -639,6 +642,15 @@ struct HomeWidget {
     HomeWidgetData data;
 };
 
+// The phone apps that have sent notifications (in no particular order) and the
+// "All apps" switch, as saved. Sent at start-up, whenever the saved list
+// changes, and in answer to NotificationAppsReq, NotificationAllApps and
+// NotificationAppSet, so a switch the backend could not save goes back to
+// what was saved. A copy, so the GUI never waits on the settings file.
+struct NotificationApps {
+    std::shared_ptr<const NotificationAppList> apps;
+};
+
 // Define the data types that can be sent from Backend to GUI
 using Data = std::variant<
         Booted,
@@ -698,6 +710,7 @@ using Data = std::variant<
         MagCalDone,
 
         HomeWidget,
+        NotificationApps,
 
         Error,
         UserAppStartFailed
@@ -727,15 +740,6 @@ public:
      * @return true if the event was successfully sent, false otherwise.
      */
     virtual bool sendEventToBackend(const G2BEvent::Data& data) = 0;
-
-    /**
-     * @brief   The phone apps that have sent notifications (in no particular
-     *          order), and the "All apps" switch.
-     * @note    Reads the settings already in memory (no file access), so the
-     *          GUI may call it directly. Changes go back as G2BEvents.
-     * @return  false if not available.
-     */
-    virtual bool getNotificationApps(NotificationAppList& out) { (void)out; return false; }
 
     /**
      * @brief Default destructor.
