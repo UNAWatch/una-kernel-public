@@ -2177,9 +2177,16 @@ void Backend::onDisconnect()
     // on the thread that reported the unplug, and a replug reported on another
     // (a USB protection fault clearing) must not let an open enable mass
     // storage between the two.
+    //
+    // Counted from before mass storage comes off until the reload is done:
+    // an open that then finds it off closes at once, clearing mMsdOpen while
+    // this may still be reloading, and the notification app saves must not
+    // write the list held in memory over an edit made over USB.
+    ++mMsdReloads;
     UsbDevice::GetInstance().disableMscThen(
             [] { FS::FileSystem::GetInstance().reclaim(kUserVolume); });
     reloadSettingsAfterMsd();
+    --mMsdReloads;
 
     // Last, because the handler brings the apps back and runs on another
     // thread: posting it before the reload above would race it, and the face
@@ -2675,10 +2682,10 @@ void Backend::onNotificationAdd(std::shared_ptr<PhoneNotification> &notification
             // Not while the drive is open, or closed but not yet reloaded:
             // the host may have edited the file, and writing the list held
             // here would undo that edit before reloadSettingsAfterMsd() reads
-            // it. mMsdOpen is cleared only after the reload. Checked under the
-            // settings lock, so the reload cannot start between this and the
-            // write. The app is recorded the next time it notifies.
-            if (mMsdOpen) {
+            // it (see settingsOnUsb()). Checked under the settings lock, so
+            // the reload cannot start between this and the write. The app is
+            // recorded the next time it notifies.
+            if (settingsOnUsb()) {
                 return false;
             }
             list.recordSeen(notification->getAppId(), notification->getAppName(), now);
@@ -2707,7 +2714,7 @@ void Backend::onAppName(const std::string &appId, const std::string &name)
             [&](NotificationAppList &list) {
                 // Not while the drive is open or not yet reloaded, as in
                 // onNotificationAdd(). Nothing to save if the name changes nothing.
-                return !mMsdOpen && list.recordSeen(appId, name, now);
+                return !settingsOnUsb() && list.recordSeen(appId, name, now);
             });
     if (saved) {
         sendNotificationApps();
