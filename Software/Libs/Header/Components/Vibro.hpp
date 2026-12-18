@@ -95,6 +95,16 @@ public:
     virtual void play(const Note melody[], uint8_t len, uint8_t loop = 0) override;
 
     /**
+     * @brief   Play melody with the library effects scaled down.
+     * @note    The scaling applies to this melody only: every other play
+     *          plays at full strength.
+     * @param   melody, len, loop: as play().
+     * @param   gainPercent: 100, 75, 50 or 25. Other values use the nearest
+     *          step below (25 at least).
+     */
+    void playScaled(const Note melody[], uint8_t len, uint8_t loop, uint8_t gainPercent);
+
+    /**
      * @brief   Check whether the vibro is playing.
      * @retval  'true' if playing, 'false' otherwise.
      */
@@ -115,6 +125,11 @@ private:
 
     Interface::IGpo *mpRst = nullptr;
     Hardware::DRV2625 mDRV2625;
+
+    // Library gain last written to the chip; valid only while mGainKnown.
+    // Cleared whenever the chip comes out of reset.
+    Hardware::DRV2625::DigMemGain mGain = Hardware::DRV2625::DigMemGain::GAIN_100;
+    bool mGainKnown = false;
 
     /**
      * @brief   Constructor.
