@@ -110,7 +110,7 @@ SDK::Remote::State HidService::state()
 {
     // None of these take Bluetooth's lock: apps ask from their kernel threads,
     // which must not wait for a heart-rate broadcast's restart.
-    if (mBle.isSwitchingMode() || !mBle.isServiceActive(mSrv)) {
+    if (mBle.isSwitchingMode() || !mReady || !mBle.isServiceActive(mSrv)) {
         return SDK::Remote::State::UNAVAILABLE;
     }
     if (!mBle.isConnected()) {
@@ -183,6 +183,7 @@ bool HidService::press(uint32_t keys, uint32_t holdMs)
 
 void HidService::onEnable()
 {
+    mReady = false;
     if (mBle.isBroadcastMode()) {
         LOG_INFO("HID remote off while broadcasting\n");
         return;
@@ -193,10 +194,20 @@ void HidService::onEnable()
         return;
     }
 
-    mBle.setCharacteristicValue(mChrInfo, kHidInformation, sizeof(kHidInformation));
-    mBle.setCharacteristicValue(mChrReportMap, kReportMap, sizeof(kReportMap));
+    // The phone reads these to learn what the remote is; without them it is
+    // no remote, so state() says UNAVAILABLE until a later restart sets them.
     const uint8_t released = 0;
-    mBle.setCharacteristicValue(mChrReport, &released, sizeof(released));
+    bool ok = false;
+    for (uint32_t attempt = 0; attempt < 3 && !ok; attempt++) {
+        ok = mBle.setCharacteristicValue(mChrInfo, kHidInformation, sizeof(kHidInformation))
+                && mBle.setCharacteristicValue(mChrReportMap, kReportMap, sizeof(kReportMap))
+                && mBle.setCharacteristicValue(mChrReport, &released, sizeof(released));
+    }
+    if (!ok) {
+        LOG_ERROR("HID remote not set up: left unavailable\n");
+        return;
+    }
+    mReady = true;
     LOG_INFO("HID remote ready\n");
 }
 

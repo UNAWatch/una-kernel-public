@@ -73,6 +73,7 @@ private:
     CharacteristicHandle mChrReport { };
 
     volatile bool mSubscribed = false;
+    volatile bool mReady = false;       // in the table and set up (onEnable)
 
     bool sendReport(uint8_t bits);
 

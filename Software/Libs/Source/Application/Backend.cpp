@@ -524,6 +524,20 @@ void Backend::bleMonitorTimCallback(void *arg)
 
     LOG_WARNING("Restart BLE\n");
     if (ble.enable()) {
+        // Recovered into the broadcast table, but the heart-rate service
+        // didn't set up: end the broadcast, as a failed switch does, and go
+        // back to the phone link.
+        if (ble.isBroadcastMode() && pBleHeartRateService
+                && !pBleHeartRateService->ready()) {
+            LOG_ERROR("Broadcast recovered without the heart rate service\n");
+            uint32_t session = 0;
+            if (pBleHeartRateService->wanted(session)) {
+                pBleHeartRateService->onModeApplied(true, false, session);
+            }
+            onHrBroadcastModeWanted();
+            return;
+        }
+
         bool isBonded = ble.isBonded();
 
         // Update bond state in GUI
@@ -795,8 +809,8 @@ void Backend::guiHandler(const G2BEvent::BleBroadcastMode &evt)
 
     // The restart resets the chip, which also carries an accessory strap's
     // link, without the disconnection event the strap's link waits for. Let
-    // go of the strap first and acquire it again after.
-    Ble::AccessoryCentral *central = Ble::AccessoryCentral::instance();
+    // go of the strap first and acquire it again after, if its app still
+    // wants it then.
     bool reacquireAccessory = false;
 
     mBleMonitorTimer.stop();
@@ -809,10 +823,8 @@ void Backend::guiHandler(const G2BEvent::BleBroadcastMode &evt)
         if (want == ble.isBroadcastMode() && ble.isEnabled()) {
             break;
         }
-        if (!reacquireAccessory && central != nullptr && central->isAcquiring()) {
-            LOG_INFO("Accessory released for the Bluetooth restart\n");
-            central->release();
-            reacquireAccessory = true;
+        if (!reacquireAccessory) {
+            reacquireAccessory = App::AccessoryManager::getInstance().suspendForBleRestart();
         }
         bool ok = ble.setBroadcastMode(want);
         if (ok && want && !pBleHeartRateService->ready()) {
@@ -825,7 +837,7 @@ void Backend::guiHandler(const G2BEvent::BleBroadcastMode &evt)
         }
     }
     if (reacquireAccessory) {
-        central->requestAcquire();
+        App::AccessoryManager::getInstance().resumeAfterBleRestart();
     }
     sendEventToGui(B2GEvent::BleBond {ble.getBondedCount()});
     mBleMonitorTimer.start(skBleMonitorPeriodMs);

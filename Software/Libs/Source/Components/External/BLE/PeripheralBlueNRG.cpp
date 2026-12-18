@@ -754,8 +754,20 @@ bool PeripheralBlueNRG::setCharacteristicValueNoWait(Ble::CharacteristicHandle h
 
     una_ble_status status = UNA_BLE_STATUS_FAILED;
     const uint32_t startMs = OS::GetTimeMs();
-    for (;;) {
-        if (mSwitching || !mCore.tryLock(skLockWaitMs)) {
+    for (bool retry = false; ; retry = true) {
+        // The first attempt may wait skLockWaitMs for the lock; a retry waits
+        // no longer than what is left of budgetMs.
+        uint32_t lockWaitMs = skLockWaitMs;
+        if (retry) {
+            const uint32_t elapsedMs = OS::GetTimeMs() - startMs;
+            if (elapsedMs >= budgetMs) {
+                return false;
+            }
+            if (budgetMs - elapsedMs < lockWaitMs) {
+                lockWaitMs = budgetMs - elapsedMs;
+            }
+        }
+        if (mSwitching || !mCore.tryLock(lockWaitMs)) {
             return false;
         }
         CharacteristicHolder *hchr = findCharacteristic(handle);
