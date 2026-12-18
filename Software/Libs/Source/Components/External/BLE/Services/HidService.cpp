@@ -158,6 +158,10 @@ bool HidService::press(uint32_t keys, uint32_t holdMs)
 
 void HidService::onEnable()
 {
+    if (mBle.isBroadcastMode()) {
+        LOG_INFO("HID remote off while broadcasting\n");
+        return;
+    }
     if (!mBle.isServiceActive(mSrv)) {
         LOG_WARNING("HID service is not in the attribute table (chip room %d records)\n",
                 mBle.freeAttributeRecords());

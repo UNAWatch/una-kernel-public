@@ -16,6 +16,8 @@
 #include "SDK/Messages/AccessoryMessages.hpp"
 #include "SDK/Messages/RemoteMessages.hpp"
 #include "BLE/Services/HidService.hpp"
+#include "BLE/Services/HeartRateService.hpp"
+#include "SDK/Messages/HrBroadcastMessages.hpp"
 #include "SensorLayer/Core/SensorManager.hpp"
 #include "App/AccessoryManager.hpp"
 #include "Buzzer.hpp"
@@ -2016,6 +2018,30 @@ void AppInstance::slMsgHandler(SDK::MessageBase* msg)
                             (unsigned)req->state,
                             ComponentFactory::GetInstance().getBle().freeAttributeRecords());
                 }
+            }
+            mMessageMgr.signalCompletion(msg, ok ? SDK::MessageResult::SUCCESS
+                                                 : SDK::MessageResult::FAIL);
+        } break;
+
+        case SDK::MessageType::REQUEST_HR_BROADCAST: {
+            auto* req = static_cast<SDK::Message::HrBroadcast::Request*>(msg);
+            Ble::HeartRateService *hr = Ble::HeartRateService::instance();
+
+            bool ok;
+            if (hr == nullptr) {
+                req->state = static_cast<uint8_t>(SDK::HrBroadcast::State::UNAVAILABLE);
+                req->sent = 0;
+                ok = (req->command == static_cast<uint8_t>(SDK::HrBroadcast::Command::QUERY));
+            } else {
+                uint8_t state = 0;
+                uint32_t sent = 0;
+                ok = hr->request(req->command, req->bpm, msg->getProcessId(), state, sent);
+                req->state = state;
+                req->sent = sent;
+            }
+            if (req->command != static_cast<uint8_t>(SDK::HrBroadcast::Command::UPDATE)) {
+                LOG_INFO("[%s] HR broadcast command %u: state %u\n", mInfo.name,
+                        (unsigned)req->command, (unsigned)req->state);
             }
             mMessageMgr.signalCompletion(msg, ok ? SDK::MessageResult::SUCCESS
                                                  : SDK::MessageResult::FAIL);

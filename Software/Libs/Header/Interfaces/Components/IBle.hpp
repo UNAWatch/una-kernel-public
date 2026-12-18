@@ -518,6 +518,32 @@ public:
     virtual int freeAttributeRecords() { return -1; }
 
     /**
+     * @brief   Put a service in the broadcast table only: it is added while
+     *          broadcast mode is on, and every other service only while it is
+     *          off. Call before enable().
+     */
+    virtual void setServiceBroadcastOnly(Ble::ServiceHandle handle) { (void)handle; }
+
+    /**
+     * @brief   Let any device read, write and subscribe to a characteristic
+     *          without pairing (the default needs an encrypted link).
+     */
+    virtual void setCharacteristicOpen(Ble::CharacteristicHandle handle) { (void)handle; }
+
+    /**
+     * @brief   Switch between the phone link and broadcast mode. Broadcast mode
+     *          restarts Bluetooth with only the broadcast-only services and
+     *          advertises them to any device, under an address the paired
+     *          phone does not know; the phone link pauses until it is off
+     *          again. Blocks for the restart (a second or two).
+     * @retval  'true' if Bluetooth is up in the asked mode.
+     */
+    virtual bool setBroadcastMode(bool on) { (void)on; return false; }
+
+    /// Whether broadcast mode is on (or being switched on).
+    virtual bool isBroadcastMode() { return false; }
+
+    /**
      * @brief   Retrieve a service handle by its UUID.
      * @param   uuid: UUID of the desired service.
      * @retval  Handle to the service, or invalid handle if not found.

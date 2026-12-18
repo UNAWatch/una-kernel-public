@@ -142,6 +142,14 @@ public:
 
     virtual int freeAttributeRecords() override { return mFreeRecords; }
 
+    virtual void setServiceBroadcastOnly(ServiceHandle handle) override;
+
+    virtual void setCharacteristicOpen(CharacteristicHandle handle) override;
+
+    virtual bool setBroadcastMode(bool on) override;
+
+    virtual bool isBroadcastMode() override { return mBroadcast; }
+
     /**
      * @brief   Retrieve a service handle by its UUID.
      * @param   uuid: UUID of the desired service.
@@ -414,6 +422,7 @@ private:
         uint16_t handle;
         bool optional;      // may be left out if the BLE chip has no room
         bool active;        // made it into the attribute table
+        bool broadcastOnly; // added in broadcast mode only (all others: only outside it)
 
         void clear()
         {
@@ -422,6 +431,7 @@ private:
             handle = 0;
             optional = false;
             active = false;
+            broadcastOnly = false;
         }
     };
     ServiceHolder mServiceHolder[skServicesMax] {};
@@ -429,6 +439,14 @@ private:
     // Attribute records the BLE chip still had free when an optional service
     // did not fit (-1: not measured, everything fitted).
     int mFreeRecords = -1;
+
+    // Broadcast mode: Bluetooth runs with the broadcast-only services and
+    // advertises them to anyone (see setBroadcastMode()).
+    volatile bool mBroadcast = false;
+    // A mode switch is dropping the link: no advertising restart on disconnect.
+    volatile bool mSwitching = false;
+
+    bool startBroadcastAdv();
 
     // Characteristics
     static const uint32_t skCharacteristicsMax = 24;
@@ -446,6 +464,7 @@ private:
         uint8_t descValue[skDescValueMax];
         bool droppable;     // may be left out when the chip is short of room
         bool skipped;       // left out of the attribute table this time
+        bool open;          // no encryption needed to read, write or subscribe
 
         void clear()
         {
@@ -460,6 +479,7 @@ private:
             memset(descValue, 0, sizeof(descValue));
             droppable = false;
             skipped = false;
+            open = false;
         }
     };
     CharacteristicHolder mCharacteristicHolder[skCharacteristicsMax] {};

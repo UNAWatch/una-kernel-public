@@ -457,6 +457,7 @@ CharacteristicHandle PeripheralBlueNRG::addCharacteristic(
                     mCharacteristicHolder[i].descLen = 0;
                     mCharacteristicHolder[i].droppable = false;
                     mCharacteristicHolder[i].skipped = false;
+                    mCharacteristicHolder[i].open = false;
 
                     // Update handles number in service
                     uint8_t hnum = 2;
@@ -539,6 +540,26 @@ void PeripheralBlueNRG::setServiceOptional(ServiceHandle handle)
     ServiceHolder *hsrv = findService(handle);
     if (hsrv) {
         hsrv->optional = true;
+    }
+    mCore.release();
+}
+
+void PeripheralBlueNRG::setServiceBroadcastOnly(ServiceHandle handle)
+{
+    mCore.lock();
+    ServiceHolder *hsrv = findService(handle);
+    if (hsrv) {
+        hsrv->broadcastOnly = true;
+    }
+    mCore.release();
+}
+
+void PeripheralBlueNRG::setCharacteristicOpen(CharacteristicHandle handle)
+{
+    mCore.lock();
+    CharacteristicHolder *hchr = findCharacteristic(handle);
+    if (hchr) {
+        hchr->open = true;
     }
     mCore.release();
 }
@@ -664,6 +685,11 @@ bool PeripheralBlueNRG::setCharacteristicValue(Ble::CharacteristicHandle handle,
             mCore.release();
             break;
         }
+        if (hchr->handle == 0 || hchr->service == nullptr || hchr->service->handle == 0) {
+            // Not in the attribute table (left out, or not in this mode)
+            mCore.release();
+            return false;
+        }
         status = una_ble_gatt_update_char_value(hchr->service->handle,
                 hchr->handle, 0, len, (uint8_t*) pData);
         mCore.release();
@@ -697,7 +723,7 @@ bool PeripheralBlueNRG::trySetCharacteristicValue(Ble::CharacteristicHandle hand
     mCore.lock();
     CharacteristicHolder *hchr = findCharacteristic(handle);
     una_ble_status status = UNA_BLE_STATUS_FAILED;
-    if (hchr) {
+    if (hchr && hchr->handle != 0 && hchr->service && hchr->service->handle != 0) {
         status = una_ble_gatt_update_char_value(hchr->service->handle,
                 hchr->handle, 0, len, (uint8_t*) pData);
     }
@@ -745,6 +771,11 @@ void PeripheralBlueNRG::attachCharacteristicCallback(
 bool PeripheralBlueNRG::pair()
 {
     bool status { };
+
+    if (mBroadcast) {
+        LOG_WARNING("No pairing while broadcasting\n");
+        return false;
+    }
 
     mCore.lock();
 
@@ -924,6 +955,18 @@ bool PeripheralBlueNRG::initServices()
 
             mServiceHolder[i].active = false;
 
+            // Broadcast mode has only the broadcast-only services; the phone
+            // link has every other one.
+            if (mServiceHolder[i].broadcastOnly != mBroadcast) {
+                mServiceHolder[i].handle = 0;
+                for (uint32_t j = 0; j < skCharacteristicsMax; j++) {
+                    if (mCharacteristicHolder[j].service == &mServiceHolder[i]) {
+                        mCharacteristicHolder[j].handle = 0;
+                    }
+                }
+                continue;
+            }
+
             // Records the droppable characteristics take (with CCCD and descriptor)
             uint8_t droppableRecords = 0;
             for (uint32_t j = 0; j < skCharacteristicsMax; j++) {
@@ -1019,6 +1062,9 @@ bool PeripheralBlueNRG::initServices()
                     // Set permissions
                     uint8_t permissions = (UNA_BLE_ATTR_PERMISSION_ENCRY_READ
                                         | UNA_BLE_ATTR_PERMISSION_ENCRY_WRITE);
+                    if (mCharacteristicHolder[j].open) {
+                        permissions = 0;    // any device, no pairing
+                    }
 
                     // Set notification events
                     uint8_t evt = UNA_BLE_GATT_DONT_NOTIFY_EVENTS;
@@ -1062,7 +1108,8 @@ bool PeripheralBlueNRG::initServices()
                                 mCharacteristicHolder[j].descLen,
                                 mCharacteristicHolder[j].descLen,
                                 mCharacteristicHolder[j].descValue,
-                                UNA_BLE_ATTR_PERMISSION_ENCRY_READ,
+                                mCharacteristicHolder[j].open ? 0
+                                        : UNA_BLE_ATTR_PERMISSION_ENCRY_READ,
                                 UNA_BLE_ATTR_ACCESS_READ_ONLY,
                                 UNA_BLE_GATT_DONT_NOTIFY_EVENTS,
                                 16, 0, &descHandle);
@@ -1099,9 +1146,138 @@ bool PeripheralBlueNRG::initServices()
     return true;
 }
 
+bool PeripheralBlueNRG::setBroadcastMode(bool on)
+{
+    mCore.lock();
+
+    if (mState < State::INITIALIZED) {
+        mCore.release();
+        LOG_ERROR("Wrong state [%s]\n", stateToString(mState));
+        return false;
+    }
+    if (on == mBroadcast && mState >= State::ENABLED) {
+        mCore.release();
+        return true;
+    }
+
+    LOG_INFO("Broadcast mode %s: restarting Bluetooth\n", on ? "on" : "off");
+    mSwitching = true;
+
+    const bool wasConnected = (mState == State::CONNECTED);
+    if (wasConnected) {
+        una_ble_gap_terminate(mConnection.handle, 0x13);
+    } else if (mState == State::ADVERTISE) {
+        stopAdv();
+    }
+    mCore.release();
+
+    // Let the termination go out over the air and its event come back, so the
+    // other side sees a clean disconnect and the services hear about it.
+    for (uint32_t i = 0; wasConnected && i < 20 && mState == State::CONNECTED; i++) {
+        OS::Delay(25);
+    }
+
+    mCore.lock();
+    if (mState == State::CONNECTED) {
+        // No event in time: drop the link the way a coprocessor reset does.
+        mConnection.clear();
+        mState = State::ENABLED;
+        blePeripheralClients().reset();
+        mObserver.notify(&Interface::IBle::StatusCallback::onDisconnect, 0x16);
+    }
+
+    mBroadcast = on;
+    disable();                  // holds the chip in reset; state INITIALIZED
+    bool ok = enable();         // reset, GATT/GAP, the services of this mode
+    if (ok && (on || isBondedAtLeastOne())) {
+        ok = startAdv();
+    }
+    mSwitching = false;
+    mCore.release();
+
+    if (ok) {
+        LOG_INFO("Broadcast mode %s\n", on ? "on" : "off");
+    } else {
+        LOG_ERROR("Broadcast mode %s: Bluetooth did not come back up\n", on ? "on" : "off");
+    }
+    return ok;
+}
+
+bool PeripheralBlueNRG::startBroadcastAdv()
+{
+    // Advertise as a heart-rate sensor to any device. The address is a fresh
+    // non-resolvable private one: the paired phone can't recognise the watch
+    // in it, so it does not reconnect into the broadcast table.
+    static const char kShortName[] = "UNA HR";
+    uint8_t nameField[1 + sizeof(kShortName) - 1] {};
+    nameField[0] = UNA_BLE_AD_TYPE_COMPLETE_LOCAL_NAME;
+    memcpy(&nameField[1], kShortName, sizeof(kShortName) - 1);
+
+    // Complete list of 16-bit service UUIDs: Heart Rate (0x180D)
+    uint8_t uuidField[3] = { 0x03, 0x0D, 0x18 };
+
+    // Scan response: the watch's full name
+    uint8_t nameLen = strlen(mName);
+    if (nameLen > 29) {
+        nameLen = 29;
+    }
+    uint8_t scanResponseData[2 + 29] {};
+    scanResponseData[0] = 1 + nameLen;
+    scanResponseData[1] = UNA_BLE_AD_TYPE_COMPLETE_LOCAL_NAME;
+    memcpy(&scanResponseData[2], mName, nameLen);
+    una_ble_status status = aciRetry(3, 50, [&]{
+        return una_ble_hci_le_set_scan_response_data(2 + nameLen, scanResponseData);
+    });
+    if (status != UNA_BLE_STATUS_SUCCESS) {
+        LOG_WARNING("una_ble_hci_le_set_scan_response_data() failed [0x%02X]\n", status);
+    }
+
+    const uint16_t kAdvIntervalMin = BLE_MS_TO_ADV_INTERVAL(100);
+    const uint16_t kAdvIntervalMax = BLE_MS_TO_ADV_INTERVAL(150);
+    static constexpr uint8_t kNonResolvablePrivateAddr = 0x03;
+
+    status = aciRetry(3, 50, [&]{
+        return una_ble_gap_set_discoverable(UNA_BLE_ADV_IND,
+                kAdvIntervalMin, kAdvIntervalMax,
+                kNonResolvablePrivateAddr, UNA_BLE_NO_WHITE_LIST_USE,
+                sizeof(nameField), nameField,
+                sizeof(uuidField), uuidField,
+                0, 0);
+    });
+    if (status != UNA_BLE_STATUS_SUCCESS) {
+        // Fall back to the usual resolvable address: the phone may then
+        // reconnect into the broadcast, which costs it nothing lasting.
+        LOG_WARNING("Broadcast with a private address failed [0x%02X]; using the usual one\n",
+                status);
+        status = aciRetry(3, 50, [&]{
+            return una_ble_gap_set_discoverable(UNA_BLE_ADV_IND,
+                    kAdvIntervalMin, kAdvIntervalMax,
+                    UNA_BLE_RESOLVABLE_PRIVATE_ADDR, UNA_BLE_NO_WHITE_LIST_USE,
+                    sizeof(nameField), nameField,
+                    sizeof(uuidField), uuidField,
+                    0, 0);
+        });
+    }
+    if (status != UNA_BLE_STATUS_SUCCESS) {
+        LOG_ERROR("una_ble_gap_set_discoverable() failed [0x%02X]\n", status);
+        return false;
+    }
+
+    una_ble_gap_delete_ad_type(UNA_BLE_AD_TYPE_TX_POWER_LEVEL);
+    una_ble_gap_delete_ad_type(UNA_BLE_AD_TYPE_SLAVE_CONN_INTERVAL);
+
+    LOG_INFO("Broadcast advertising started\n");
+    mState = State::ADVERTISE;
+    return true;
+}
+
 bool PeripheralBlueNRG::startAdv(bool pair)
 {
     una_ble_status status { };
+
+    if (mBroadcast) {
+        return pair ? false : startBroadcastAdv();
+    }
 
     // Advertise interval
     const uint16_t periodMin = pair ? 50 : 1000;
@@ -1313,6 +1489,12 @@ void PeripheralBlueNRG::onConnected(uint16_t connHandle, uint8_t addrType,
 
     una_ble_status status {};
 
+    if (mBroadcast) {
+        // A heart-rate receiver: the broadcast service is open, no pairing.
+        LOG_INFO("Broadcast receiver connected\n");
+        return;
+    }
+
     // If device is not bonded
     // Next events:
     // una_ble_gap_addr_not_resolved_event
@@ -1348,8 +1530,10 @@ void PeripheralBlueNRG::onDisconnected(uint16_t connHandle, uint8_t reason)
 
     blePeripheralClients().reset();
 
-    // Restart advertisement
-    startAdv();
+    // Restart advertisement, unless a mode switch is taking Bluetooth down
+    if (!mSwitching) {
+        startAdv();
+    }
 
     mObserver.notify(&Interface::IBle::StatusCallback::onDisconnect, reason);
 }
@@ -1667,6 +1851,14 @@ void una_ble_gap_pass_key_req_event(uint16_t Connection_Handle)
     Ble::PeripheralBlueNRG *instance = Ble::PeripheralBlueNRG::pInstance;
     assert(instance != nullptr);
     Ble::PeripheralBlueNRG::ConnectionInfo &conn = instance->mConnection;
+
+    if (instance->mBroadcast) {
+        // Nothing to pair for while broadcasting: the heart-rate service is
+        // open, and a bond made here would be a stranger's.
+        LOG_WARNING("Pairing refused while broadcasting\n");
+        una_ble_gap_terminate(Connection_Handle, 0x05);
+        return;
+    }
 
     // The passkey is the only secret behind MITM-protected pairing, so it comes
     // from the controller's random number generator (HCI LE Rand), never from

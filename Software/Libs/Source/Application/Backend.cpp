@@ -257,6 +257,10 @@ void Backend::thread()
         // Created last; optional, so BLE still starts if the chip has no room.
         pBleHidService = new (std::nothrow) Ble::HidService(ble);
 
+        // Heart-rate broadcast for apps: REQUEST_HR_BROADCAST. Broadcast-only:
+        // it is in the attribute table only while an app broadcasts.
+        pBleHeartRateService = new (std::nothrow) Ble::HeartRateService(ble, this);
+
         if (settingsDebug.bleCfg.useNUS && settingsDebug.logCfg.logToBLE &&
                 pBleNordicUartService)
         {
@@ -483,6 +487,11 @@ void Backend::bleMonitorTimCallback(void *arg)
 {
     Interface::IBle &ble = ComponentFactory::GetInstance().getBle();
 
+    // A heart-rate broadcast whose app went quiet: back to the phone link.
+    if (pBleHeartRateService && pBleHeartRateService->stale(OS::GetTimeMs())) {
+        pBleHeartRateService->stopStale();
+    }
+
     if (ble.isConnected()) {
         return;
     }
@@ -498,7 +507,7 @@ void Backend::bleMonitorTimCallback(void *arg)
             // Fall through to enable() on next timer tick
             return;
         }
-        if (ble.isBonded()) {
+        if (ble.isBonded() || ble.isBroadcastMode()) {
             LOG_WARNING("Restart BLE advertising\n");
             ble.startAdvertising();
         }
@@ -512,7 +521,7 @@ void Backend::bleMonitorTimCallback(void *arg)
         // Update bond state in GUI
         sendEventToGui(B2GEvent::BleBond {ble.getBondedCount()});
 
-        if (isBonded) {
+        if (isBonded || ble.isBroadcastMode()) {
             ble.startAdvertising();
         }
     }
@@ -754,6 +763,39 @@ void Backend::guiHandler(const G2BEvent::BleStopFCC &evt)
     // Restart BLE
     bleMonitorTimCallback(nullptr);
     // Restart BLE monitor timer
+    mBleMonitorTimer.start(skBleMonitorPeriodMs);
+}
+
+void Backend::onHrBroadcastModeWanted()
+{
+    // Called on an app's kernel thread or the timer thread: the restart
+    // blocks for a second or two, so it runs on Backend's own thread.
+    sendEventToBackend(G2BEvent::BleBroadcastMode{});
+}
+
+void Backend::guiHandler(const G2BEvent::BleBroadcastMode &evt)
+{
+    (void)evt;
+    if (pBleHeartRateService == nullptr) {
+        return;
+    }
+    Interface::IBle &ble = ComponentFactory::GetInstance().getBle();
+
+    mBleMonitorTimer.stop();
+    // Twice at most: a failed switch into broadcast clears the wish, and the
+    // second pass restores the phone link.
+    for (int pass = 0; pass < 2; pass++) {
+        const bool want = pBleHeartRateService->wanted();
+        if (want == ble.isBroadcastMode() && ble.isEnabled()) {
+            break;
+        }
+        const bool ok = ble.setBroadcastMode(want);
+        pBleHeartRateService->onModeApplied(want, ok);
+        if (ok) {
+            break;
+        }
+    }
+    sendEventToGui(B2GEvent::BleBond {ble.getBondedCount()});
     mBleMonitorTimer.start(skBleMonitorPeriodMs);
 }
 
