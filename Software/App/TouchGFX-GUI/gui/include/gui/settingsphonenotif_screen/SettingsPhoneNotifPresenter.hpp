@@ -24,6 +24,7 @@ public:
     virtual ~SettingsPhoneNotifPresenter() {}
 
     virtual void onIdleTimeout() override { model->application().gotoHomeScreenNoTransition(); }
+    virtual void onNotificationApps() override;
 
     void saveAllApps(bool on);
     void saveApp(const std::string& appId, bool on);

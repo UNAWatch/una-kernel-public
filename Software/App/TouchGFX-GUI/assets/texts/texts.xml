@@ -449,6 +449,9 @@
       <Text Id="TEXT_NO_APPS" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">No Apps</Translation>
       </Text>
+      <Text Id="TEXT_ALL_APPS" Alignment="Left" TypographyId="Poppins_Regular_18">
+        <Translation Language="GB">All apps</Translation>
+      </Text>
       <Text Id="TEXT_SUN" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Sun</Translation>
       </Text>

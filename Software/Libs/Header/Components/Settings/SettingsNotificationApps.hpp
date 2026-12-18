@@ -5,8 +5,8 @@
  ******************************************************************************
  */
 
-#ifndef __SETTINGS_NOTIFICATION_APPS_HPP
-#define __SETTINGS_NOTIFICATION_APPS_HPP
+#ifndef SETTINGS_NOTIFICATION_APPS_HPP
+#define SETTINGS_NOTIFICATION_APPS_HPP
 
 #include "SettingsManagerBase.hpp"
 #include "NotificationAppList.hpp"
@@ -45,4 +45,4 @@ private:
 
 } /* namespace Settings */
 
-#endif /* __SETTINGS_NOTIFICATION_APPS_HPP */
+#endif // SETTINGS_NOTIFICATION_APPS_HPP
