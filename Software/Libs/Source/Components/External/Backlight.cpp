@@ -22,7 +22,7 @@ bool Backlight::init()
     mTimer.init(LOG_MODULE_PRX, this, &Backlight::timCallback, false, nullptr);
 
     // Inverse logic.
-    mIsInit = mPin.init(Interface::IGpo::Type::OD, true);
+    mIsInit = mMutex.init(LOG_MODULE_PRX) && mPin.init(Interface::IGpo::Type::OD, true);
 
     if (mIsInit) {
         LOG_INFO("Initialized\n");
@@ -35,8 +35,11 @@ bool Backlight::init()
 
 bool Backlight::deinit()
 {
+    OS::MutexCS cs(mMutex);
+
     if (mIsInit) {
         mTimer.stop();
+        mOffPending.store(false);
         mIsInit = !mPin.deinit();
     }
 
@@ -49,10 +52,24 @@ bool Backlight::on(uint32_t timeout)
         return false;
     }
 
+    OS::MutexCS cs(mMutex);
+
     if (timeout > 0) {
-        if(!mTimer.start(timeout)) {
-            mPin.set(true); // fallback
-            return false;
+        // Extend a pending auto off, never cut it short: a wrist lift or a
+        // key press with the regular timeout must not end a longer light
+        // that is already running, such as a notification popup's. The
+        // pending state is set before the start is queued, so a later call
+        // that skips the start still has a turn off on its way.
+        const uint32_t offAtTick = osKernelGetTickCount() + pdMS_TO_TICKS(timeout);
+        if (!mOffPending.load()
+                || static_cast<int32_t>(offAtTick - mOffAtTick) > 0) {
+            mOffAtTick = offAtTick;
+            mOffPending.store(true);
+            if (!mTimer.start(timeout)) {
+                mOffPending.store(false);
+                mPin.set(true); // fallback
+                return false;
+            }
         }
     }
 
@@ -67,7 +84,10 @@ bool Backlight::off()
         return false;
     }
 
+    OS::MutexCS cs(mMutex);
+
     mTimer.stop();
+    mOffPending.store(false);
 
     LOG_DEBUG("\n");
     return mPin.set(true); // Inverse logic
@@ -85,5 +105,6 @@ bool Backlight::isOn()
 void Backlight::timCallback(void *arg)
 {
     LOG_DEBUG("off\n");
+    mOffPending.store(false);
     mPin.set(true); // Inverse logic
 }
