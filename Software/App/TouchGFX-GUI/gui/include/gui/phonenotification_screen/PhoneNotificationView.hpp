@@ -12,6 +12,8 @@ public:
     virtual void setupScreen();
     virtual void tearDownScreen();
 
+    /// How long a notification stays up: WatchSettingsLocal::notifTimeS.
+    void setTimeout(uint8_t seconds);
     void setNotification(std::shared_ptr<PhoneNotification> notification);
 
     void removed(uint32_t uid, bool all);
@@ -19,8 +21,8 @@ public:
     bool isCall();
 
 protected:
-    static const uint16_t skTimeout = GUI_CONFIG_MS_2_TICKS(5 * 1000);
-    uint16_t mCounter = skTimeout;
+    uint16_t mTimeout = GUI_CONFIG_MS_2_TICKS(WatchSettingsLocal::kNotifTimesS[0] * 1000);
+    uint16_t mCounter = mTimeout;
     std::shared_ptr<PhoneNotification> mNotification;
 
     static const uint16_t skIncominCallPeriod = GUI_CONFIG_MS_2_TICKS(2 * 1000);

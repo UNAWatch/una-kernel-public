@@ -9,6 +9,7 @@ PhoneNotificationPresenter::PhoneNotificationPresenter(PhoneNotificationView& v)
 
 void PhoneNotificationPresenter::activate()
 {
+    view.setTimeout(model->getLocalSettings().notifTimeS);
     view.setNotification(model->phoneNotificationGetNextActive());
     model->phoneNotificationSetUidForDetails(0);
     model->setPosNotificationListUid(0);

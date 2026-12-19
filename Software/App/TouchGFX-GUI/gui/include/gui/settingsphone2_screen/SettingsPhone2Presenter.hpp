@@ -34,6 +34,7 @@ public:
 
     void unpair();
     void startPairing();
+    void saveNotifTime(uint8_t seconds);
 
 private:
     SettingsPhone2Presenter();

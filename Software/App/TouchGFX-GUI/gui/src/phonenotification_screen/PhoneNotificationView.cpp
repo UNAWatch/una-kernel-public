@@ -15,6 +15,11 @@ void PhoneNotificationView::tearDownScreen()
     PhoneNotificationViewBase::tearDownScreen();
 }
 
+void PhoneNotificationView::setTimeout(uint8_t seconds)
+{
+    mTimeout = GUI_CONFIG_MS_2_TICKS(seconds * 1000);
+}
+
 void PhoneNotificationView::setNotification(std::shared_ptr<PhoneNotification> notification)
 {
     if (notification == nullptr) {
@@ -33,7 +38,7 @@ void PhoneNotificationView::setNotification(std::shared_ptr<PhoneNotification> n
     }
 
     mNotification->markAsShown();
-    mCounter = skTimeout;
+    mCounter = mTimeout;
 
     setCategoryStyle(mNotification->getCategory());
 
