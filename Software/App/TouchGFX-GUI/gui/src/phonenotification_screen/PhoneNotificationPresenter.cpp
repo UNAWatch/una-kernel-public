@@ -40,9 +40,9 @@ void  PhoneNotificationPresenter::onPhoneNotificationRemoved(uint32_t uid, bool 
     view.removed(uid, all);
 }
 
-void PhoneNotificationPresenter::play()
+void PhoneNotificationPresenter::play(uint32_t lightMs)
 {
-    model->phoneNotificationPlay();
+    model->phoneNotificationPlay(lightMs);
 }
 
 void PhoneNotificationPresenter::stopPlay()

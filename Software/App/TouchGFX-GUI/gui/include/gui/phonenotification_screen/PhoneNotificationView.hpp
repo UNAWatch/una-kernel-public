@@ -12,7 +12,9 @@ public:
     virtual void setupScreen();
     virtual void tearDownScreen();
 
-    /// How long a notification stays up: WatchSettingsLocal::notifTimeS.
+    /// How long a notification stays up, with the screen lit:
+    /// WatchSettingsLocal::notifTimeS. Call it before setNotification():
+    /// it applies from the next notification shown.
     void setTimeout(uint8_t seconds);
     void setNotification(std::shared_ptr<PhoneNotification> notification);
 
@@ -21,12 +23,14 @@ public:
     bool isCall();
 
 protected:
-    uint16_t mTimeout = GUI_CONFIG_MS_2_TICKS(WatchSettingsLocal::kNotifTimesS[0] * 1000);
-    uint16_t mCounter = mTimeout;
+    uint8_t mTimeoutS = WatchSettingsLocal::kNotifTimesS[0];
+    uint16_t mCounter = GUI_CONFIG_MS_2_TICKS(mTimeoutS * 1000);
     std::shared_ptr<PhoneNotification> mNotification;
 
     static const uint16_t skIncominCallPeriod = GUI_CONFIG_MS_2_TICKS(2 * 1000);
     uint16_t mIncominCallCounter = skIncominCallPeriod;
+    /// A call is not timed out: each ring lights the screen this long.
+    static constexpr uint32_t skCallLightMs = 1000;
 
     virtual void handleTickEvent() override;
     virtual void handleKeyEvent(uint8_t key) override;

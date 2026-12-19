@@ -17,7 +17,7 @@ void PhoneNotificationView::tearDownScreen()
 
 void PhoneNotificationView::setTimeout(uint8_t seconds)
 {
-    mTimeout = GUI_CONFIG_MS_2_TICKS(seconds * 1000);
+    mTimeoutS = seconds;
 }
 
 void PhoneNotificationView::setNotification(std::shared_ptr<PhoneNotification> notification)
@@ -33,12 +33,17 @@ void PhoneNotificationView::setNotification(std::shared_ptr<PhoneNotification> n
             }
         }
 
-        presenter->play();
         mNotification = notification;
+        // The popup counts down and the screen stays lit for the same
+        // Notif. Time, so it can be read without a key press. Only a new or
+        // updated notification (a new pointer) restarts both: a list refresh
+        // of the one shown must not run the countdown past the light. A call
+        // does not time out; each ring lights the screen briefly instead.
+        mCounter = GUI_CONFIG_MS_2_TICKS(mTimeoutS * 1000);
+        presenter->play(isCall() ? skCallLightMs : mTimeoutS * 1000u);
     }
 
     mNotification->markAsShown();
-    mCounter = mTimeout;
 
     setCategoryStyle(mNotification->getCategory());
 
@@ -119,7 +124,7 @@ void PhoneNotificationView::handleTickEvent()
         if (mIncominCallCounter == 0) {
             // Restart notification sound/vibro
             mIncominCallCounter = skIncominCallPeriod;
-            presenter->play();
+            presenter->play(skCallLightMs);
         }
     } else {
         if (mCounter > 0) {
