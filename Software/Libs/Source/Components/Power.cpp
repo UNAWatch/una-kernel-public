@@ -139,6 +139,9 @@ void Power::fuelGaugeHandler()
     // getters would instead report as a bogus 0, which then reads as an empty
     // battery and arms the power-off. Skip the cycle on a bad read and keep the
     // last known level for the UI; a valid reading follows on the next poll.
+    // Retry a FullSOCThr switch that failed at a cable change.
+    FuelGauge::GetInstance().applyChargerState();
+
     Hardware::MAX17262::Telemetry t;
     if (!FuelGauge::GetInstance().getTelemetry(t)) {
         return;
@@ -255,6 +258,10 @@ void Power::pmicHandler()
             mUsbHealthySeen = false;
         }
     }
+
+    // Gate the gauge's end-of-charge detection on the cable (VBUS), not on
+    // what the system is shown: a DAM cable still charges.
+    FuelGauge::GetInstance().setChargerAttached(isUsb);
 
     // Charging is internal truth (PMIC reports false once VBUS is gone).
     // publishUsbState() then mirrors USB/charging/fault to the system, or

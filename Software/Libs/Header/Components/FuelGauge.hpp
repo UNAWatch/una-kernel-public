@@ -127,6 +127,22 @@ public:
      */
     bool getTelemetry(Hardware::MAX17262::Telemetry& t);
 
+    /**
+     * @brief   Tell the gauge whether a charger is attached.
+     * @note    Off the charger the end-of-charge gate (FullSOCThr) is raised
+     *          out of reach, so current noise near rest cannot qualify a
+     *          false "full" and drag FullCapRep down to RepCap. A failed
+     *          write is retried by applyChargerState(). Power thread only.
+     * @param   attached: 'true' when USB power is present.
+     */
+    void setChargerAttached(bool attached);
+
+    /**
+     * @brief   Retry a FullSOCThr switch whose I2C write failed. Cheap when
+     *          nothing is pending. Power thread only.
+     */
+    void applyChargerState();
+
 protected:
 
     /**
@@ -152,6 +168,10 @@ private:
     // Captured at init(): true if the gauge was in POR state when this
     // firmware session started. Stays sticky after the live flag is cleared.
     bool mWasPowerOnReset = false;
+
+    // FullSOCThr switching (see setChargerAttached()).
+    bool mChargerAttached = true;
+    bool mThrPending = false;
 
 };
 

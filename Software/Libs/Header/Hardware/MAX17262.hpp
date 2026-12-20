@@ -39,6 +39,9 @@ public:
         uint16_t emptyVoltageMv;      ///< VEmpty.VE (reg 0x3A bits 15:7), mV (10 mV LSB)
         uint16_t recoveryVoltageMv;   ///< VEmpty.VR (reg 0x3A bits 6:0), mV (40 mV LSB)
         uint16_t fullSocThrPct;       ///< FullSOCThr (reg 0x13), % (end-of-charge gate)
+        uint16_t fullSocThrIdlePct;   ///< FullSOCThr while no charger is attached, %
+                                      ///< (0 = same as fullSocThrPct). checkProfile()
+                                      ///< accepts either value.
         uint16_t socHold;             ///< SOCHold (reg 0xD3), raw bitfield (99%HoldEn / Empty Hold)
         bool     highVoltageBattery;  ///< ModelCFG.VChg: true for >4.25 V cells
     };
@@ -185,6 +188,15 @@ public:
      * @retval  Execution status. 'true' if success, 'false' otherwise.
      */
     bool setDesignCap(uint16_t mah);
+
+    /**
+     * @brief   Write only the FullSOCThr register (end-of-charge SOC gate).
+     * @note    A config register the gauge reads continuously, so it can be
+     *          switched at run time without a model Refresh.
+     * @param   percent: threshold, % (0..255).
+     * @retval  Execution status. 'true' if success, 'false' otherwise.
+     */
+    bool setFullSocThr(uint16_t percent);
 
     /**
      * @brief   Check if battery detected.

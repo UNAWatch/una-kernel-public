@@ -61,6 +61,10 @@ static const uint16_t skRecoveryVoltage  = BATTERY_RECOVERY_VOLTAGE;   // mV
 // termination check whenever RepSOC was above 80%, snapping RepSOC back to
 // ~100% and shrinking FullCapRep. 95% keeps that window to the top of charge.
 static const uint16_t skFullSocThr       = 95;
+// FullSOCThr while no charger is attached: above any VFSOC the gauge reports
+// (up to ~107% right after a full charge), so an end of charge can only be
+// qualified on the charger. See setChargerAttached().
+static const uint16_t skFullSocThrIdle   = 255;
 // SOCHold (0xD3): 99%HoldEn on, Empty Hold off (0x1000). Empty Hold (default
 // 0x1002) would pin RepSOC at 1% down to VEmpty, removing the power-off margin.
 static const uint16_t skSocHold          = 0x1000;
@@ -91,6 +95,7 @@ bool FuelGauge::init()
         skEmptyVoltage,         // emptyVoltageMv
         skRecoveryVoltage,      // recoveryVoltageMv
         skFullSocThr,           // fullSocThrPct
+        skFullSocThrIdle,       // fullSocThrIdlePct
         skSocHold,              // socHold
         skHighVoltageBattery,   // highVoltageBattery
     };
@@ -114,9 +119,38 @@ bool FuelGauge::init()
     // the right state and the power-cycle flag has been handled.
     mMAX17262.clearPowerOnFlag();
 
+    // FullSOCThr may hold either value after a reboot: the first
+    // setChargerAttached() call writes the one for the actual cable state.
+    mThrPending = true;
+
     mInited = true;
     LOG_INFO("Initialized\n");
     return true;
+}
+
+void FuelGauge::setChargerAttached(bool attached)
+{
+    if (!mInited) {
+        return;
+    }
+    if ((attached == mChargerAttached) && !mThrPending) {
+        return;
+    }
+    mChargerAttached = attached;
+    mThrPending = true;
+    applyChargerState();
+}
+
+void FuelGauge::applyChargerState()
+{
+    if (!mInited || !mThrPending) {
+        return;
+    }
+    const uint16_t thr = mChargerAttached ? skFullSocThr : skFullSocThrIdle;
+    if (mMAX17262.setFullSocThr(thr)) {
+        mThrPending = false;
+        LOG_DEBUG("FullSOCThr %u%% (%s)\n", thr, mChargerAttached ? "charger" : "no charger");
+    }
 }
 
 float FuelGauge::getBatteryLevel()

@@ -289,6 +289,11 @@ bool MAX17262::setDesignCap(uint16_t mah)
     return writeReg(0x18, encodeDesignCap(mah));
 }
 
+bool MAX17262::setFullSocThr(uint16_t percent)
+{
+    return writeReg(0x13, encodeFullSocThr(percent));
+}
+
 bool MAX17262::isBattDetected()
 {
     uint16_t reg = 0;
@@ -368,12 +373,27 @@ MAX17262::ProfileStatus MAX17262::checkProfile(const Config& cfg)
             {0x18, encodeDesignCap(cfg.designCapMah)},
             {0x1E, encodeTermCurrent(cfg.termCurrentMa)},
             {0x3A, encodeVEmpty(cfg.emptyVoltageMv, cfg.recoveryVoltageMv)},
-            {0x13, encodeFullSocThr(cfg.fullSocThrPct)},
             {0xD3, cfg.socHold},
             {0xDB, encodeModelCfg(cfg.highVoltageBattery)}
     };
 
-    return checkProfile(profile, sizeof(profile) / sizeof(profile[0]));
+    const ProfileStatus status = checkProfile(profile, sizeof(profile) / sizeof(profile[0]));
+    if (status != ProfileStatus::MATCHES) {
+        return status;
+    }
+
+    // FullSOCThr is switched with the charger at run time, so a boot can find
+    // either value in it; both belong to this profile.
+    uint16_t thr = 0;
+    if (!readReg(0x13, thr)) {
+        return ProfileStatus::UNKNOWN;
+    }
+    if ((thr == encodeFullSocThr(cfg.fullSocThrPct)) ||
+        ((cfg.fullSocThrIdlePct != 0) && (thr == encodeFullSocThr(cfg.fullSocThrIdlePct)))) {
+        return ProfileStatus::MATCHES;
+    }
+    LOG_DEBUG("reg 0x13 has 0x%04X, not a FullSOCThr of this profile\n", thr);
+    return ProfileStatus::NO_MATCHES;
 }
 
 uint32_t MAX17262::getTick()
