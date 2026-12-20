@@ -55,9 +55,12 @@ static const uint16_t skEmptyVoltage     = BATTERY_EMPTY_VOLTAGE;      // mV
 static const uint16_t skRecoveryVoltage  = BATTERY_RECOVERY_VOLTAGE;   // mV
 
 // Algorithm-tuning registers (not battery-hardware specific).
-// FullSOCThr (0x13), %: 80 = EZ Performance recommendation (UG6597 p.29) vs
-// the 95% power-on default for custom-characterized models.
-static const uint16_t skFullSocThr       = 80;
+// FullSOCThr (0x13), %: 95 = power-on default. The EZ Performance value of
+// 80% (UG6597 p.29) let the gauge declare end-of-charge while unplugged:
+// with IChgTerm at 14 mA, +/-1 mA of current noise near rest passed the
+// termination check whenever RepSOC was above 80%, snapping RepSOC back to
+// ~100% and shrinking FullCapRep. 95% keeps that window to the top of charge.
+static const uint16_t skFullSocThr       = 95;
 // SOCHold (0xD3): 99%HoldEn on, Empty Hold off (0x1000). Empty Hold (default
 // 0x1002) would pin RepSOC at 1% down to VEmpty, removing the power-off margin.
 static const uint16_t skSocHold          = 0x1000;
