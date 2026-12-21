@@ -38,6 +38,8 @@ public:
     /**
      * @brief   Turn on backlight.
      * @param   timeout: Timeout for automatic turn off. 0 - no automatic turn off.
+     *                   A pending automatic turn off that is due later is kept:
+     *                   a shorter timeout never cuts the light short.
      * @retval  Execution status. 'true' - success, 'false' - otherwise.
      */
     virtual bool on(uint32_t timeout = 0) = 0;

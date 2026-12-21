@@ -694,7 +694,7 @@ void Model::bleStopFCC()
 
 
 // BLE Phone notification
-void Model::phoneNotificationPlay()
+void Model::phoneNotificationPlay(uint32_t lightMs)
 {
     // Muted means no alerting of any kind, lighting the screen included: a
     // notification must not glow in a cinema or a dark bedroom. Only the
@@ -706,7 +706,7 @@ void Model::phoneNotificationPlay()
         return;
     }
 
-    mBackend.sendEventToBackend(G2BEvent::BacklightCtrl {true, 1000});
+    mBackend.sendEventToBackend(G2BEvent::BacklightCtrl {true, lightMs});
 
     if (mSettings.local.vibro.msgCalls) {
         G2BEvent::VibroCtrl vdata {};
@@ -742,8 +742,8 @@ void Model::phoneNotificationStop()
     // correct if msgCalls changes between the play and the stop.
     //
     // This does not make the hand-off airtight: the flag outlives the ~1s
-    // pattern, so a matched stop at the screen's 5s close can still cut an app
-    // cue that started in between. Closing that needs the backend to track
+    // pattern, so a matched stop at the screen's timed close can still cut an
+    // app cue that started in between. Closing that needs the backend to track
     // which side played last; it is a pre-existing race, not one added here.
     if (mNotificationVibroStarted) {
         mBackend.sendEventToBackend(G2BEvent::VibroCtrl {});

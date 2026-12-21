@@ -33,7 +33,8 @@ public:
     virtual void onPhoneNotificationListChanged(const std::vector<std::shared_ptr<PhoneNotification>> &list) override;
     virtual void onPhoneNotificationRemoved(uint32_t uid, bool all) override;
 
-    void play();
+    /// Alerts as the settings allow, and lights the screen for lightMs.
+    void play(uint32_t lightMs);
 
     void stopPlay();
 

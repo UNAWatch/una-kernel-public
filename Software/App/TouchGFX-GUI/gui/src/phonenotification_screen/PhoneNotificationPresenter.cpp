@@ -9,6 +9,7 @@ PhoneNotificationPresenter::PhoneNotificationPresenter(PhoneNotificationView& v)
 
 void PhoneNotificationPresenter::activate()
 {
+    view.setTimeout(model->getLocalSettings().notifTimeS);
     view.setNotification(model->phoneNotificationGetNextActive());
     model->phoneNotificationSetUidForDetails(0);
     model->setPosNotificationListUid(0);
@@ -39,9 +40,9 @@ void  PhoneNotificationPresenter::onPhoneNotificationRemoved(uint32_t uid, bool 
     view.removed(uid, all);
 }
 
-void PhoneNotificationPresenter::play()
+void PhoneNotificationPresenter::play(uint32_t lightMs)
 {
-    model->phoneNotificationPlay();
+    model->phoneNotificationPlay(lightMs);
 }
 
 void PhoneNotificationPresenter::stopPlay()

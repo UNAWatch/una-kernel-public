@@ -12,6 +12,7 @@ void SettingsPhone2Presenter::activate()
     // Reset idle timer
     model->resetIdleTimer();
 
+    view.setNotifTime(model->getLocalSettings().notifTimeS);
     view.bonded(model->bleGetBondedCount());
     view.connected(model->bleIsConnected());
 }
@@ -41,4 +42,11 @@ void SettingsPhone2Presenter::startPairing()
     if (!model->bleIsPairingActive()) {
         model->bleStartPairing();
     }
+}
+
+void SettingsPhone2Presenter::saveNotifTime(uint8_t seconds)
+{
+    WatchSettingsLocal sett = model->getLocalSettings();
+    sett.notifTimeS = seconds;
+    model->saveLocalSettings(sett);
 }

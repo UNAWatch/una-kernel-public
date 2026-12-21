@@ -110,7 +110,8 @@ public:
     void bleStopFCC();
 
     // BLE Phone notification
-    void phoneNotificationPlay();
+    /// Lights the screen for lightMs, vibrates and beeps; nothing if muted.
+    void phoneNotificationPlay(uint32_t lightMs);
     void phoneNotificationStop();
     bool phoneNotificationIsActive();
     void phoneNotificationClearAll();
