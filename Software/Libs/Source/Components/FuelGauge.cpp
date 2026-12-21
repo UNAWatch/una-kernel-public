@@ -22,10 +22,10 @@
 //
 // The battery-hardware fallbacks below match the MAX17262 power-on defaults
 // (datasheet), so a build with no main.h override encodes those registers
-// back to the chip's reset values. The algorithm-tuning registers
-// (FullSOCThr, SOCHold) are set to non-default values unconditionally, so
-// checkProfile() on a fresh gauge reports a mismatch and the model is
-// reloaded once to apply them.
+// back to the chip's reset values. SOCHold is set to a non-default value
+// unconditionally, so checkProfile() on a fresh gauge reports a mismatch and
+// the model is reloaded once to apply it. (FullSOCThr no longer helps there:
+// 95% is the power-on default, and checkProfile() accepts 95% or 255%.)
 
 #if !defined (BATTERY_CAPACITY)
 #define BATTERY_CAPACITY            (1500)   // DesignCap default 0x0BB8 (3000 * 0.5 mAh)
@@ -87,8 +87,17 @@ bool FuelGauge::init()
         return false;
     }
 
-    mWasPowerOnReset = mMAX17262.isPowerOnReset();
-    if (mWasPowerOnReset) {
+    // init() can run again (applyChargerState() retries a failed one), so the
+    // POR flag is only ever set here, never cleared, and a failed Status read
+    // stops init() instead of reading as "no POR": clearPowerOnFlag() below
+    // would otherwise erase a POR that was never recorded.
+    bool por = false;
+    if (!mMAX17262.readPowerOnReset(por)) {
+        LOG_ERROR("failed to read Status\n");
+        return false;
+    }
+    if (por && !mWasPowerOnReset) {
+        mWasPowerOnReset = true;
         LOG_WARNING("Battery removal detected\n");
     }
 
@@ -109,12 +118,15 @@ bool FuelGauge::init()
         return false;
     }
 
-    if (status != Hardware::MAX17262::ProfileStatus::MATCHES) {
-        LOG_WARNING("Profile mismatch - loading model\n");
+    if ((status != Hardware::MAX17262::ProfileStatus::MATCHES) || mModelLoadPending) {
+        LOG_WARNING("%s - loading model\n",
+                    mModelLoadPending ? "Previous load incomplete" : "Profile mismatch");
+        mModelLoadPending = true;
         if (!mMAX17262.loadModel(cfg)) {
             LOG_ERROR("Failed to load MAX17262 model\n");
             return false;
         }
+        mModelLoadPending = false;
     }
 
     // Clear POR unconditionally on a successful init - whether we just
@@ -135,8 +147,9 @@ void FuelGauge::setChargerAttached(bool attached)
 {
     // Keep the cable state even while init() has not succeeded, so the right
     // threshold is written once it does.
-    if (attached != mChargerAttached) {
+    if (!mChargerKnown || (attached != mChargerAttached)) {
         mChargerAttached = attached;
+        mChargerKnown = true;
         mThrPending = true;
     }
     applyChargerState();
@@ -144,19 +157,22 @@ void FuelGauge::setChargerAttached(bool attached)
 
 void FuelGauge::applyChargerState()
 {
-    if (!mThrPending) {
-        return;
-    }
     if (!mInited) {
         // The boot-time init() failed, so FullSOCThr still holds whatever the
         // last session left: 95% (no off-cable protection) or 255% (no full
-        // charge on the cable). Retry init(), rate-limited.
+        // charge on the cable). Retry init(), rate-limited, whether or not
+        // the cable state is known yet.
         if ((OS::GetTimeMs() - mLastInitTryMs) < skInitRetryMs) {
             return;
         }
         if (!init()) {
             return;
         }
+    }
+    // No valid cable sample yet: leave the register as the last session left
+    // it rather than guess.
+    if (!mThrPending || !mChargerKnown) {
+        return;
     }
     const uint16_t thr = mChargerAttached ? skFullSocThr : skFullSocThrIdle;
     if (mMAX17262.setFullSocThr(thr)) {
@@ -254,7 +270,14 @@ uint16_t FuelGauge::readReg(uint8_t addr)
 bool FuelGauge::getTelemetry(Hardware::MAX17262::Telemetry& t)
 {
     if (mIsPresent == false) {
-        return false;
+        // A failed probe (at boot, or in a rate-limited init() retry) must not
+        // hold telemetry off until the next retry: probe again, which is only
+        // an address ACK, so readings resume on the first poll after the bus
+        // recovers.
+        mIsPresent = mMAX17262.isReady();
+        if (mIsPresent == false) {
+            return false;
+        }
     }
 
     return mMAX17262.readTelemetry(t);

@@ -134,15 +134,16 @@ public:
      *          false "full" and drag FullCapRep down to RepCap. The state is
      *          kept even before a successful init(); a failed write, or a
      *          failed init(), is retried by applyChargerState(). Power
-     *          thread only.
+     *          thread (the first init() runs from main before it starts).
      * @param   attached: 'true' when USB power is present.
      */
     void setChargerAttached(bool attached);
 
     /**
-     * @brief   Retry a FullSOCThr switch whose I2C write failed, re-running a
-     *          failed init() first (at most once per skInitRetryMs). Cheap
-     *          when nothing is pending. Power thread only.
+     * @brief   Re-run a failed init() (at most once per skInitRetryMs), then
+     *          write a pending FullSOCThr switch once the cable state is
+     *          known. Call on every gauge poll; cheap when there is nothing to
+     *          do. Power thread.
      */
     void applyChargerState();
 
@@ -173,14 +174,22 @@ private:
     bool mWasPowerOnReset = false;
 
     // FullSOCThr switching (see setChargerAttached()). Pending from the
-    // start: the register may hold either value after a reboot.
-    bool mChargerAttached = true;
+    // start: the register may hold either value after a reboot. Nothing is
+    // written until a valid cable sample has set mChargerKnown.
+    bool mChargerAttached = false;
+    bool mChargerKnown = false;
     bool mThrPending = true;
 
     // A failed init() is retried from applyChargerState(), no more often than
     // this: a model load can block the Power thread for over a second.
     static constexpr uint32_t skInitRetryMs = 60000;
     uint32_t mLastInitTryMs = 0;
+
+    // A model load was started and did not complete. The retry reloads even
+    // if checkProfile() matches: the config registers are written before the
+    // Refresh, so a half-applied load can match while the learned state from
+    // the old config was never reset.
+    bool mModelLoadPending = false;
 
 };
 

@@ -162,6 +162,14 @@ public:
     bool isPowerOnReset();
 
     /**
+     * @brief   Read the POR flag, reporting a failed read.
+     * @param   por: set to 'true' when a POR event has occurred. Untouched
+     *          when the read fails.
+     * @retval  'true' if Status was read, 'false' on an I2C failure.
+     */
+    bool readPowerOnReset(bool& por);
+
+    /**
      * @brief   Reset POR event flag.
      * @retval  Execution status. 'true' if success, 'false' otherwise.
      */
@@ -174,8 +182,14 @@ public:
      *          FullSOCThr, SOCHold) and runs the model Refresh sequence. Call
      *          when checkProfile() reports a mismatch or after a battery
      *          insertion. Does not clear the POR flag - the caller decides when.
+     *          A failed load puts HibCFG back, and the original HibCFG is kept
+     *          until a load succeeds, so a retry restores it rather than the
+     *          0x0000 written to leave hibernate. A failed load also resets
+     *          SOCHold so the next checkProfile() reports a mismatch.
      * @param   cfg: target configuration.
-     * @retval  Execution status. 'true' if success, 'false' otherwise.
+     * @retval  'true' once the model Refresh has finished and the learned
+     *          state was reset; a failed HibCFG restore or a missing battery
+     *          after that is only logged. 'false' if the load did not finish.
      */
     bool loadModel(const Config& cfg);
 
@@ -264,6 +278,10 @@ private:
     // Indicates that the chip is configured
     bool mIsConfigured { };
 
+    // HibCFG as found before the first model load attempt (see loadModel()).
+    uint16_t mHibCfgOrig { };
+    bool     mHibCfgSaved { };
+
     // Hardware configuration
     uint8_t mAddr { };
     Interface::II2c *mpI2c { };
@@ -343,6 +361,10 @@ private:
     static constexpr uint16_t kRComp0Default = 0x0700;
     static constexpr uint16_t kTempCoDefault = 0x223E;
     static constexpr uint16_t kDPAccReset    = 0x0C80;  // paired with dQAcc = DesignCap/2
+    // Power-on defaults used by loadModel(): HibCFG when the saved value is
+    // 0x0000, and SOCHold as a "load incomplete" marker (FuelGauge uses 0x1000).
+    static constexpr uint16_t kHibCfgDefault  = 0x870C;
+    static constexpr uint16_t kSocHoldDefault = 0x1002;
 };
 
 } /* namespace Hardware */

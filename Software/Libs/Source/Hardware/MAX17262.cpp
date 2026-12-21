@@ -144,12 +144,20 @@ bool MAX17262::readTelemetry(Telemetry& t)
 
 bool MAX17262::isPowerOnReset()
 {
+    bool por = false;
+    (void)readPowerOnReset(por);
+    return por;
+}
+
+bool MAX17262::readPowerOnReset(bool& por)
+{
     uint16_t reg = 0;
     if (!readReg(0x00, reg)) {
         return false;
     }
 
-    return (reg & 0x02) != 0;
+    por = (reg & 0x02) != 0;
+    return true;
 }
 
 bool MAX17262::clearPowerOnFlag()
@@ -197,16 +205,39 @@ bool MAX17262::loadModel(const Config& cfg)
         delay(10);
     }
 
-    // Store original HibCFG so we can restore it after the model load.
-    uint16_t hibCFG = 0;
-    if (!readReg(0xBA, hibCFG)) {
-        return false;
+    // Store original HibCFG so we can restore it after the model load. Kept
+    // across a failed attempt: by then HibCFG reads 0x0000 (written below to
+    // leave hibernate), and a retry must not take that as the original.
+    if (!mHibCfgSaved) {
+        if (!readReg(0xBA, mHibCfgOrig)) {
+            return false;
+        }
+        // 0x0000 here means an older firmware's load failed after leaving
+        // hibernate. Restoring that would keep hibernate off for good; use
+        // the power-on default instead.
+        if (mHibCfgOrig == 0x0000) {
+            mHibCfgOrig = kHibCfgDefault;
+        }
+        mHibCfgSaved = true;
     }
 
-    bool status = true;
-    status &= writeReg(0x60, 0x90); // Exit Hibernate Mode step 1
-    status &= writeReg(0xBA, 0x00); // Exit Hibernate Mode step 2
-    status &= writeReg(0x60, 0x00); // Exit Hibernate Mode step 3
+    // From here on, a failed load puts hibernate back (best effort) so the
+    // gauge does not sit at its higher active current until the next try.
+    // It also puts SOCHold back to its power-on default, which never matches
+    // our profile: if the watch reboots before the retry, the next boot's
+    // checkProfile() still sees a mismatch and reloads, instead of keeping
+    // the old learned state.
+    auto fail = [this]() {
+        writeReg(0xD3, kSocHoldDefault);
+        writeReg(0xBA, mHibCfgOrig);
+        return false;
+    };
+
+    // Exit hibernate. Results are not checked: a failed write here shows up
+    // as a failed profile write or Refresh timeout below.
+    writeReg(0x60, 0x90); // Exit Hibernate Mode step 1
+    writeReg(0xBA, 0x00); // Exit Hibernate Mode step 2
+    writeReg(0x60, 0x00); // Exit Hibernate Mode step 3
 
     const MAX17262::ProfileItem profile[] = {
             {0x18, encodeDesignCap(cfg.designCapMah)},
@@ -218,7 +249,7 @@ bool MAX17262::loadModel(const Config& cfg)
     };
 
     if (!writeProfile(profile, sizeof(profile) / sizeof(profile[0]))) {
-        return false;
+        return fail();
     }
 
     // Poll ModelCFG.Refresh - the gauge self-clears it once the model
@@ -226,12 +257,12 @@ bool MAX17262::loadModel(const Config& cfg)
     startTick = getTick();
     while (true) {
         if ((getTick() - startTick) >= 500) {
-            return false;
+            return fail();
         }
 
         uint16_t reg;
         if (!readReg(0xDB, reg)) {
-            return false;
+            return fail();
         }
 
         if ((reg & 0x8000) == 0) {
@@ -245,10 +276,20 @@ bool MAX17262::loadModel(const Config& cfg)
     // the old learning belongs to the previous config; relearn from scratch.
     resetLearnedState(encodeDesignCap(cfg.designCapMah));
 
-    // Restore the original HibCFG value.
-    status &= writeReg(0xBA, hibCFG);
+    // Restore the original HibCFG value. The model is applied at this point,
+    // so a failed restore or a missing battery is logged, not reported as a
+    // failed load: the caller would otherwise redo the whole load every retry.
+    if (writeReg(0xBA, mHibCfgOrig)) {
+        mHibCfgSaved = false;
+    } else {
+        LOG_WARNING("HibCFG restore failed, hibernate stays off\n");
+    }
 
-    return status && isBattDetected();
+    if (!isBattDetected()) {
+        LOG_WARNING("No battery detected after model load\n");
+    }
+
+    return true;
 }
 
 void MAX17262::resetLearnedState(uint16_t designCapRaw)
