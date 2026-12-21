@@ -16,6 +16,7 @@
 #include "main.h"
 #include "Gpio.hpp"
 #include "I2c.hpp"
+#include "OS.hpp"
 
 // Configuration defined in main.h
 //
@@ -78,6 +79,8 @@ bool FuelGauge::init()
         return true;
     }
 
+    mLastInitTryMs = OS::GetTimeMs();
+
     mIsPresent = mMAX17262.isReady();
     if (mIsPresent == false) {
         LOG_ERROR("MAX17262 not found\n");
@@ -130,21 +133,30 @@ bool FuelGauge::init()
 
 void FuelGauge::setChargerAttached(bool attached)
 {
-    if (!mInited) {
-        return;
+    // Keep the cable state even while init() has not succeeded, so the right
+    // threshold is written once it does.
+    if (attached != mChargerAttached) {
+        mChargerAttached = attached;
+        mThrPending = true;
     }
-    if ((attached == mChargerAttached) && !mThrPending) {
-        return;
-    }
-    mChargerAttached = attached;
-    mThrPending = true;
     applyChargerState();
 }
 
 void FuelGauge::applyChargerState()
 {
-    if (!mInited || !mThrPending) {
+    if (!mThrPending) {
         return;
+    }
+    if (!mInited) {
+        // The boot-time init() failed, so FullSOCThr still holds whatever the
+        // last session left: 95% (no off-cable protection) or 255% (no full
+        // charge on the cable). Retry init(), rate-limited.
+        if ((OS::GetTimeMs() - mLastInitTryMs) < skInitRetryMs) {
+            return;
+        }
+        if (!init()) {
+            return;
+        }
     }
     const uint16_t thr = mChargerAttached ? skFullSocThr : skFullSocThrIdle;
     if (mMAX17262.setFullSocThr(thr)) {

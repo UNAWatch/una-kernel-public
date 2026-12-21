@@ -131,15 +131,18 @@ public:
      * @brief   Tell the gauge whether a charger is attached.
      * @note    Off the charger the end-of-charge gate (FullSOCThr) is raised
      *          out of reach, so current noise near rest cannot qualify a
-     *          false "full" and drag FullCapRep down to RepCap. A failed
-     *          write is retried by applyChargerState(). Power thread only.
+     *          false "full" and drag FullCapRep down to RepCap. The state is
+     *          kept even before a successful init(); a failed write, or a
+     *          failed init(), is retried by applyChargerState(). Power
+     *          thread only.
      * @param   attached: 'true' when USB power is present.
      */
     void setChargerAttached(bool attached);
 
     /**
-     * @brief   Retry a FullSOCThr switch whose I2C write failed. Cheap when
-     *          nothing is pending. Power thread only.
+     * @brief   Retry a FullSOCThr switch whose I2C write failed, re-running a
+     *          failed init() first (at most once per skInitRetryMs). Cheap
+     *          when nothing is pending. Power thread only.
      */
     void applyChargerState();
 
@@ -169,9 +172,15 @@ private:
     // firmware session started. Stays sticky after the live flag is cleared.
     bool mWasPowerOnReset = false;
 
-    // FullSOCThr switching (see setChargerAttached()).
+    // FullSOCThr switching (see setChargerAttached()). Pending from the
+    // start: the register may hold either value after a reboot.
     bool mChargerAttached = true;
-    bool mThrPending = false;
+    bool mThrPending = true;
+
+    // A failed init() is retried from applyChargerState(), no more often than
+    // this: a model load can block the Power thread for over a second.
+    static constexpr uint32_t skInitRetryMs = 60000;
+    uint32_t mLastInitTryMs = 0;
 
 };
 
