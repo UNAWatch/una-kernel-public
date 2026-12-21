@@ -181,9 +181,11 @@ private:
 
     bool mInited = false;
 
-    // Captured at init(): true if the gauge was in POR state when this
-    // firmware session started. Stays sticky after the live flag is cleared.
-    bool mWasPowerOnReset = false;
+    // Set by init() when it finds the gauge in POR state, at boot or on a
+    // re-init after a mid-session reset. Stays sticky after the live flag is
+    // cleared. Atomic: init() can run on the Power thread while
+    // BatteryLogger reads it through wasPowerOnReset().
+    std::atomic<bool> mWasPowerOnReset {false};
 
     // FullSOCThr switching (see setChargerAttached()). Pending from the
     // start: the register may hold either value after a reboot. Until a valid

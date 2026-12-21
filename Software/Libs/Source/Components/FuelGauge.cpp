@@ -182,10 +182,17 @@ void FuelGauge::applyChargerState()
         // FullSOCThr then holds whatever the last session left, or the 95%
         // power-on default after a reset. Retry init(), rate-limited, whether
         // or not the cable state is known yet.
-        if ((OS::GetTimeMs() - mLastInitTryMs) < skInitRetryMs) {
-            return;
-        }
-        if (!init()) {
+        const bool retryDue = (OS::GetTimeMs() - mLastInitTryMs) >= skInitRetryMs;
+        if (!retryDue || !init()) {
+            // Until init() succeeds, off the cable (or not known yet), write
+            // the 255% value on every poll, best effort, so a 95% cannot allow
+            // the false "full" in the meantime: a stored value, the power-on
+            // default after a reset, or the profile value a failed reload
+            // just wrote. mThrPending is left alone: a successful init()
+            // sets it, and the code below then writes the value for the cable.
+            if (mIsPresent && !(mChargerKnown && mChargerAttached)) {
+                (void)mMAX17262.setFullSocThr(skFullSocThrIdle);
+            }
             return;
         }
     }
