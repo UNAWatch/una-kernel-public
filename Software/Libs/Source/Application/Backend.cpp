@@ -821,7 +821,15 @@ void Backend::guiHandler(const G2BEvent::BleBroadcastMode &evt)
         uint32_t session = 0;
         const bool want = pBleHeartRateService->wanted(session);
         if (want == ble.isBroadcastMode() && ble.isEnabled()) {
-            break;
+            if (!want || pBleHeartRateService->ready()) {
+                break;
+            }
+            // Already in the broadcast table, from an older session's switch,
+            // but the heart rate service didn't set up: this session can't
+            // send either. End it; the next pass restores the phone link.
+            LOG_ERROR("Broadcast mode on, but the heart rate service is not ready\n");
+            pBleHeartRateService->onModeApplied(true, false, session);
+            continue;
         }
         if (!reacquireAccessory) {
             reacquireAccessory = App::AccessoryManager::getInstance().suspendForBleRestart();
