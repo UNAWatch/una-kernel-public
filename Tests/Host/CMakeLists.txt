@@ -21,6 +21,7 @@ set(UNA_KERNEL_ROOT "${CMAKE_CURRENT_LIST_DIR}/../..")
 include(${CMAKE_CURRENT_LIST_DIR}/cmake/FetchGoogleTest.cmake)
 
 set(KERNEL_LIB_SOURCES
+    "${UNA_KERNEL_ROOT}/Software/Libs/Source/Components/App/AppSorterFreqUse.cpp"
     "${UNA_KERNEL_ROOT}/Software/Libs/Source/Components/SensorLayer/Sensors/Cadence/CadenceEstimator.cpp"
     "${UNA_KERNEL_ROOT}/Software/Libs/Source/Components/DailyHealth/DailyLedger.cpp"
     "${UNA_KERNEL_ROOT}/Software/Libs/Source/Components/DailyHealth/HealthCalculator.cpp"
@@ -130,6 +131,7 @@ add_executable(una-host-tests
     kernel/ActivityTracker_test.cpp
     kernel/AppSurfaceInfo_test.cpp
     kernel/AppType_test.cpp
+    kernel/ActivityOrder_test.cpp
     kernel/AirohaReferenceLocation_test.cpp
     kernel/BaroCadence_test.cpp
     kernel/BaroMs5837_test.cpp

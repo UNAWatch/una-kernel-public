@@ -898,6 +898,16 @@ void Model::resetSettings()
 
 
 // APPs
+bool Model::saveActivityOrder(const std::vector<App::Item>& items)
+{
+    auto ids = std::make_shared<std::vector<uint64_t>>();
+    ids->reserve(items.size());
+    for (const auto& item : items) {
+        ids->push_back(item.appId);
+    }
+    return mBackend.sendEventToBackend(G2BEvent::UserAppListReq{App::Type::kActivity, ids});
+}
+
 void Model::appRequestList(App::Type type)
 {
     mBackend.sendEventToBackend(G2BEvent::UserAppListReq{type});
@@ -1678,11 +1688,14 @@ void Model::onDataEvent(const B2GEvent::UserAppList &evt)
     LOG_DEBUG("UserAppList [type = %u, len = %u]\n", evt.type, evt.list->size());
 
     if (AppCache* cache = cacheFor(evt.type)) {
-        if (evt.type == App::Type::kActivity && mHoldActivityOrder && cache->list) {
-            // Keep both the presenter and its cache on the original list,
-            // even across several launches before returning to Home.
-            mNextActivityList = evt.list;
-            return;
+        if (evt.type == App::Type::kActivity) {
+            mCustomActivityOrder = evt.customOrder;
+            mOrderFailed = evt.orderFailed;
+            if (mHoldActivityOrder && cache->list) {
+                mNextActivityList = evt.list;
+                return;
+            }
+            mNextActivityList.reset();
         }
         cache->list = evt.list;
 
@@ -1852,9 +1865,6 @@ void Model::onDataEvent(const B2GEvent::UserAppStartReq& evt)
     }
 
     if (ctx.origin == Gui::Config::AppLaunchOrigin::TRACKING_MENU) {
-        // Fetch while the app runs so even a quick trip through the picker
-        // back to Home can start the next visit with the new ranking.
-        mHoldActivityOrder = true;
         appRequestList(App::Type::kActivity);
     }
 

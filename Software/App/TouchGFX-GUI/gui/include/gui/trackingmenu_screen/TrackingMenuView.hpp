@@ -19,7 +19,12 @@ public:
 
     void updAppList(App::Type type, const std::shared_ptr<std::vector<App::Item>>& list);
     void updAppIcons(App::Type type, const App::IconRef *icons, uint8_t count);
+    void editOrder();
+    void showOrderTitle(const char* text);
 protected:
+    bool mEditing = false;
+    int16_t mOrigin = -1;
+    void moveTo(int16_t row);
     std::shared_ptr<std::vector<App::Item>> mAppList {};
 
     /// Icons for the rows, as last handed over. Counted references, so the

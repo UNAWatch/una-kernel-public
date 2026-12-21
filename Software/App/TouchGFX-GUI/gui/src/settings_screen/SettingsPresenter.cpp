@@ -29,3 +29,10 @@ void SettingsPresenter::deactivate()
 {
     model->setPosMenuTopSettings(view.getPositionId());
 }
+
+void SettingsPresenter::onAppList(App::Type type, const std::shared_ptr<std::vector<App::Item>>&)
+{
+    if (type == App::Type::kActivity) {
+        view.refreshOrder(model->orderFailed());
+    }
+}

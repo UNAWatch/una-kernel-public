@@ -120,8 +120,18 @@ struct SleepModeSet {
 struct SleepScheduleCheck {};
 
 // Request to get the list of apps
+struct PhoneActivityOrder {
+    std::shared_ptr<const std::vector<uint8_t>> bytes;
+};
+
+struct ActivityEditor {
+    bool open;
+};
+
 struct UserAppListReq {
     App::Type type;
+    // Null reads the list. Empty toggles usage ranking. A permutation saves a new fixed order.
+    std::shared_ptr<const std::vector<uint64_t>> activityOrder {};
 };
 
 /// Asks for ids alone, for a screen that shows the apps some other way than by
@@ -340,6 +350,8 @@ using Data = std::variant<
         SleepScheduleCheck,
 
         UserAppListReq,
+        PhoneActivityOrder,
+        ActivityEditor,
         UserAppIdsReq,
         UserAppIconWindow,
         UserAppStart,
@@ -495,6 +507,8 @@ struct SettingsLocal {
 // Request to get the list of apps
 struct UserAppList {
     App::Type type;
+    bool customOrder = false;
+    bool orderFailed = false;
     std::shared_ptr<std::vector<App::Item>> list;
 };
 

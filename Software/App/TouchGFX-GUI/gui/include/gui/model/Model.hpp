@@ -153,6 +153,22 @@ public:
 
     // Apps
     void appRequestList(App::Type type);
+    bool saveActivityOrder(const std::vector<App::Item>& items);
+    void showActivityPicker(bool editing)
+    {
+        mHoldActivityOrder = !editing;
+        mBackend.sendEventToBackend(G2BEvent::ActivityEditor{editing});
+    }
+    void closeActivityEditor() { mBackend.sendEventToBackend(G2BEvent::ActivityEditor{false}); }
+    bool customActivityOrder() const { return mCustomActivityOrder; }
+    bool orderFailed() const { return mOrderFailed; }
+    void beginActivityEdit() { mEditActivities = true; }
+    bool takeActivityEdit()
+    {
+        const bool edit = mEditActivities;
+        mEditActivities = false;
+        return edit;
+    }
 
     /// An app list and its icons as last fetched -- see appCache().
     struct AppCache {
@@ -466,11 +482,13 @@ protected:
     /// menu of their own are kept; nothing else asks twice.
     AppCache mUtilityCache {};
     AppCache mActivityCache {};
-
     // Back restores a row in the current order. Keep the latest ranking
     // separate until Home resets that row and prefetches its icons.
     bool mHoldActivityOrder = false;
     std::shared_ptr<std::vector<App::Item>> mNextActivityList;
+    bool mCustomActivityOrder = false;
+    bool mOrderFailed = false;
+    bool mEditActivities = false;
 
     AppCache* cacheFor(App::Type type);
 
