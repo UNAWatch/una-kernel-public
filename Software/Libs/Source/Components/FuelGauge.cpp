@@ -131,8 +131,12 @@ bool FuelGauge::init()
 
     // Clear POR unconditionally on a successful init - whether we just
     // loaded the model or the profile already matched, the gauge is in
-    // the right state and the power-cycle flag has been handled.
-    mMAX17262.clearPowerOnFlag();
+    // the right state and the power-cycle flag has been handled. A failed
+    // clear makes checkGaugeReset() report a reset on the next poll and
+    // re-run init() once a minute; log it so the cause shows.
+    if (!mMAX17262.clearPowerOnFlag()) {
+        LOG_WARNING("failed to clear Status.POR\n");
+    }
 
     // FullSOCThr may hold either value after a reboot: the first
     // setChargerAttached() call writes the one for the actual cable state.
@@ -158,10 +162,10 @@ void FuelGauge::setChargerAttached(bool attached)
 void FuelGauge::applyChargerState()
 {
     if (!mInited) {
-        // The boot-time init() failed, so FullSOCThr still holds whatever the
-        // last session left: 95% (no off-cable protection) or 255% (no full
-        // charge on the cable). Retry init(), rate-limited, whether or not
-        // the cable state is known yet.
+        // init() failed at boot, or checkGaugeReset() saw the gauge reset.
+        // FullSOCThr then holds whatever the last session left, or the 95%
+        // power-on default after a reset. Retry init(), rate-limited, whether
+        // or not the cable state is known yet.
         if ((OS::GetTimeMs() - mLastInitTryMs) < skInitRetryMs) {
             return;
         }
@@ -169,15 +173,19 @@ void FuelGauge::applyChargerState()
             return;
         }
     }
-    // No valid cable sample yet: leave the register as the last session left
-    // it rather than guess.
-    if (!mThrPending || !mChargerKnown) {
+    if (!mThrPending) {
         return;
     }
-    const uint16_t thr = mChargerAttached ? skFullSocThr : skFullSocThrIdle;
+    // No valid cable sample yet: assume no charger. 255% at worst delays a
+    // full-charge qualification on the cable until the first valid sample
+    // (setChargerAttached() then marks the write pending again); 95% off the
+    // cable would allow the false "full" this switch exists to stop.
+    const bool attached = mChargerKnown && mChargerAttached;
+    const uint16_t thr = attached ? skFullSocThr : skFullSocThrIdle;
     if (mMAX17262.setFullSocThr(thr)) {
         mThrPending = false;
-        LOG_DEBUG("FullSOCThr %u%% (%s)\n", thr, mChargerAttached ? "charger" : "no charger");
+        LOG_DEBUG("FullSOCThr %u%% (%s)\n", thr,
+                attached ? "charger" : (mChargerKnown ? "no charger" : "cable unknown"));
     }
 }
 
@@ -266,6 +274,24 @@ uint16_t FuelGauge::readReg(uint8_t addr)
     return value;
 }
 
+
+bool FuelGauge::checkGaugeReset(uint16_t status)
+{
+    // Status.POR set after a successful init() means the gauge reset during
+    // the session (its supply dipped while the MCU stayed up) and lost the
+    // model and FullSOCThr. Mark it uninitialized: applyChargerState() then
+    // re-runs init() (rate-limited), which records the POR, reloads the model
+    // and writes FullSOCThr again. The last init() is normally long past, so
+    // that is the next poll; if it was under a minute ago (e.g. POR could not
+    // be cleared), the re-init and any cable-change FullSOCThr write wait up
+    // to skInitRetryMs.
+    if (!mInited || ((status & 0x0002) == 0)) {
+        return false;
+    }
+    mInited = false;
+    LOG_WARNING("Gauge reset during the session, re-initializing\n");
+    return true;
+}
 
 bool FuelGauge::getTelemetry(Hardware::MAX17262::Telemetry& t)
 {

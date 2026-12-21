@@ -141,11 +141,21 @@ public:
 
     /**
      * @brief   Re-run a failed init() (at most once per skInitRetryMs), then
-     *          write a pending FullSOCThr switch once the cable state is
-     *          known. Call on every gauge poll; cheap when there is nothing to
-     *          do. Power thread.
+     *          write a pending FullSOCThr switch: the value for the last valid
+     *          cable sample, or the no-charger value before the first one.
+     *          Call on every gauge poll; cheap when there is nothing to do.
+     *          Power thread.
      */
     void applyChargerState();
+
+    /**
+     * @brief   Detect a gauge reset during the session from a telemetry
+     *          Status value, and schedule a re-init. Power thread.
+     * @param   status: Status register (Telemetry::status).
+     * @retval  'true' if the gauge reset since init(); the snapshot comes from
+     *          an unconfigured gauge and should be skipped.
+     */
+    bool checkGaugeReset(uint16_t status);
 
 protected:
 
@@ -164,7 +174,9 @@ private:
     // Hardware components
     Hardware::MAX17262 mMAX17262;
 
-    // Driver found on I2C bus
+    // Driver found on I2C bus. Also re-probed by getTelemetry(), which runs
+    // on the Power and BatteryLogger threads; a bool, and the probe itself
+    // goes through the mutexed I2C driver.
     bool mIsPresent = false;
 
     bool mInited = false;
@@ -174,8 +186,8 @@ private:
     bool mWasPowerOnReset = false;
 
     // FullSOCThr switching (see setChargerAttached()). Pending from the
-    // start: the register may hold either value after a reboot. Nothing is
-    // written until a valid cable sample has set mChargerKnown.
+    // start: the register may hold either value after a reboot. Until a valid
+    // cable sample has set mChargerKnown, the no-charger value is written.
     bool mChargerAttached = false;
     bool mChargerKnown = false;
     bool mThrPending = true;

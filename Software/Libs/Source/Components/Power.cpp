@@ -136,7 +136,7 @@ void Power::fuelGaugeHandler()
 
     // Resample the cable for the gauge's FullSOCThr, so a failed VBUS read at
     // a cable change or a failed threshold write is corrected within one poll.
-    // With no valid sample, still retry a pending write for the last state.
+    // With no valid sample, still retry a pending write (or a failed init()).
     bool vbus = false;
     if (Pmic::GetInstance().readUsbDetected(vbus)) {
         FuelGauge::GetInstance().setChargerAttached(vbus);
@@ -151,6 +151,12 @@ void Power::fuelGaugeHandler()
     // last known level for the UI; a valid reading follows on the next poll.
     Hardware::MAX17262::Telemetry t;
     if (!FuelGauge::GetInstance().getTelemetry(t)) {
+        return;
+    }
+
+    // A gauge that reset mid-session reports from its power-on defaults until
+    // it is re-initialized on the next poll; skip this snapshot too.
+    if (FuelGauge::GetInstance().checkGaugeReset(t.status)) {
         return;
     }
 
