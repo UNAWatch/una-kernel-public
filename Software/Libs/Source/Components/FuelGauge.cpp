@@ -69,6 +69,10 @@ static const uint16_t skFullSocThrIdle   = 255;
 // SOCHold (0xD3): 99%HoldEn on, Empty Hold off (0x1000). Empty Hold (default
 // 0x1002) would pin RepSOC at 1% down to VEmpty, removing the power-off margin.
 static const uint16_t skSocHold          = 0x1000;
+// MAX17262::loadModel() marks an unfinished load with the SOCHold power-on
+// default; a profile using that same value would hide the marker.
+static_assert(skSocHold != Hardware::MAX17262::kSocHoldDefault,
+        "SOCHold must differ from its power-on default (load marker)");
 
 // ModelCFG.VChg: true for >4.25 V cells (high-voltage chemistry).
 static constexpr bool  skHighVoltageBattery = (POWER_BAT_VOLTAGE_MAX > 4250);
@@ -81,8 +85,11 @@ bool FuelGauge::init()
 
     mLastInitTryMs = OS::GetTimeMs();
 
-    mIsPresent = mMAX17262.isReady();
-    if (mIsPresent == false) {
+    // Decide on the local result: getTelemetry() on another thread may store
+    // its own probe result in between.
+    const bool present = mMAX17262.isReady();
+    mIsPresent = present;
+    if (!present) {
         LOG_ERROR("MAX17262 not found\n");
         return false;
     }
@@ -127,6 +134,14 @@ bool FuelGauge::init()
             return false;
         }
         mModelLoadPending = false;
+
+        // Once per load: the registers set outside the model Refresh.
+        uint16_t socHold = 0;
+        uint16_t fullSocThr = 0;
+        const bool readOk = mMAX17262.readReg(0xD3, socHold) &&
+                            mMAX17262.readReg(0x13, fullSocThr);
+        LOG_INFO("Model loaded: SOCHold 0x%04X, FullSOCThr 0x%04X%s\n",
+                socHold, fullSocThr, readOk ? "" : " (read failed)");
     }
 
     // Clear POR unconditionally on a successful init - whether we just
@@ -174,6 +189,10 @@ void FuelGauge::applyChargerState()
             return;
         }
     }
+    // A HibCFG restore that failed after a successful model load is retried
+    // here; otherwise hibernate would stay off for the session.
+    mMAX17262.restoreHibCfg();
+
     if (!mThrPending) {
         return;
     }
@@ -311,9 +330,11 @@ bool FuelGauge::getTelemetry(Hardware::MAX17262::Telemetry& t)
         // A failed probe (at boot, or in a rate-limited init() retry) must not
         // hold telemetry off until the next retry: probe again, which is only
         // an address ACK, so readings resume on the first poll after the bus
-        // recovers.
-        mIsPresent = mMAX17262.isReady();
-        if (mIsPresent == false) {
+        // recovers. Decide on the local result: another thread may store its
+        // own probe result in between.
+        const bool present = mMAX17262.isReady();
+        mIsPresent = present;
+        if (!present) {
             return false;
         }
     }

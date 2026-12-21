@@ -223,10 +223,12 @@ bool MAX17262::loadModel(const Config& cfg)
 
     // From here on, a failed load puts hibernate back (best effort) so the
     // gauge does not sit at its higher active current until the next try.
-    // It also puts SOCHold back to its power-on default, which never matches
-    // our profile: if the watch reboots before the retry, the next boot's
-    // checkProfile() still sees a mismatch and reloads, instead of keeping
-    // the old learned state.
+    // SOCHold is the "load incomplete" marker: it is set to its power-on
+    // default, which never matches our profile, before anything else, and
+    // gets cfg.socHold only once the learned-state reset has succeeded. A
+    // reboot before that sees a mismatch and reloads, instead of keeping the
+    // old learned state. fail() writes the marker again in case it was
+    // already replaced.
     auto fail = [this]() {
         writeReg(0xD3, kSocHoldDefault);
         writeReg(0xBA, mHibCfgOrig);
@@ -240,11 +242,11 @@ bool MAX17262::loadModel(const Config& cfg)
     writeReg(0x60, 0x00); // Exit Hibernate Mode step 3
 
     const MAX17262::ProfileItem profile[] = {
+            {0xD3, kSocHoldDefault},    // marker first; cfg.socHold after the reset
             {0x18, encodeDesignCap(cfg.designCapMah)},
             {0x1E, encodeTermCurrent(cfg.termCurrentMa)},
             {0x3A, encodeVEmpty(cfg.emptyVoltageMv, cfg.recoveryVoltageMv)},
             {0x13, encodeFullSocThr(cfg.fullSocThrPct)},
-            {0xD3, cfg.socHold},
             {0xDB, static_cast<uint16_t>(encodeModelCfg(cfg.highVoltageBattery) | kModelCFG_RefreshRequest)}
     };
 
@@ -281,19 +283,35 @@ bool MAX17262::loadModel(const Config& cfg)
         return fail();
     }
 
+    // Load complete: replace the marker with the real SOCHold.
+    if (!writeReg(0xD3, cfg.socHold)) {
+        return fail();
+    }
+
     // Restore the original HibCFG value. The model is applied at this point,
     // so a failed restore or a missing battery is logged, not reported as a
     // failed load: the caller would otherwise redo the whole load every retry.
-    if (writeReg(0xBA, mHibCfgOrig)) {
-        mHibCfgSaved = false;
-    } else {
-        LOG_WARNING("HibCFG restore failed, hibernate stays off\n");
+    // A failed restore stays pending for restoreHibCfg().
+    if (!restoreHibCfg()) {
+        LOG_WARNING("HibCFG restore failed, retried on the next poll\n");
     }
 
     if (!isBattDetected()) {
         LOG_WARNING("No battery detected after model load\n");
     }
 
+    return true;
+}
+
+bool MAX17262::restoreHibCfg()
+{
+    if (!mHibCfgSaved) {
+        return true;
+    }
+    if (!writeReg(0xBA, mHibCfgOrig)) {
+        return false;
+    }
+    mHibCfgSaved = false;
     return true;
 }
 
@@ -308,15 +326,15 @@ bool MAX17262::resetLearnedState(uint16_t designCapRaw)
 
     uint32_t retries = skI2cRetries;
     while (true) {
-        writeReg(0x45, static_cast<uint16_t>(designCapRaw / 2)); // dQAcc
-        writeReg(0x46, kDPAccReset);                             // dPAcc
+        bool accOk = writeReg(0x45, static_cast<uint16_t>(designCapRaw / 2)); // dQAcc
+        accOk = writeReg(0x46, kDPAccReset) && accOk;                         // dPAcc
         delay(10);
         writeReg(0x23, designCapRaw);                            // FullCapNom
 
-        // The FullCapNom read-back also covers the dQAcc/dPAcc writes it is
-        // derived from.
+        // Retry until both accumulator writes succeeded and FullCapNom reads
+        // back as DesignCap.
         uint16_t fcn = 0;
-        if (readReg(0x23, fcn) && fcn == designCapRaw) {
+        if (accOk && readReg(0x23, fcn) && fcn == designCapRaw) {
             break;
         }
         if (--retries == 0) {

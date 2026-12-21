@@ -184,8 +184,9 @@ public:
      *          insertion. Does not clear the POR flag - the caller decides when.
      *          A failed load puts HibCFG back, and the original HibCFG is kept
      *          until a load succeeds, so a retry restores it rather than the
-     *          0x0000 written to leave hibernate. A failed load also resets
-     *          SOCHold so the next checkProfile() reports a mismatch.
+     *          0x0000 written to leave hibernate. SOCHold holds its power-on
+     *          default until the load has finished, so a reboot mid-load
+     *          still makes the next checkProfile() report a mismatch.
      * @param   cfg: target configuration.
      * @retval  'true' once the model Refresh has finished and the learned
      *          state was reset; a failed HibCFG restore or a missing battery
@@ -193,6 +194,18 @@ public:
      *          including an incomplete learned-state reset.
      */
     bool loadModel(const Config& cfg);
+
+    // SOCHold power-on default. loadModel() writes it as the "load
+    // incomplete" marker, so Config::socHold must differ from it.
+    static constexpr uint16_t kSocHoldDefault = 0x1002;
+
+    /**
+     * @brief   Write back the HibCFG value saved by loadModel(), if a restore
+     *          after a successful load failed. No I2C access when nothing is
+     *          pending.
+     * @retval  'true' if nothing is pending or the restore succeeded.
+     */
+    bool restoreHibCfg();
 
     /**
      * @brief   Write only the DesignCap register, without a model Refresh.
@@ -364,10 +377,8 @@ private:
     static constexpr uint16_t kRComp0Default = 0x0700;
     static constexpr uint16_t kTempCoDefault = 0x223E;
     static constexpr uint16_t kDPAccReset    = 0x0C80;  // paired with dQAcc = DesignCap/2
-    // Power-on defaults used by loadModel(): HibCFG when the saved value is
-    // 0x0000, and SOCHold as a "load incomplete" marker (FuelGauge uses 0x1000).
+    // Power-on default used by loadModel() when the saved HibCFG is 0x0000.
     static constexpr uint16_t kHibCfgDefault  = 0x870C;
-    static constexpr uint16_t kSocHoldDefault = 0x1002;
 };
 
 } /* namespace Hardware */

@@ -10,6 +10,7 @@
 #ifndef __COMPONENT_FUEL_GAUGE_HPP
 #define __COMPONENT_FUEL_GAUGE_HPP
 
+#include <atomic>
 #include <cstdint>
 #include <cstdbool>
 
@@ -175,9 +176,8 @@ private:
     Hardware::MAX17262 mMAX17262;
 
     // Driver found on I2C bus. Also re-probed by getTelemetry(), which runs
-    // on the Power and BatteryLogger threads; a bool, and the probe itself
-    // goes through the mutexed I2C driver.
-    bool mIsPresent = false;
+    // on the Power and BatteryLogger threads, hence atomic.
+    std::atomic<bool> mIsPresent {false};
 
     bool mInited = false;
 
