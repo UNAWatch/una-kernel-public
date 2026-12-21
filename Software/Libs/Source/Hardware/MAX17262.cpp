@@ -253,10 +253,11 @@ bool MAX17262::loadModel(const Config& cfg)
     }
 
     // Poll ModelCFG.Refresh - the gauge self-clears it once the model
-    // is loaded.
+    // is loaded. 500 ms was seen to time out on a watch (the retry then
+    // succeeded), so allow a full second.
     startTick = getTick();
     while (true) {
-        if ((getTick() - startTick) >= 500) {
+        if ((getTick() - startTick) >= 1000) {
             return fail();
         }
 
@@ -274,7 +275,11 @@ bool MAX17262::loadModel(const Config& cfg)
 
     // Wipe stale learned state. loadModel runs only on a profile mismatch, so
     // the old learning belongs to the previous config; relearn from scratch.
-    resetLearnedState(encodeDesignCap(cfg.designCapMah));
+    // A reset that did not complete fails the load, so the retry reloads
+    // instead of keeping the old learned capacity.
+    if (!resetLearnedState(encodeDesignCap(cfg.designCapMah))) {
+        return fail();
+    }
 
     // Restore the original HibCFG value. The model is applied at this point,
     // so a failed restore or a missing battery is logged, not reported as a
@@ -292,14 +297,14 @@ bool MAX17262::loadModel(const Config& cfg)
     return true;
 }
 
-void MAX17262::resetLearnedState(uint16_t designCapRaw)
+bool MAX17262::resetLearnedState(uint16_t designCapRaw)
 {
     // Reset the capacity-learning accumulators to design defaults. The model
     // Refresh reloads the OCV curve but keeps FullCap/dQAcc/dPAcc/Cycles, so
     // they must be cleared explicitly. dPAcc is the fixed value Maxim pairs
     // with dQAcc = DesignCap/2; FullCapNom is derived from these, so retry
     // until it reads back as DesignCap. (UG6595 section 2.3.5.)
-    writeReg(0x10, designCapRaw);   // FullCapRep
+    bool ok = writeReg(0x10, designCapRaw);   // FullCapRep
 
     uint32_t retries = skI2cRetries;
     while (true) {
@@ -308,21 +313,29 @@ void MAX17262::resetLearnedState(uint16_t designCapRaw)
         delay(10);
         writeReg(0x23, designCapRaw);                            // FullCapNom
 
+        // The FullCapNom read-back also covers the dQAcc/dPAcc writes it is
+        // derived from.
         uint16_t fcn = 0;
         if (readReg(0x23, fcn) && fcn == designCapRaw) {
             break;
         }
         if (--retries == 0) {
             LOG_WARNING("FullCapNom reset not verified\n");
+            ok = false;
             break;
         }
     }
 
-    writeReg(0x17, 0x0000);          // Cycles
-    writeReg(0x38, kRComp0Default);  // RComp0  (learned resistance)
-    writeReg(0x39, kTempCoDefault);  // TempCo  (its temperature coefficient)
+    ok &= writeReg(0x17, 0x0000);          // Cycles
+    ok &= writeReg(0x38, kRComp0Default);  // RComp0  (learned resistance)
+    ok &= writeReg(0x39, kTempCoDefault);  // TempCo  (its temperature coefficient)
 
-    LOG_INFO("Learned state reset to design defaults\n");
+    if (ok) {
+        LOG_INFO("Learned state reset to design defaults\n");
+    } else {
+        LOG_WARNING("Learned state reset incomplete\n");
+    }
+    return ok;
 }
 
 bool MAX17262::setDesignCap(uint16_t mah)

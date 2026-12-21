@@ -203,6 +203,10 @@ private:
     // the old config was never reset.
     bool mModelLoadPending = false;
 
+    // The last init() could not clear Status.POR, so a POR seen by
+    // checkGaugeReset() may be that stale flag rather than a new reset.
+    bool mPorClearFailed = false;
+
 };
 
 #endif /* __COMPONENT_FUEL_GAUGE_HPP */

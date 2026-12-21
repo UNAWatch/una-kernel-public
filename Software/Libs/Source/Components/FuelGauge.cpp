@@ -134,7 +134,8 @@ bool FuelGauge::init()
     // the right state and the power-cycle flag has been handled. A failed
     // clear makes checkGaugeReset() report a reset on the next poll and
     // re-run init() once a minute; log it so the cause shows.
-    if (!mMAX17262.clearPowerOnFlag()) {
+    mPorClearFailed = !mMAX17262.clearPowerOnFlag();
+    if (mPorClearFailed) {
         LOG_WARNING("failed to clear Status.POR\n");
     }
 
@@ -280,15 +281,26 @@ bool FuelGauge::checkGaugeReset(uint16_t status)
     // Status.POR set after a successful init() means the gauge reset during
     // the session (its supply dipped while the MCU stayed up) and lost the
     // model and FullSOCThr. Mark it uninitialized: applyChargerState() then
-    // re-runs init() (rate-limited), which records the POR, reloads the model
-    // and writes FullSOCThr again. The last init() is normally long past, so
-    // that is the next poll; if it was under a minute ago (e.g. POR could not
-    // be cleared), the re-init and any cable-change FullSOCThr write wait up
-    // to skInitRetryMs.
+    // re-runs init(), which records the POR, reloads the model and writes
+    // FullSOCThr again. A new reset is retried on the next poll, even within
+    // skInitRetryMs of the last init(); only failed retries wait for the
+    // rate limit. If the last init() could not clear POR, the flag is stale,
+    // not a new reset, so keep the rate limit: otherwise init() would rerun
+    // on every poll.
+    //
+    // Snapshots are skipped only on the poll that detects the reset. While a
+    // re-init keeps failing they are published again, as after a failed boot
+    // init(): an unconfigured gauge still reports VCell for the low-battery
+    // floor, and skipping them would hold off the battery level and the
+    // low-battery power-off for as long as the gauge cannot be set up.
     if (!mInited || ((status & 0x0002) == 0)) {
         return false;
     }
     mInited = false;
+    if (!mPorClearFailed) {
+        // Unsigned arithmetic: makes (now - mLastInitTryMs) == skInitRetryMs.
+        mLastInitTryMs = OS::GetTimeMs() - skInitRetryMs;
+    }
     LOG_WARNING("Gauge reset during the session, re-initializing\n");
     return true;
 }

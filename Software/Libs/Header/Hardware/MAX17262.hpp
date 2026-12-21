@@ -189,7 +189,8 @@ public:
      * @param   cfg: target configuration.
      * @retval  'true' once the model Refresh has finished and the learned
      *          state was reset; a failed HibCFG restore or a missing battery
-     *          after that is only logged. 'false' if the load did not finish.
+     *          after that is only logged. 'false' if the load did not finish,
+     *          including an incomplete learned-state reset.
      */
     bool loadModel(const Config& cfg);
 
@@ -353,8 +354,10 @@ private:
      *          config and is no longer valid, so force a clean relearn. Clears
      *          FullCap/dQAcc/dPAcc/Cycles and the learned resistance model.
      * @param   designCapRaw: DesignCap in register units.
+     * @retval  'true' if every write succeeded and FullCapNom read back as
+     *          DesignCap, 'false' otherwise.
      */
-    void resetLearnedState(uint16_t designCapRaw);
+    bool resetLearnedState(uint16_t designCapRaw);
 
     // Power-on-reset defaults for the learned resistance model, restored on a
     // learning reset (the model Refresh keeps the old learned values).
