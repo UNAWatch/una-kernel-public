@@ -40,6 +40,25 @@ struct WatchOrder: Equatable {
     @Published private(set) var issue: String?
     @Published private(set) var confirmed = false
     @Published private(set) var conflict = false
+    // Restore a draft only after a fresh read of the same watch and base.
+    var watchID: UUID?
+    private var loadedWatch: UUID?
+    private var drafts: [UUID: (base: WatchOrder, value: WatchOrder)] = [:]
+
+    func remember(_ value: WatchOrder) {
+        guard let loadedWatch, let order else { return }
+        drafts[loadedWatch] = value == order ? nil : (order, value)
+    }
+
+    var restoredDraft: WatchOrder? {
+        guard let loadedWatch, let draft = drafts[loadedWatch], draft.base == order else { return nil }
+        return draft.value
+    }
+
+    func forget(_ id: UUID?) {
+        if let id { drafts[id] = nil }
+    }
+
     var transmit: ((Data) -> Void)?
     var available: (() -> Bool)?
     var maximumWrite = 0
@@ -68,6 +87,7 @@ struct WatchOrder: Equatable {
     func load() {
         guard !busy else { return }
         guard available?() == true else { issue = unavailable; return }
+        loadedWatch = watchID
         order = nil
         confirmed = false
         issue = nil
@@ -81,7 +101,7 @@ struct WatchOrder: Equatable {
 
     func save(_ value: WatchOrder) {
         guard !busy, !conflict, let order, value != order else { return }
-        guard available?() == true, nonce.count == 8 else { issue = unavailable; return }
+        guard available?() == true, watchID == loadedWatch, nonce.count == 8 else { issue = unavailable; return }
         desired = value
         confirmed = false
         verifying = nil
@@ -199,6 +219,14 @@ struct WatchOrder: Equatable {
         if let verifying, result != verifying {
             stop("The watch order changed during verification. Reload to review it.")
             return
+        }
+        if let loadedWatch, let draft = drafts[loadedWatch] {
+            if verifying != nil || draft.base != result {
+                drafts[loadedWatch] = nil
+                if verifying == nil && (draft.value.fixed != result.fixed || draft.value.activities != result.activities) {
+                    issue = "The watch changed. Review the new list before making another edit."
+                }
+            }
         }
         order = result
         confirmed = verifying != nil

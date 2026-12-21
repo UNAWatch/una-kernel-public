@@ -35,7 +35,7 @@ A successful response has code 0, one byte each for custom mode and saved-order 
 
 ### Integration and tests
 
-The Swift example includes the editor and a stop-and-wait transport client. Provide the paired peripheral's maximum write length, an availability check and a transmit closure. Route raw FTS notifications to `receive` while busy. Call `stop` on transport timeout and `disconnected` on disconnect or watch change. The Kotlin codec uses Long for the exact 64-bit ID bit pattern. The examples are independent of the firmware build.
+The Swift example includes the editor and a stop-and-wait transport client. Set watchID to the paired peripheral identifier before each operation. Drafts stay in memory and are only restored on a matching watch and snapshot. Provide the paired peripheral's maximum write length, an availability check and a transmit closure. Route raw FTS notifications to `receive` while busy. Call `stop` on transport timeout and `disconnected` on disconnect or watch change. The Kotlin codec uses Long for the exact 64-bit ID bit pattern. The examples are independent of the firmware build.
 
 On macOS run `swiftc ActivityOrderClient.swift ActivityOrderSmoke.swift -o /tmp/order-smoke && /tmp/order-smoke` from the example directory. The firmware tests are in `Tests/Host/kernel/ActivityOrder_test.cpp`.
 

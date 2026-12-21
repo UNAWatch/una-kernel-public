@@ -75,15 +75,28 @@ import Foundation
             for _ in 0..<150 where client.busy { try await Task.sleep(for: .milliseconds(20)) }
             precondition(!client.busy)
         }
+        let watch = UUID()
+        client.watchID = watch
         client.load()
         try await wait()
         precondition(client.order?.activities == rows && polls == 3)
         var edit = client.order!
         edit.fixed = true
         edit.activities.reverse()
+        client.remember(edit)
+        client.disconnected()
+        client.watchID = UUID()
+        client.load()
+        try await wait()
+        precondition(client.restoredDraft == nil)
+        client.watchID = watch
+        client.load()
+        try await wait()
+        precondition(client.restoredDraft == edit)
         client.save(edit)
         try await wait()
-        precondition(client.confirmed && client.order?.activities == edit.activities && version == 3)
+        precondition(client.restoredDraft == nil)
+        precondition(client.confirmed && client.order?.activities == edit.activities && version == 5)
         reject = true
         edit.fixed = false
         client.save(edit)

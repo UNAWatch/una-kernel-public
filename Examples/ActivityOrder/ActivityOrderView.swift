@@ -19,6 +19,7 @@ struct ActivityOrderView: View {
                     Picker("Order", selection: Binding(get: { value.fixed }, set: { fixed in
                         var next = client.order ?? value
                         next.fixed = fixed
+                        client.remember(next)
                         draft = next
                     })) {
                         Text("Most used").tag(false)
@@ -62,7 +63,10 @@ struct ActivityOrderView: View {
                 }
                 if changed {
                     Section {
-                        Button("Discard changes") { draft = client.order }
+                        Button("Discard changes") {
+                            if let order = client.order { client.remember(order) }
+                            draft = client.order
+                        }
                     }
                 }
             } else if client.busy {
@@ -81,7 +85,7 @@ struct ActivityOrderView: View {
         }
         .onAppear { client.load() }
         .onChange(of: client.busy) { _, busy in
-            if !busy && client.issue == nil { draft = client.order }
+            if !busy && client.order != nil { draft = client.restoredDraft ?? client.order }
         }
         .onChange(of: client.order == nil) { _, empty in if empty { draft = nil } }
     }
@@ -92,6 +96,7 @@ struct ActivityOrderView: View {
         next.activities.move(fromOffsets: from, toOffset: to)
         guard previous != next.activities else { return }
         next.fixed = true
+        client.remember(next)
         draft = next
     }
 
