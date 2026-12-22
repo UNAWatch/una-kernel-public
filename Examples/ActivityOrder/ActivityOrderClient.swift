@@ -43,16 +43,25 @@ struct WatchOrder: Equatable {
     // Restore a draft only after a fresh read of the same watch and base.
     var watchID: UUID?
     private var loadedWatch: UUID?
-    private var drafts: [UUID: (base: WatchOrder, value: WatchOrder)] = [:]
+    private var drafts: [UUID: (base: WatchOrder, value: WatchOrder, reordered: Bool)] = [:]
 
-    func remember(_ value: WatchOrder) {
+    func remember(_ value: WatchOrder, reordered: Bool = false) {
         guard let loadedWatch, let order else { return }
-        drafts[loadedWatch] = value == order ? nil : (order, value)
+        drafts[loadedWatch] = value == order ? nil : (order, value, reordered)
     }
 
     var restoredDraft: WatchOrder? {
         guard let loadedWatch, let draft = drafts[loadedWatch], draft.base == order else { return nil }
         return draft.value
+    }
+
+    // A drag back to the usage order is still an explicit custom order.
+    // Only a mode switch should restore the watch's previous custom list.
+    func sendsRows(_ value: WatchOrder) -> Bool {
+        guard value.fixed, let order else { return false }
+        if value.activities != order.activities { return true }
+        guard let loadedWatch, restoredDraft == value else { return false }
+        return drafts[loadedWatch]?.reordered == true
     }
 
     func forget(_ id: UUID?) {
@@ -108,7 +117,7 @@ struct WatchOrder: Equatable {
         issue = nil
         busy = true
         begin(op: value.fixed ? 2 : 1,
-              ids: value.fixed && value.activities != order.activities ? value.activities.map(\.id) : [])
+              ids: sendsRows(value) ? value.activities.map(\.id) : [])
     }
 
     func stop(_ message: String) {

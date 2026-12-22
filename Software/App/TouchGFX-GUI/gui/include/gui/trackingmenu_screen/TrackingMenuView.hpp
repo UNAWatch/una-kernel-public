@@ -17,12 +17,14 @@ public:
     uint16_t getPositionId();
     void setAlertMute(bool muted);
 
-    void updAppList(App::Type type, const std::shared_ptr<std::vector<App::Item>>& list);
+    void updAppList(App::Type type, const std::shared_ptr<std::vector<App::Item>>& list,
+                    uint32_t attempt = 0, bool failed = false);
     void updAppIcons(App::Type type, const App::IconRef *icons, uint8_t count);
     void editOrder();
     void showOrderTitle(const char* text);
 protected:
     bool mEditing = false;
+    uint32_t mPendingSave = 0;
     int16_t mOrigin = -1;
     void moveTo(int16_t row);
     std::shared_ptr<std::vector<App::Item>> mAppList {};

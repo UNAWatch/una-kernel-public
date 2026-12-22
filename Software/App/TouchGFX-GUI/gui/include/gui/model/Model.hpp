@@ -153,14 +153,15 @@ public:
 
     // Apps
     void appRequestList(App::Type type);
-    bool saveActivityOrder(const std::vector<App::Item>& items);
+    uint32_t saveActivityOrder(const std::vector<App::Item>& items);
     void showActivityPicker(bool editing)
     {
         mHoldActivityOrder = !editing;
-        mBackend.sendEventToBackend(G2BEvent::ActivityEditor{editing});
+        mBackend.setActivityEditorOpen(editing);
     }
-    void closeActivityEditor() { mBackend.sendEventToBackend(G2BEvent::ActivityEditor{false}); }
+    void closeActivityEditor() { mBackend.setActivityEditorOpen(false); }
     bool customActivityOrder() const { return mCustomActivityOrder; }
+    uint32_t orderReply() const { return mOrderReply; }
     bool orderFailed() const { return mOrderFailed; }
     void beginActivityEdit() { mEditActivities = true; }
     bool takeActivityEdit()
@@ -487,6 +488,8 @@ protected:
     bool mHoldActivityOrder = false;
     std::shared_ptr<std::vector<App::Item>> mNextActivityList;
     bool mCustomActivityOrder = false;
+    uint32_t mOrderAttempt = 0;
+    uint32_t mOrderReply = 0;
     bool mOrderFailed = false;
     bool mEditActivities = false;
 

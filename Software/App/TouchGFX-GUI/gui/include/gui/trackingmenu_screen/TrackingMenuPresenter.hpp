@@ -37,7 +37,7 @@ public:
 
     bool appStart(uint32_t pid);
 
-    bool saveOrder(const std::vector<App::Item>& items) { return model->saveActivityOrder(items); }
+    uint32_t saveOrder(const std::vector<App::Item>& items) { return model->saveActivityOrder(items); }
 
 private:
     bool mEditing = false;

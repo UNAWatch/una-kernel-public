@@ -1058,7 +1058,7 @@ void Backend::guiHandler(const G2BEvent::PhoneActivityOrder& evt)
     const auto type = App::Type::kActivity;
     auto apps = App::Manager::GetInstance().getAppList(type);
     sortAppsByType(type, apps);
-    auto reply = mOrderExchange.handle(*evt.bytes, mSettings, apps, mActivityEditorOpen,
+    auto reply = mOrderExchange.handle(*evt.bytes, mSettings, apps, activityEditorOpen(),
         [this](const auto& candidate) { return saveActivitySettings(candidate); });
     if (reply.empty()) {
         return;
@@ -1087,6 +1087,7 @@ void Backend::guiHandler(const G2BEvent::UserAppListReq &evt)
     sortAppsByType(evt.type, *rsp.list);
     if (evt.type == App::Type::kActivity) {
         if (evt.activityOrder) {
+            rsp.orderAttempt = evt.orderAttempt;
             auto candidate = mSettings;
             if (App::SorterFreqUse::changeActivityOrder(candidate, *rsp.list, *evt.activityOrder)
                     && saveActivitySettings(candidate)) {

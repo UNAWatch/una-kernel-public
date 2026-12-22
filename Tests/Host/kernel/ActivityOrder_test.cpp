@@ -94,6 +94,7 @@ TEST(ActivityOrder, RejectsStaleOrDuplicateIdsWithoutPartialChanges)
     const auto original = entries;
     std::vector<App::Item> apps {activity(1, "Run"), activity(2, "Bike")};
     App::SorterFreqUse sorter(entries);
+    EXPECT_FALSE(sorter.setOrder(apps, {}));
     EXPECT_FALSE(sorter.setOrder(apps, {2, 2}));
     EXPECT_FALSE(sorter.setOrder(apps, {2, 4}));
     EXPECT_FALSE(sorter.setOrder(apps, {2}));
@@ -150,6 +151,21 @@ struct PhoneOrder : testing::Test {
         });
     }
 };
+
+TEST_F(PhoneOrder, CustomModeWithNoInstalledActivities)
+{
+    apps.clear();
+    settings.activities.clear();
+    ASSERT_EQ(Exchange::Ok, send(0, 1)[3]);
+    ASSERT_EQ(Exchange::Ok, send(2, 2, 1)[3]);
+    EXPECT_TRUE(settings.customActivityOrder);
+    EXPECT_TRUE(settings.hasSavedActivityOrder);
+    EXPECT_TRUE(settings.activities.empty());
+    apps.push_back(activity(1, "Walk"));
+    App::SorterFreqUse(settings.activities).sort(apps, true);
+    ASSERT_EQ(1u, settings.activities.size());
+    EXPECT_EQ("Walk", settings.activities.front().name);
+}
 
 TEST_F(PhoneOrder, FullWidthIdsAndRestoringCustomOrder)
 {

@@ -204,9 +204,7 @@ private:
     std::unique_ptr<Component::BatteryLogger> mBatteryLogger;
     WatchSettingsAppSorting mSettings;
     App::ActivityOrderExchange mOrderExchange;
-    bool mActivityEditorOpen = false;
     void guiHandler(const G2BEvent::PhoneActivityOrder& evt);
-    void guiHandler(const G2BEvent::ActivityEditor& evt) { mActivityEditorOpen = evt.open; }
     bool saveActivitySettings(const WatchSettingsAppSorting& candidate);
     Component::AccelLogger mAccelLogger;
     Component::AccelBleLogger mAccelBleLogger;

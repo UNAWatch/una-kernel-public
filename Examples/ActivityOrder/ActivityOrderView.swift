@@ -17,6 +17,7 @@ struct ActivityOrderView: View {
             if let value = draft ?? client.order {
                 Section {
                     Picker("Order", selection: Binding(get: { value.fixed }, set: { fixed in
+                        guard fixed != value.fixed else { return }
                         var next = client.order ?? value
                         next.fixed = fixed
                         client.remember(next)
@@ -96,13 +97,13 @@ struct ActivityOrderView: View {
         next.activities.move(fromOffsets: from, toOffset: to)
         guard previous != next.activities else { return }
         next.fixed = true
-        client.remember(next)
+        client.remember(next, reordered: true)
         draft = next
     }
 
     private func explanation(_ value: WatchOrder) -> String {
         if !value.fixed { return "Your watch puts the activities you use most at the top." }
-        if value.hasSavedOrder && client.order?.fixed == false && value.activities == client.order?.activities {
+        if value.hasSavedOrder && client.order?.fixed == false && !client.sendsRows(value) {
             return "Save to restore your previous custom order on the watch."
         }
         return "Activities stay in the order you choose, even when you use others more often."

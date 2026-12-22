@@ -56,10 +56,7 @@ void TrackingMenuPresenter::onAppList(App::Type type, const std::shared_ptr<std:
         return;
     }
 
-    view.updAppList(type, list);
-    if (mEditing && model->orderFailed()) {
-        view.showOrderTitle("SAVE FAILED");
-    }
+    view.updAppList(type, list, model->orderReply(), model->orderFailed());
 }
 
 void TrackingMenuPresenter::onAppIcons(App::Type type, const App::IconRef *icons, uint8_t count)

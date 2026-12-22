@@ -10,6 +10,7 @@ import Foundation
         var sent = Data()
         var buffer = Data()
         var length = 0
+        var lastWrite = Data()
         var version = 0
         var fixed = false
         var rows = [WatchActivity(id: 1, name: "Walk"), WatchActivity(id: UInt64.max, name: "Run")]
@@ -47,19 +48,21 @@ import Foundation
                 ack[16] = UInt8(length-sent.count)
                 if sent.count == length {
                     if sent[3] != 0 {
+                        lastWrite = sent
                         precondition(sent[12..<20].elementsEqual(buffer[4..<12]))
                         if !reject {
                             fixed = sent[3] == 2
                             if sent.count > 20 {
-                                precondition(sent[20..<28].allSatisfy { $0 == 255 })
-                                rows.reverse()
+                                precondition(sent.count == 36)
+                                let first = sent[20] == 255 ? UInt64.max : 1
+                                if rows.first?.id != first { rows.reverse() }
                             }
                         }
                     }
                     version += 1
                     buffer = sent.prefix(12)
                     buffer[3] = reject ? 1 : 0
-                    buffer.append(contentsOf: [fixed ? 1 : 0, fixed ? 1 : 0])
+                    buffer.append(contentsOf: [fixed ? 1 : 0, 1])
                     for row in rows {
                         buffer.append(contentsOf: [UInt8](repeating: row.id == 1 ? 0 : 255, count: 8))
                         if row.id == 1 { buffer[buffer.count-8] = 1 }
@@ -97,6 +100,34 @@ import Foundation
         try await wait()
         precondition(client.restoredDraft == nil)
         precondition(client.confirmed && client.order?.activities == edit.activities && version == 5)
+        // Switch to usage, then restore custom without dragging any rows.
+        edit.fixed = false
+        client.save(edit)
+        try await wait()
+        edit.fixed = true
+        client.remember(edit)
+        client.save(edit)
+        try await wait()
+        precondition(client.confirmed && lastWrite.count == 20)
+
+        edit.fixed = false
+        client.save(edit)
+        try await wait()
+        // Move away and back, then reconnect before saving.
+        edit.fixed = true
+        edit.activities.reverse()
+        client.remember(edit, reordered: true)
+        edit.activities.reverse()
+        client.remember(edit, reordered: true)
+        client.disconnected()
+        client.load()
+        try await wait()
+        precondition(client.restoredDraft == edit)
+        client.save(edit)
+        try await wait()
+        precondition(client.confirmed && lastWrite.count == 36)
+        precondition(lastWrite[20..<28].allSatisfy { $0 == 255 })
+        precondition(lastWrite[28] == 1 && lastWrite[29...].allSatisfy { $0 == 0 })
         reject = true
         edit.fixed = false
         client.save(edit)

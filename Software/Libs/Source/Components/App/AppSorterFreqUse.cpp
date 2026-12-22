@@ -322,7 +322,7 @@ bool SorterFreqUse::changeActivityOrder(WatchSettingsAppSorting& settings,
 // across the GUI boundary and retain the existing name-based usage scores.
 bool SorterFreqUse::setOrder(const std::vector<Item>& apps, const std::vector<uint64_t>& ids)
 {
-    if (ids.empty() || ids.size() != apps.size() || ids.size() != mOrder.size()) {
+    if (ids.size() != apps.size() || ids.size() != mOrder.size()) {
         return false;
     }
 

@@ -84,9 +84,23 @@ void TrackingMenuView::setAlertMute(bool muted)
     info.invalidate();
 }
 
-void TrackingMenuView::updAppList(App::Type type, const std::shared_ptr<std::vector<App::Item>>& list)
+void TrackingMenuView::updAppList(App::Type type, const std::shared_ptr<std::vector<App::Item>>& list,
+                                  uint32_t attempt, bool failed)
 {
     (void)type;
+
+    if (mEditing) {
+        // Only the matching acknowledgement can commit the preview. Ignore
+        // refreshes mid-move and late replies from earlier attempts.
+        if (attempt != mPendingSave || (attempt == 0 && mOrigin >= 0)) {
+            return;
+        }
+        mPendingSave = 0;
+        if (failed) {
+            showOrderTitle("SAVE FAILED");
+            return;
+        }
+    }
 
     // Read before the list is replaced: the row is only meaningful against the
     // list it indexed, and the incoming one is re-sorted whenever a launch has
@@ -369,6 +383,9 @@ void TrackingMenuView::handleKeyEvent(uint8_t key)
     const int16_t count = (mAppList != nullptr) ? static_cast<int16_t>(mAppList->size()) : 0;
 
     if (mEditing) {
+        if (mPendingSave != 0) {
+            return;
+        }
         const int16_t row = orbitMenu.getSelected();
         if (key == Gui::Config::Button::R2) {
             if (mOrigin >= 0) {
@@ -387,8 +404,12 @@ void TrackingMenuView::handleKeyEvent(uint8_t key)
             if (mOrigin < 0) {
                 mOrigin = row;
                 showOrderTitle("MOVE");
-            } else if (row != mOrigin && !presenter->saveOrder(*mAppList)) {
-                showOrderTitle("RETRY SAVE");
+            } else if (row != mOrigin) {
+                mPendingSave = presenter->saveOrder(*mAppList);
+                showOrderTitle(mPendingSave ? "SAVING" : "RETRY SAVE");
+                if (mPendingSave) {
+                    mDismissTimer.start();
+                }
             } else {
                 mOrigin = -1;
                 showOrderTitle("REORDER");
@@ -440,6 +461,11 @@ void TrackingMenuView::handleKeyEvent(uint8_t key)
 
 void TrackingMenuView::onDismiss()
 {
+    // A lost acknowledgement must not lock the buttons indefinitely.
+    if (mPendingSave) {
+        mPendingSave = 0;
+        showOrderTitle("RETRY SAVE");
+    }
     if (mAppList == nullptr || mAppList->empty()) {
         updateMenu(); // timer elapsed -> replace blank with the "no apps" placeholder
     }
