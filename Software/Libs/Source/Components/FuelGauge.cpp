@@ -154,8 +154,9 @@ bool FuelGauge::init()
         LOG_WARNING("failed to clear Status.POR\n");
     }
 
-    // FullSOCThr may hold either value after a reboot: the first
-    // setChargerAttached() call writes the one for the actual cable state.
+    // FullSOCThr may hold either value after a reboot: the next
+    // writeChargerThreshold() (from setChargerAttached() or
+    // applyChargerState()) writes the value for the cable.
     mThrPending = true;
 
     mInited = true;
@@ -172,7 +173,14 @@ void FuelGauge::setChargerAttached(bool attached)
         mChargerKnown = true;
         mThrPending = true;
     }
-    applyChargerState();
+    // Never the init() retry here: this also runs from Power::pmicHandler(),
+    // where a model load (DNR and Refresh waits, up to about 2 s) would delay
+    // the USB and charging events. While the gauge is not initialized, the
+    // next fuelGaugeHandler() poll retries init() and writes the off-cable
+    // value through applyChargerState().
+    if (mInited) {
+        writeChargerThreshold();
+    }
 }
 
 void FuelGauge::applyChargerState()
@@ -196,6 +204,11 @@ void FuelGauge::applyChargerState()
             return;
         }
     }
+    writeChargerThreshold();
+}
+
+void FuelGauge::writeChargerThreshold()
+{
     // A HibCFG restore that failed after a successful model load is retried
     // here; otherwise hibernate would stay off for the session.
     mMAX17262.restoreHibCfg();

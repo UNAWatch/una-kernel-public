@@ -134,7 +134,8 @@ public:
      *          out of reach, so current noise near rest cannot qualify a
      *          false "full" and drag FullCapRep down to RepCap. The state is
      *          kept even before a successful init(); a failed write, or a
-     *          failed init(), is retried by applyChargerState(). Power
+     *          failed init(), is retried by applyChargerState(). Never runs
+     *          init() itself, so it is safe on the PMIC interrupt path. Power
      *          thread (the first init() runs from main before it starts).
      * @param   attached: 'true' when USB power is present.
      */
@@ -171,6 +172,10 @@ protected:
     virtual ~FuelGauge() = default;
 
 private:
+
+    // Restore a failed HibCFG, then write a pending FullSOCThr switch.
+    // Requires mInited.
+    void writeChargerThreshold();
 
     // Hardware components
     Hardware::MAX17262 mMAX17262;

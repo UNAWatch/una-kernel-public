@@ -136,13 +136,13 @@ void Power::fuelGaugeHandler()
 
     // Resample the cable for the gauge's FullSOCThr, so a failed VBUS read at
     // a cable change or a failed threshold write is corrected within one poll.
-    // With no valid sample, still retry a pending write (or a failed init()).
+    // Then retry a pending write or a failed init(), here only: pmicHandler()
+    // records the cable state but never waits on a gauge re-init.
     bool vbus = false;
     if (Pmic::GetInstance().readUsbDetected(vbus)) {
         FuelGauge::GetInstance().setChargerAttached(vbus);
-    } else {
-        FuelGauge::GetInstance().applyChargerState();
     }
+    FuelGauge::GetInstance().applyChargerState();
 
     // Read the whole gauge in one block. getTelemetry() returns false when the
     // gauge is absent or the I2C read fails - both of which the per-register
