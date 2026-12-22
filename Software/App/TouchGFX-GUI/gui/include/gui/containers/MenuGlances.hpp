@@ -4,6 +4,7 @@
 #include <gui_generated/containers/MenuGlancesBase.hpp>
 #include <touchgfx/widgets/canvas/Line.hpp>
 #include <touchgfx/widgets/BoxWithBorder.hpp>
+#include <gui/containers/GlanceOrbitFx.hpp>
 
 #include "gui/common/GuiLogger.hpp"
 #include "Components/Shared/GlanceEntry.hpp"
@@ -59,6 +60,10 @@ public:
     void selectNext();
     void selectPrev();
     void selectItem(int16_t itemIndex);
+
+    /// Advance the scroll transition. Call every tick.
+    void tickScrollFx();
+
     uint16_t getSelectedItem();
 
     bool isNotificationSelected();
@@ -71,6 +76,62 @@ protected:
     virtual void wheelUpdateCenterItem(MenuGlancesCenterItem &item, int16_t itemIndex) override;
 
     void update();
+
+    /// One press of L1 or L2: @p direction +1 next, -1 previous.
+    void scrollBy(int8_t direction);
+
+    /// A scroll transition is under way: a new list waits for it
+    /// (applyPendingList()).
+    bool isScrolling() const;
+
+    /// The names gliding in the bands.
+    GlanceOrbitFx mOrbitFx;
+
+    /**
+     * @brief   The push in the centre row, from the wheel's own two centre
+     *          items.
+     * @details After the jump one of them shows the new glance at the top of
+     *          the centre row's clip and the other, the wheel's spare, sits
+     *          just outside it. The spare is given the old glance, and the
+     *          two are moved together through the clip, easing out (33, 20,
+     *          then 7 px of the 60 px row) over the same 3 frames as the
+     *          names; on the settled frame they go
+     *          back where the wheel had them and the spare gets back the row
+     *          the wheel's list put in it. The glances' drawables are moved
+     *          with their item, never copied, and the wheel's clip is what
+     *          keeps every pixel of them inside the centre row.
+     */
+    struct Push {
+        MenuGlancesCenterItem* in = nullptr;    ///< shows the new glance
+        MenuGlancesCenterItem* out = nullptr;   ///< the spare, showing the old one
+        int16_t inRestY = 0;                    ///< where the wheel had them
+        int16_t outRestY = 0;
+        int16_t fromRow = -1;                   ///< the old glance's row
+        int8_t direction = 1;
+        uint8_t step = 0;                       ///< 0 idle, else the step shown
+    };
+    Push mPush;
+
+    /// The row the wheel's list last put in each of its two centre items,
+    /// for giving the spare back its own after a push.
+    int16_t mCentreRow[2] = { -1, -1 };
+
+    /// Start a push from @p fromRow, once the wheel has jumped. Does nothing,
+    /// the centre then showing the new glance at once, if the centre items
+    /// are not where a jump leaves them.
+    void startPush(int16_t fromRow, int8_t direction);
+    /// Place the two centre items for step @p step of the scroll.
+    void layoutPush(uint8_t step);
+    /// End a push at once, the wheel's centre as it was before it.
+    void stopPush();
+
+    /// The index of @p item among the wheel's centre items, or -1.
+    int centreSlot(const MenuGlancesCenterItem& item);
+    /// Show row @p itemIndex in @p item.
+    void fillCentreItem(MenuGlancesCenterItem& item, int16_t itemIndex);
+
+    /// The names of the rows a scroll from @p fromRow passes.
+    void loadOrbitNames(int16_t fromRow);
 
     uint32_t mNotifCallsNum = 0;
     uint32_t mNotifEmailsNum = 0;

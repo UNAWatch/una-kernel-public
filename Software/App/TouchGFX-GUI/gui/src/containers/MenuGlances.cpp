@@ -3,6 +3,7 @@
 #include "Components/Shared/GlanceListOrder.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <cstring>
 
 MenuGlances::MenuGlances()
@@ -28,6 +29,132 @@ void MenuGlances::initialize()
     wheel.setNumberOfItems(Id::COUNT);
     wheel.setCircular(false);
     sideBar.setCount(Id::COUNT);
+
+    // Over the wheel: the names gliding in the bands.
+    mOrbitFx.setPosition(GlanceOrbitFx::kX, GlanceOrbitFx::kY,
+                         GlanceOrbitFx::kWidth, GlanceOrbitFx::kHeight);
+    mOrbitFx.initialize();
+    add(mOrbitFx);
+}
+
+bool MenuGlances::isScrolling() const
+{
+    return mOrbitFx.isRunning();
+}
+
+void MenuGlances::tickScrollFx()
+{
+    mOrbitFx.tick();
+
+    // The push follows the names' steps, which only move on once a step has
+    // been drawn, so the two are always on the same step.
+    if (mPush.step != 0) {
+        if (!mOrbitFx.isRunning()) {
+            stopPush();     // the settled frame is the wheel's own
+        } else if (mOrbitFx.getStep() != mPush.step) {
+            layoutPush(mOrbitFx.getStep());
+        }
+    }
+}
+
+int MenuGlances::centreSlot(const MenuGlancesCenterItem& item)
+{
+    const int n = std::min<int>(wheelSelectedListItems.getNumberOfDrawables(), 2);
+    for (int i = 0; i < n; ++i) {
+        if (&wheelSelectedListItems[i] == &item) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+void MenuGlances::startPush(int16_t fromRow, int8_t direction)
+{
+    stopPush();
+    if (wheelSelectedListItems.getNumberOfDrawables() != 2) {
+        return;
+    }
+    MenuGlancesCenterItem& a = wheelSelectedListItems[0];
+    MenuGlancesCenterItem& b = wheelSelectedListItems[1];
+    MenuGlancesCenterItem* in = (a.getY() == 0) ? &a : ((b.getY() == 0) ? &b : nullptr);
+    MenuGlancesCenterItem* out = (in == &a) ? &b : &a;
+    if (in == nullptr || out->getY() == 0 || !in->isVisible() || !out->isVisible() ||
+        fromRow == wheel.getSelectedItem()) {
+        return;
+    }
+
+    mPush.in = in;
+    mPush.out = out;
+    mPush.inRestY = in->getY();
+    mPush.outRestY = out->getY();
+    mPush.fromRow = fromRow;
+    mPush.direction = (direction < 0) ? -1 : 1;
+    fillCentreItem(*out, fromRow);
+    layoutPush(1);
+}
+
+// The names' curve (GlanceOrbitFx::progress()): an ease-out, fast then
+// slow, so the push settles. With the 60 px row the old glance is 33, then
+// 53 px of the way out and the new one as far in, and both are in place on
+// the settled frame (moves of 33, 20 and 7 px). Rounded as the names are, so
+// the two meet the names at the row edges on every frame. The wheel's clip
+// cuts both items to the centre row.
+void MenuGlances::layoutPush(uint8_t step)
+{
+    if (mPush.in == nullptr) {
+        return;
+    }
+    const int16_t h = mPush.in->getHeight();
+    const int16_t shift = static_cast<int16_t>(std::lround(h * GlanceOrbitFx::progress(step)));
+    if (mPush.direction > 0) {
+        // The new glance comes from below: both move up.
+        mPush.out->moveTo(0, static_cast<int16_t>(-shift));
+        mPush.in->moveTo(0, static_cast<int16_t>(h - shift));
+    } else {
+        mPush.out->moveTo(0, shift);
+        mPush.in->moveTo(0, static_cast<int16_t>(shift - h));
+    }
+    mPush.step = step;
+}
+
+void MenuGlances::stopPush()
+{
+    if (mPush.in == nullptr) {
+        return;
+    }
+    MenuGlancesCenterItem& in = *mPush.in;
+    MenuGlancesCenterItem& out = *mPush.out;
+    const int16_t inY = mPush.inRestY;
+    const int16_t outY = mPush.outRestY;
+    mPush = Push{};
+
+    in.moveTo(0, inY);
+    out.moveTo(0, outY);
+    // The spare back to its own row: the wheel's list fills an item only
+    // when it brings it a new row, so it would otherwise show the old glance
+    // when it next comes into view.
+    const int slot = centreSlot(out);
+    if (slot >= 0 && mCentreRow[slot] >= 0) {
+        fillCentreItem(out, mCentreRow[slot]);
+    }
+}
+
+void MenuGlances::loadOrbitNames(int16_t fromRow)
+{
+    const int16_t count = wheel.getNumberOfItems();
+    for (int8_t k = -GlanceOrbitFx::kReach; k <= GlanceOrbitFx::kReach; ++k) {
+        int16_t row = static_cast<int16_t>((fromRow + k) % count);
+        if (row < 0) {
+            row += count;
+        }
+        if (row == Id::NOTIFICATION) {
+            mOrbitFx.setName(k, touchgfx::TypedText(T_TEXT_NOTIFICATIONS).getText());
+        } else if (row - Id::COUNT < static_cast<int16_t>(mWidgetsPool.size())) {
+            mOrbitFx.setName(k, mWidgetsPool[row - Id::COUNT].altname);
+        } else {
+            mOrbitFx.setName(k, "");
+        }
+    }
 }
 
 void MenuGlances::setNotifications(uint32_t callsNum, uint32_t emailsNum, uint32_t msgsNum)
@@ -43,7 +170,8 @@ void MenuGlances::updAppList(const App::GlanceListRef &list)
     // Not in the middle of a scroll: changing the rows under a moving wheel
     // would land it somewhere the user did not ask for. The newest list waits
     // for the wheel to settle (applyPendingList()); older ones are dropped.
-    if (wheel.isAnimating()) {
+    // The same during a scroll transition: the item under it must not change.
+    if (isScrolling()) {
         mPendingList = list;
         mHasPendingList = true;
         return;
@@ -55,7 +183,7 @@ void MenuGlances::updAppList(const App::GlanceListRef &list)
 
 void MenuGlances::applyPendingList()
 {
-    if (!mHasPendingList || wheel.isAnimating()) {
+    if (!mHasPendingList || isScrolling()) {
         return;
     }
     mHasPendingList = false;
@@ -123,6 +251,9 @@ void MenuGlances::selectGlance(uint32_t id)
     }
     mWantedId = kNoWantedId;
     if (row != wheel.getSelectedItem()) {
+        // A jump puts the wheel's centre items back in place: a push under
+        // way ends first, so its spare is given back its row.
+        stopPush();
         wheel.animateToItem(row, 0);
     }
     sideBar.setActiveId(row);
@@ -149,6 +280,16 @@ int16_t MenuGlances::getNumberOfItems()
 
 void MenuGlances::selectNext()
 {
+    scrollBy(1);
+}
+
+void MenuGlances::selectPrev()
+{
+    scrollBy(-1);
+}
+
+void MenuGlances::scrollBy(int8_t direction)
+{
     if (wheel.getNumberOfItems() <= 1) {
         return;
     }
@@ -156,26 +297,28 @@ void MenuGlances::selectNext()
     // The user's choice now: an item still waiting to be restored is not.
     mWantedId = kNoWantedId;
 
-    int16_t p = wheel.getSelectedItem() + 1;
-    wheel.animateToItem(p, Gui::Config::kMenuAnimationSteps);
-    sideBar.animateToId(p, Gui::Config::kMenuAnimationSteps);
+    const int16_t from = wheel.getSelectedItem();
+    const int16_t p = from + direction;
 
-    update();
-}
-
-void MenuGlances::selectPrev()
-{
-    if (wheel.getNumberOfItems() <= 1) {
-        return;
+    // The wheel jumps, so only whole items are ever drawn under the names. A
+    // press while a scroll is still on screen gets no motion at all, only
+    // the next item drawn clean: fast presses go item to clean item, never
+    // through a half-drawn one. The push is cut with the names.
+    const bool cut = mOrbitFx.isRunning();
+    stopPush();
+    if (cut) {
+        mOrbitFx.cancel();
+        sideBar.animateToId(p, 0);
+    } else {
+        loadOrbitNames(from);
+        mOrbitFx.start(direction);
+        sideBar.animateToId(p, mOrbitFx.getSteps());
     }
-
-    mWantedId = kNoWantedId;
-
-    int16_t p = wheel.getSelectedItem() - 1;
-    wheel.animateToItem(p, Gui::Config::kMenuAnimationSteps);
-    sideBar.animateToId(p, Gui::Config::kMenuAnimationSteps);
-
+    wheel.animateToItem(p, 0);
     update();
+    if (!cut) {
+        startPush(from, direction);
+    }
 }
 
 void MenuGlances::selectItem(int16_t itemIndex)
@@ -184,6 +327,8 @@ void MenuGlances::selectItem(int16_t itemIndex)
         return;
     }
 
+    stopPush();
+    mOrbitFx.cancel();
     wheel.animateToItem(itemIndex, 0);
     sideBar.setActiveId(wheel.getSelectedItem());
 
@@ -229,27 +374,35 @@ void MenuGlances::wheelUpdateItem(MenuGlancesItem &item, int16_t itemIndex)
 
 void MenuGlances::wheelUpdateCenterItem(MenuGlancesCenterItem &item, int16_t itemIndex)
 {
+    const int slot = centreSlot(item);
+    if (slot >= 0) {
+        mCentreRow[slot] = itemIndex;
+    }
+    // During a push the spare shows the old glance, whatever row the wheel's
+    // list has for it (a new notification count refills every item).
+    if (mPush.out == &item) {
+        itemIndex = mPush.fromRow;
+    }
+    fillCentreItem(item, itemIndex);
+}
 
+void MenuGlances::fillCentreItem(MenuGlancesCenterItem &item, int16_t itemIndex)
+{
     item.removeAll();
 
     if (itemIndex == Id::NOTIFICATION) {
         item.setNotifications(mNotifCallsNum, mNotifEmailsNum, mNotifMsgsNum);
-        item.invalidate();
-        return;
-    }
-
-    if (itemIndex < Id::COUNT) {
-        return; // must be handled above
-    }
-    itemIndex -= Id::COUNT;
-
-    if (itemIndex >= static_cast<int16_t>(mWidgetsPool.size())) {
-        return;
-    }
-
-    for (DrawableGlanceData::ControlMapItem& mapItem : mWidgetsPool[itemIndex].controlMap) {
-        item.add(*mapItem.d);
-        //LOG_DEBUG("%s, %d, 0x%08X\n", mWidgetsPool[itemIndex].altname, mapItem.id, mapItem.d);
+    } else if (itemIndex >= Id::COUNT &&
+               itemIndex - Id::COUNT < static_cast<int16_t>(mWidgetsPool.size())) {
+        for (DrawableGlanceData::ControlMapItem& mapItem : mWidgetsPool[itemIndex - Id::COUNT].controlMap) {
+            // A drawable can be in one container only. The two centre items
+            // never show the same row, but if they ever did the other would
+            // keep it rather than the lists of both being broken.
+            if (mapItem.d->getParent() != nullptr) {
+                continue;
+            }
+            item.add(*mapItem.d);
+        }
     }
 
     item.invalidate();

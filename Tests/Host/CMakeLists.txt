@@ -12,7 +12,8 @@ else()
 endif()
 
 # These host tests cover kernel-side code only. Tests that target SDK code live
-# in the SDK repo (SDK/Tests/Host), so this harness compiles no SDK sources.
+# in the SDK repo (SDK/Tests/Host), so this harness compiles no SDK sources but
+# the JSON reader and writer, which the settings files go through.
 # SDK *headers* are on the include path because kernel classes implement SDK
 # interfaces (e.g. MemAllocator : IAppMemory); the submodule must be populated
 # (git submodule update --init), as it already is in CI.
@@ -55,6 +56,8 @@ set(KERNEL_LIB_SOURCES
     "${UNA_KERNEL_ROOT}/Software/Libs/Source/Components/SensorLayer/Core/SensorDataQueue.cpp"
     "${UNA_KERNEL_ROOT}/Software/Libs/Source/Components/External/BLE/Discovery/PeripheralLinkClients.cpp"
     "${UNA_KERNEL_ROOT}/Software/Libs/Source/Components/External/BLE/Services/CurrentTimeService.cpp"
+    "${UNA_KERNEL_ROOT}/Software/Libs/Source/Components/Time/TimeZoneData.cpp"
+    "${UNA_KERNEL_ROOT}/Software/Libs/Source/Components/Time/TimeZoneTable.cpp"
     "${UNA_KERNEL_ROOT}/Software/Libs/Source/Components/External/BLE/Services/AMS/ParserAMS.cpp"
     "${UNA_KERNEL_ROOT}/Software/Libs/Source/Components/External/BLE/Services/ANCS/ParserANCS.cpp"
     "${UNA_KERNEL_ROOT}/Software/Libs/Source/Components/External/BLE/Services/CAMS/ParserCAMS.cpp"
@@ -168,6 +171,8 @@ add_executable(una-host-tests
     kernel/ParserCAMS_test.cpp
     kernel/ParserCANS_test.cpp
     kernel/PhoneNotification_test.cpp
+    kernel/PhoneTime_test.cpp
+    kernel/PosixTimeZone.cpp   # The rule reader the time zone tests use
     kernel/GuardPath_test.cpp
     kernel/HrSourceArbiter_test.cpp
     kernel/HrTracker_test.cpp
@@ -203,19 +208,38 @@ add_executable(una-host-tests
     kernel/SensorDataQueue_test.cpp
     kernel/SensorListener_test.cpp
     kernel/SessionFiles_test.cpp
+    kernel/SettingsLocalManager_test.cpp
     kernel/SettingsManagerBase_test.cpp
     kernel/SleepSchedule_test.cpp
     kernel/SourceStepTrack_test.cpp
     kernel/SourceTick_test.cpp
+    kernel/TimeZoneTable_test.cpp
     kernel/VariantAlias_test.cpp
     kernel/WordMove_test.cpp
 )
 
-# SettingsManagerBase_test.cpp writes settings to an in-memory volume: its
-# File.hpp is a fake of the FatFs-backed one, for that source file only.
-set_source_files_properties(kernel/SettingsManagerBase_test.cpp PROPERTIES
-    INCLUDE_DIRECTORIES "${CMAKE_CURRENT_LIST_DIR}/include/FakeFs"
+# The settings tests write settings to an in-memory volume: their File.hpp is a
+# fake of the FatFs-backed one, and their main.h has only the settings paths,
+# for these source files only. The local settings manager is compiled here, not
+# in the library, to be one of them.
+set(LOCAL_SETTINGS_SOURCE "${UNA_KERNEL_ROOT}/Software/Libs/Source/Components/Settings/SettingsLocalManager.cpp")
+target_sources(una-host-tests PRIVATE ${LOCAL_SETTINGS_SOURCE})
+set_source_files_properties(
+    kernel/SettingsLocalManager_test.cpp
+    kernel/SettingsManagerBase_test.cpp
+    ${LOCAL_SETTINGS_SOURCE}
+    PROPERTIES INCLUDE_DIRECTORIES
+    "${CMAKE_CURRENT_LIST_DIR}/include/FakeFs;${UNA_KERNEL_ROOT}/Software/Libs/Header/Components/Settings"
 )
+
+# The SDK's JSON reader and writer, over the third-party coreJSON.
+set(COREJSON_DIR "${UNA_KERNEL_ROOT}/SDK/ThirdParty/coreJSON/source")
+target_sources(una-host-tests PRIVATE
+    "${UNA_KERNEL_ROOT}/SDK/Libs/Source/JSON/JsonStreamReader.cpp"
+    "${UNA_KERNEL_ROOT}/SDK/Libs/Source/JSON/JsonStreamWriter.cpp"
+    "${COREJSON_DIR}/core_json.c"
+)
+target_include_directories(una-host-tests PRIVATE "${COREJSON_DIR}/include")
 
 # AppSurfaceInfo_test.cpp runs a writer thread against a reader. GoogleTest
 # links Threads::Threads itself, but this does not rely on that.

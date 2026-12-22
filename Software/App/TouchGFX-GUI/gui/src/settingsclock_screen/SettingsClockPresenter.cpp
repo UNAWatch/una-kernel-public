@@ -17,6 +17,7 @@ void SettingsClockPresenter::activate()
 
     view.setFormat(model->getLocalSettings().clock.format);
     view.setDateOrder(model->getLocalSettings().clock.dateOrder);
+    view.setTimeZone(model->getLocalSettings().clock.timeZone);
 }
 
 void SettingsClockPresenter::deactivate()

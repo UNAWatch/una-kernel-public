@@ -23,7 +23,7 @@
 struct WatchSettingsLocal {
 
     /// Settings version.
-    static constexpr uint8_t kVersion = 5;
+    static constexpr uint8_t kVersion = 6;
 
     /**
      * @brief GPS power mode enumeration.
@@ -62,9 +62,17 @@ struct WatchSettingsLocal {
             DATE_ORDER_COUNT   ///< Total number of date orders (for iteration).
         };
 
+        /// No zone picked: the face shows the phone's zone (TimeZoneTable::kAuto).
+        static constexpr int16_t kTimeZoneAuto = -1;
+
         Format format = FMT_24H;            ///< Time format of the watch face.
         bool seconds = false;               ///< Show seconds next to hours and minutes.
         DateOrder dateOrder = DATE_DMY;     ///< Day/month order on the watch face.
+
+        // Added in version 6
+        /// Zone shown on the face: an index in TimeZoneTable, or kTimeZoneAuto
+        /// for the phone's. Stored in the file by its IANA name.
+        int16_t timeZone = kTimeZoneAuto;
 
         /**
          * @brief Equality operator to compare two clock configurations.
@@ -73,9 +81,8 @@ struct WatchSettingsLocal {
          */
         bool operator==(const Clock &other) const
         {
-            return (format == other.format &&
-                    seconds == other.seconds &&
-                    dateOrder == other.dateOrder);
+            return (format == other.format && seconds == other.seconds && dateOrder == other.dateOrder &&
+                    timeZone == other.timeZone);
         }
 
         /**

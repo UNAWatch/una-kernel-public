@@ -36,6 +36,8 @@
 #include "Instances/InstanceDailyHealthService.hpp"
 #include "Debug/ActivityWatcher.hpp"
 #include "Time/TimePorting.hpp"
+#include "Time/CivilTime.hpp"
+#include "Time/PhoneTime.hpp"
 
 #include "Instances/InstanceI2C.hpp"
 #include "Instances/InstanceSensorLayer.hpp"
@@ -110,6 +112,7 @@ void Backend::run()
 {
     mGuiRxQueue.init("GuiRx");
     mGuiTxQueue.init("GuiTx");
+    mTimeMutex.init("BackendTime", true);
 
     mMinuteTimer.init("MinuteTim", this, &Backend::minuteTimCallback, true, nullptr);
     mBleMonitorTimer.init("BleMonitorTim", this, &Backend::bleMonitorTimCallback, true, nullptr);
@@ -196,6 +199,7 @@ void Backend::thread()
 
     WatchSettingsLocal settingsLocal = Settings::LocalManager::GetInstance().getSettings();
     sendEventToGui(B2GEvent::SettingsLocal{settingsLocal});
+    applyTimeZone(settingsLocal.clock.timeZone);
 
     WatchSettingsDebug settingsDebug = Settings::DebugManager::GetInstance().getSettings();
 
@@ -989,6 +993,15 @@ void Backend::guiHandler(const G2BEvent::SettingsLocal &evt)
 
     const WatchSettingsLocal current = slm.getSettings();
     const bool faceChanged = current.watchfaceAppId != evt.settings.watchfaceAppId;
+
+    // Against the zone applied rather than the saved one, so a GUI copy that
+    // matches what is saved but not yet shown still applies it.
+    {
+        OS::MutexCS cs(mTimeMutex);
+        if (evt.settings.clock.timeZone != mTimeZone) {
+            applyTimeZone(evt.settings.clock.timeZone);
+        }
+    }
 
     // Sleep state is the backend's; the GUI's copy of it may be a step behind.
     slm.saveSettings(SleepMode::mergeFromGui(current, evt.settings));
@@ -2494,6 +2507,7 @@ void Backend::reloadSettingsAfterMsd()
     sam.refreshBackup();
 
     applyActivityHrThreshold();   // HR zones may have changed via MSD
+    applyTimeZone(slm.getSettings().clock.timeZone);  // May have changed via MSD
 
     WatchSettings settings = sm.getSettings();
     sendEventToGui(B2GEvent::Settings{settings});
@@ -2644,9 +2658,55 @@ void Backend::onDisconnect(uint8_t reason)
     sendEventToGui(B2GEvent::BleConnect{false});
 }
 
+void Backend::applyTimeZone(int16_t zone)
+{
+    OS::MutexCS cs(mTimeMutex);
+
+    const TimeZoneTable::Zone *picked = TimeZoneTable::get(zone);
+    if (picked != nullptr) {
+        TimePorting_setTimeZoneRule(picked->rule);
+        mTimeZone = zone;
+    } else {
+        mTimeZone = TimeZoneTable::kAuto;
+        TimePorting_updateTimeZone();  // The phone's zone, from the RTC backup registers
+    }
+    LOG_INFO("time zone: %s\n", picked != nullptr ? picked->name : "auto");
+
+    // Redraw the face now, rather than at the end of the minute.
+    time_t now = time(nullptr);
+    std::tm localTime{};
+    if (localtime_r(&now, &localTime) != nullptr) {
+        sendEventToGui(B2GEvent::Time{localTime});
+    }
+}
+
+void Backend::setClockUtc(int64_t utc)
+{
+    OS::MutexCS cs(mTimeMutex);
+
+    TimePorting_setTime(CivilTime::fromSeconds(utc));
+
+    time_t now = time(nullptr);
+    std::tm localTime{};
+    if (localtime_r(&now, &localTime) != nullptr) {
+        sendEventToGui(B2GEvent::Time{localTime});
+    }
+}
+
 // BLE CurrentTimeService
 void Backend::onWriteTime(std::tm localTime)
 {
+    OS::MutexCS cs(mTimeMutex);
+
+    // With a zone picked, the C library's rule is that zone's, not the
+    // phone's: convert with the phone's own offset, which the RTC backup
+    // registers hold.
+    if (mTimeZone != TimeZoneTable::kAuto) {
+        Driver::Rtc &rtc = Driver::Rtc::GetInstance();
+        setClockUtc(PhoneTime::localToUtc(localTime, PhoneTime::utcOffset(rtc.getTimeZone(), rtc.getDstOffset())));
+        return;
+    }
+
     // 1) Let libc compute DST for this date/time
     localTime.tm_isdst = -1;
 
@@ -2683,6 +2743,8 @@ void Backend::onReadTime(std::tm &localTime)
 
 void Backend::onWriteTimeZoneDST(int tz, int dstOffset)
 {
+    OS::MutexCS cs(mTimeMutex);
+
     int tzCurrent        = Driver::Rtc::GetInstance().getTimeZone();
     int dstOffsetCurrent = Driver::Rtc::GetInstance().getDstOffset();
 
@@ -2694,6 +2756,22 @@ void Backend::onWriteTimeZoneDST(int tz, int dstOffset)
     // has to be written so it reads as set.
     if (Driver::Rtc::GetInstance().isTimeZoneSet() &&
         tzCurrent == tz && dstOffsetCurrent == dstOffset) {
+        return;
+    }
+
+    // With a zone picked, store the phone's zone and keep the face on the
+    // picked one. Keep the phone's local time, as Auto does below: a time the
+    // phone sent before this was converted with its old offset.
+    if (mTimeZone != TimeZoneTable::kAuto) {
+        Driver::Rtc &rtc = Driver::Rtc::GetInstance();
+        const bool clockSet = rtc.isTimeSet();
+        const int64_t utc = static_cast<int64_t>(time(nullptr));
+        rtc.setTimeZone(tz);
+        rtc.setDstOffset(dstOffset);
+        if (clockSet) {
+            setClockUtc(PhoneTime::afterOffsetChange(utc, PhoneTime::utcOffset(tzCurrent, dstOffsetCurrent),
+                                                     PhoneTime::utcOffset(tz, dstOffset)));
+        }
         return;
     }
 
@@ -2728,6 +2806,29 @@ void Backend::onWriteTimeZoneDST(int tz, int dstOffset)
 
 void Backend::onReadTimeZoneDST(int &tz, int &dstOffset)
 {
+    OS::MutexCS cs(mTimeMutex);
+
+    // With a zone picked, the offset the face shows. The live TZ is the
+    // picked zone's rule, so newlib works it out. The app only reads this
+    // for its developer menu; it never writes a read zone back.
+    if (mTimeZone != TimeZoneTable::kAuto) {
+        time_t now = time(nullptr);
+        std::tm local{};
+        if (localtime_r(&now, &local) != nullptr) {
+            tz = static_cast<int>(CivilTime::toSeconds(local) - static_cast<int64_t>(now));
+            // The same wall clock read as standard time is later by the DST
+            // amount. Not from newlib's _timezone: the C library image sets
+            // its own copy and does not export it, and the kernel's is unset.
+            dstOffset = 0;
+            if (local.tm_isdst > 0) {
+                std::tm standard = local;
+                standard.tm_isdst = 0;
+                dstOffset = static_cast<int>(mktime(&standard) - now);
+            }
+            return;
+        }
+    }
+
     dstOffset = Driver::Rtc::GetInstance().getDstOffset();
 
     // BLE TimeZone already includes DST,
@@ -3065,15 +3166,16 @@ void Backend::onGpsFix(bool acquired)
 
 void Backend::onGpsTime(std::time_t utc)
 {
+    OS::MutexCS cs(mTimeMutex);
+
     std::time_t rtc = time(nullptr);
-    uint32_t diff = std::abs(utc - rtc);
+    int64_t diff = static_cast<int64_t>(utc) - static_cast<int64_t>(rtc);
 
-    //LOG_DEBUG("onGpsTime utc = %u, rtc = %u, diff = %d seconds\n", (uint32_t)utc, (uint32_t)rtc, diff);
-
-    if (diff > 5) {
-        std::tm gpstm {};
-        gmtime_r(&utc, &gpstm);
-        Driver::Rtc::GetInstance().set(gpstm);
+    if (diff > 5 || diff < -5) {
+        LOG_INFO("GPS time: clock off by %ld s, corrected\n", static_cast<long>(diff));
+        // The phone's path too: sets the RTC under the time lock and redraws
+        // the face now, rather than at the end of the minute.
+        setClockUtc(static_cast<int64_t>(utc));
     }
 }
 

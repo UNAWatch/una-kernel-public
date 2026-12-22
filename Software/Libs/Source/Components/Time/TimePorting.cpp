@@ -10,11 +10,16 @@
  */
 
 #include "Time/TimePorting.hpp"
+#include "Time/TimeZoneTable.hpp"
 #include "Time/TimeUtils.h"
 #include "Rtc.hpp"
 #include "OS.hpp"
 
+#include <stdlib.h>
+#include <string.h>
 #include <time.h>
+
+#include <atomic>
 
 ////////////////////////////////////////////////////////////////////////////////
 /// Private data
@@ -28,6 +33,14 @@
  * serialized access.
  */
 static OS::Mutex* mMutex;
+
+/**
+ * @brief The C library holds the rule of a zone picked on the watch.
+ *
+ * Set after the rule is applied and cleared before it is replaced, so local
+ * time read between two checks that both see it is that zone's.
+ */
+static std::atomic<bool> mRuleApplied{false};
 
 ////////////////////////////////////////////////////////////////////////////////
 /// Private code
@@ -163,6 +176,46 @@ void TimePorting_assignTime(struct libc_syscalls_time_t* port)
 }
 
 /**
+ * @brief Give the C library a POSIX TZ rule. Call with the lock held.
+ *
+ * newlib's setenv() never frees a value: one longer than the current value
+ * goes in a new block and the old block is lost, so every change from the
+ * phone's zone to a picked one would leak. The variable is instead created
+ * once with room for the longest rule, and rewritten in place.
+ *
+ * @return false if the rule is too long or there was no memory. The rule in
+ *         use is then unchanged.
+ */
+static bool applyRule(const char* posixTz)
+{
+    constexpr size_t kMax = TimeZoneTable::kMaxRuleLength;
+    static char* room = nullptr;
+
+    const size_t length = strlen(posixTz);
+    if (length > kMax) {
+        return false;
+    }
+
+    // Compared, in case something else has set TZ and moved it.
+    if (room == nullptr || getenv("TZ") != room) {
+        char longest[kMax + 1];
+        memset(longest, 'U', kMax);
+        longest[kMax] = '\0';
+        if (setenv("TZ", longest, 1) != 0) {
+            return false;
+        }
+        room = getenv("TZ");
+        if (room == nullptr) {
+            return false;
+        }
+    }
+
+    memcpy(room, posixTz, length + 1);
+    tzset();
+    return true;
+}
+
+/**
  * @brief Update the system timezone based on RTC configuration.
  *
  * Reads the current Time Zone (TZ) and Daylight Saving Time (DST) offset
@@ -172,6 +225,8 @@ void TimePorting_assignTime(struct libc_syscalls_time_t* port)
  */
 void TimePorting_updateTimeZone()
 {
+    mRuleApplied = false;
+
     // Raw data from the RTC
     int tz  = Driver::Rtc::GetInstance().getTimeZone();     // in seconds
     int dst = Driver::Rtc::GetInstance().getDstOffset();    // in seconds
@@ -188,8 +243,8 @@ void TimePorting_updateTimeZone()
 /**
  * @brief Apply a fixed timezone offset in minutes.
  *
- * Builds a POSIX TZ string of the form "UNA±H[:MM]" and applies it using
- * @c setenv("TZ", ...) followed by @c tzset(). This ensures that
+ * Builds a POSIX TZ string of the form "UNA±H[:MM]" and applies it as the
+ * @c TZ variable, followed by @c tzset(). This ensures that
  * functions like @c localtime_r() and @c strftime() reflect the current
  * offset including DST if it has been applied beforehand.
  *
@@ -219,11 +274,25 @@ void TimePorting_setTimeZone(int16_t tz_minutes)
         snprintf(tzstr, sizeof(tzstr), "UNA%+d:%02d", -h, m);
     }
 
-    setenv("TZ", tzstr, 1);
-    tzset();
+    applyRule(tzstr);
 
     unLock();
 }
+
+void TimePorting_setTimeZoneRule(const char* posixTz)
+{
+    if (!posixTz || !lock()) {
+        return;
+    }
+
+    if (applyRule(posixTz)) {
+        mRuleApplied = true;
+    }
+
+    unLock();
+}
+
+bool TimePorting_isTimeZoneKnown() { return mRuleApplied || Driver::Rtc::GetInstance().isTimeZoneSet(); }
 
 /**
  * @brief Set the current UTC time into the hardware RTC.

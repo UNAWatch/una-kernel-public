@@ -18,6 +18,8 @@
     <ClCompile Include="$(ApplicationRoot)\simulator\main.cpp"/>
     <ClCompile Include="$(ApplicationRoot)\generated\simulator\src\mainBase.cpp"/>
     <ClCompile Include="..\..\..\..\ThirdParty\Nayuki\qrcodegen.c"/>
+    <ClCompile Include="..\..\..\..\Libs\Source\Components\Time\TimeZoneData.cpp"/>
+    <ClCompile Include="..\..\..\..\Libs\Source\Components\Time\TimeZoneTable.cpp"/>
     <ClCompile Include="..\..\gui\src\common\FrontendApplication.cpp"/>
     <ClCompile Include="..\..\generated\gui_generated\src\common\FrontendApplicationBase.cpp"/>
     <ClCompile Include="..\..\gui\src\containers\CountdownTimer.cpp"/>
@@ -188,6 +190,7 @@
     <ClCompile Include="..\..\gui\src\glances_screen\GlancesView.cpp"/>
     <ClCompile Include="..\..\generated\gui_generated\src\glances_screen\GlancesViewBase.cpp"/>
     <ClCompile Include="..\..\gui\src\containers\MenuGlances.cpp"/>
+    <ClCompile Include="..\..\gui\src\containers\GlanceOrbitFx.cpp"/>
     <ClCompile Include="..\..\generated\gui_generated\src\containers\MenuGlancesBase.cpp"/>
     <ClCompile Include="..\..\gui\src\containers\MenuGlancesCenterItem.cpp"/>
     <ClCompile Include="..\..\generated\gui_generated\src\containers\MenuGlancesCenterItemBase.cpp"/>
@@ -582,6 +585,8 @@
     <ClInclude Include="..\..\gui\include\gui\glances_screen\GlancesView.hpp"/>
     <ClInclude Include="..\..\generated\gui_generated\include\gui_generated\glances_screen\GlancesViewBase.hpp"/>
     <ClInclude Include="..\..\gui\include\gui\containers\MenuGlances.hpp"/>
+    <ClInclude Include="..\..\gui\include\gui\containers\GlanceOrbitFx.hpp"/>
+    <ClInclude Include="..\..\gui\include\gui\containers\OrbitTiers.hpp"/>
     <ClInclude Include="..\..\generated\gui_generated\include\gui_generated\containers\MenuGlancesBase.hpp"/>
     <ClInclude Include="..\..\gui\include\gui\containers\MenuGlancesCenterItem.hpp"/>
     <ClInclude Include="..\..\generated\gui_generated\include\gui_generated\containers\MenuGlancesCenterItemBase.hpp"/>
@@ -718,7 +723,7 @@
       <MultiProcessorCompilation>true</MultiProcessorCompilation>
       <MinimalRebuild>false</MinimalRebuild>
       <LanguageStandard>stdcpp17</LanguageStandard>
-      <AdditionalIncludeDirectories>../../../../../SDK/Libs/Header/;../../../../Libs/Header/;../../../../ThirdParty/Nayuki/;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>../../../../../SDK/Libs/Header/;../../../../Libs/Header/;../../../../Libs/Header/Components/;../../../../ThirdParty/Nayuki/;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
     <Link>
       <SubSystem>Windows</SubSystem>
@@ -752,4 +757,13 @@
   <ImportGroup Label="ExtensionTargets">
     <Import Project="$(ApplicationRoot)\generated\simulator\msvs\touchgfx_prebuild.targets"/>
   </ImportGroup>
+  <!-- UNA Watch housings for SDK/Simulator/WatchHAL.hpp (F4 cycles them).
+       Runs after TouchGFX's PostBuild, which copies the app's own landscape.png.
+       Copies nothing with an SDK that has no skins. -->
+  <Target Name="UnaWatchHousings" AfterTargets="PostBuild">
+    <ItemGroup>
+      <UnaSkins Include="$(ApplicationRoot)\..\..\..\SDK\Utilities\Simulator\Skins\landscape_*.png"/>
+    </ItemGroup>
+    <Copy SourceFiles="@(UnaSkins)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true"/>
+  </Target>
 </Project>
