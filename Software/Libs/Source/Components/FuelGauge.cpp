@@ -176,8 +176,8 @@ void FuelGauge::setChargerAttached(bool attached)
     // Never the init() retry here: this also runs from Power::pmicHandler(),
     // where a model load (DNR and Refresh waits, up to about 2 s) would delay
     // the USB and charging events. While the gauge is not initialized, the
-    // next fuelGaugeHandler() poll retries init() and writes the off-cable
-    // value through applyChargerState().
+    // next fuelGaugeHandler() poll retries init() and writes the value for
+    // the cable through applyChargerState().
     if (mInited) {
         writeChargerThreshold();
     }
@@ -192,14 +192,17 @@ void FuelGauge::applyChargerState()
         // or not the cable state is known yet.
         const bool retryDue = (OS::GetTimeMs() - mLastInitTryMs) >= skInitRetryMs;
         if (!retryDue || !init()) {
-            // Until init() succeeds, off the cable (or not known yet), write
-            // the 255% value on every poll, best effort, so a 95% cannot allow
-            // the false "full" in the meantime: a stored value, the power-on
-            // default after a reset, or the profile value a failed reload
-            // just wrote. mThrPending is left alone: a successful init()
-            // sets it, and the code below then writes the value for the cable.
-            if (mIsPresent && !(mChargerKnown && mChargerAttached)) {
-                (void)mMAX17262.setFullSocThr(skFullSocThrIdle);
+            // Until init() succeeds, write the value for the cable on every
+            // poll, best effort. Off the cable (or not known yet) that is
+            // 255%, so a 95% cannot allow the false "full" in the meantime: a
+            // stored value, the power-on default after a reset, or the profile
+            // value a failed reload just wrote. On the cable it is 95%, so a
+            // 255% left from an off-cable session does not block the end of
+            // charge. mThrPending is left alone: a successful init() sets it,
+            // and the code below then writes the value for the cable.
+            if (mIsPresent) {
+                const bool attached = mChargerKnown && mChargerAttached;
+                (void)mMAX17262.setFullSocThr(attached ? skFullSocThr : skFullSocThrIdle);
             }
             return;
         }
