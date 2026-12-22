@@ -191,6 +191,11 @@ void Backend::thread()
     // Phone apps allowed to show notifications. No file yet means the
     // defaults: every app allowed, as before the list existed.
     Settings::NotificationApps::GetInstance().load();
+    // The notification thread's fallback list (notificationAppsForBle()),
+    // before the notification service is wired up below: a read timing out on
+    // the first notification would otherwise fall back on the defaults.
+    Settings::NotificationApps::GetInstance().tryGetSettings(mBleNotificationApps);
+
     // Receive live acquisition status from the central link.
     if (Ble::AccessoryCentral *c = Ble::AccessoryCentral::instance()) {
         c->attachStatusCallback(this);
@@ -2090,6 +2095,10 @@ void Backend::guiHandler(const G2BEvent::AccessoryForget &evt)
 
 void Backend::sendNotificationApps()
 {
+    // Backend thread only: copies read and sent from one thread reach the GUI
+    // in the order they were read, so an older copy never replaces a newer
+    // one. Other threads call requestNotificationApps().
+    //
     // The GUI gets a copy rather than reading the settings itself: the
     // settings lock is held for a whole file write, which the GUI thread must
     // not wait on. The GUI orders the list for display
@@ -2115,6 +2124,13 @@ const NotificationAppList& Backend::notificationAppsForBle()
 void Backend::guiHandler(const G2BEvent::NotificationAppsReq &evt)
 {
     sendNotificationApps();
+}
+
+void Backend::requestNotificationApps()
+{
+    if (!sendEventToBackend(G2BEvent::NotificationAppsReq{})) {
+        LOG_WARNING("notification apps not sent (Backend queue full)\n");
+    }
 }
 
 void Backend::guiHandler(const G2BEvent::NotificationAllApps &evt)
@@ -2548,7 +2564,9 @@ void Backend::reloadSettingsAfterMsd()
     WatchSettingsLocal settingsLocal = slm.getSettings();
     sendEventToGui(B2GEvent::SettingsLocal{settingsLocal});
 
-    sendNotificationApps();
+    // This can run on the USB task (onDisconnect()): the Backend thread sends
+    // the list (requestNotificationApps()).
+    requestNotificationApps();
 }
 
 void Backend::onSystemErrorDisplay(SystemError code)
@@ -2988,7 +3006,7 @@ void Backend::onNotificationAdd(std::shared_ptr<PhoneNotification> &notification
             return true;
         });
         if (saved) {
-            sendNotificationApps();
+            requestNotificationApps();
         }
     }
 
@@ -3013,7 +3031,7 @@ void Backend::onAppName(const std::string &appId, const std::string &name)
                 return !settingsOnUsb() && list.recordSeen(appId, name, now);
             });
     if (saved) {
-        sendNotificationApps();
+        requestNotificationApps();
     }
 }
 

@@ -548,7 +548,11 @@ private:
 
     /// Send the GUI a copy of the notification app list as saved. Not sent if
     /// the settings lock times out: the GUI keeps the copy it has.
+    /// Send the GUI a copy of the notification app list. Backend thread only.
     void sendNotificationApps();
+    /// From any other thread: have the Backend thread send the list, so every
+    /// copy is read and sent in order.
+    void requestNotificationApps();
 
     /// The notification app list for the notification thread
     /// (onNotificationAdd(), wantsAppName()). A read that times out on the
