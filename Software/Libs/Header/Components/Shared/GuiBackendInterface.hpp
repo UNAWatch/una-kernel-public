@@ -82,6 +82,9 @@ struct BleStartFCC {
 };
 struct BleStopFCC {};
 
+// Heart-rate broadcast: switch Bluetooth to the mode the service wants.
+struct BleBroadcastMode {};
+
 struct PhoneNotificationPositiveAction {
     std::shared_ptr<PhoneNotification> notification;
 };
@@ -324,6 +327,7 @@ using Data = std::variant<
         BleUnpair,
         BleStartFCC,
         BleStopFCC,
+        BleBroadcastMode,
 
         PhoneNotificationPositiveAction,
         PhoneNotificationNegativeAction,

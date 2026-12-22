@@ -131,6 +131,27 @@ public:
      */
     virtual bool delCharacteristic(CharacteristicHandle handle) override;
 
+    virtual bool addReadOnlyDescriptor(CharacteristicHandle handle,
+            uint16_t uuid16, const uint8_t *pValue, uint8_t len) override;
+
+    virtual void setServiceOptional(ServiceHandle handle) override;
+
+    virtual bool isServiceActive(ServiceHandle handle) override;
+
+    virtual void setCharacteristicDroppable(CharacteristicHandle handle) override;
+
+    virtual int freeAttributeRecords() override { return mFreeRecords; }
+
+    virtual void setServiceBroadcastOnly(ServiceHandle handle) override;
+
+    virtual void setCharacteristicOpen(CharacteristicHandle handle) override;
+
+    virtual bool setBroadcastMode(bool on) override;
+
+    virtual bool isBroadcastMode() override { return mBroadcast; }
+
+    virtual bool isSwitchingMode() override { return mSwitching; }
+
     /**
      * @brief   Retrieve a service handle by its UUID.
      * @param   uuid: UUID of the desired service.
@@ -179,6 +200,9 @@ public:
 
     virtual bool trySetCharacteristicValue(Ble::CharacteristicHandle handle,
             const uint8_t *pData, uint8_t len, bool *pPoolFull = nullptr) override;
+
+    virtual bool setCharacteristicValueNoWait(Ble::CharacteristicHandle handle,
+            const uint8_t *pData, uint8_t len, uint32_t budgetMs) override;
 
     /**
      * @brief   Attach a status callback for BLE events.
@@ -401,18 +425,37 @@ private:
         UUID uuid;
         uint8_t handlesNum;
         uint16_t handle;
+        bool optional;      // may be left out if the BLE chip has no room
+        bool active;        // made it into the attribute table
+        bool broadcastOnly; // added in broadcast mode only (all others: only outside it)
 
         void clear()
         {
             uuid.clear();
             handlesNum = 0;
             handle = 0;
+            optional = false;
+            active = false;
+            broadcastOnly = false;
         }
     };
     ServiceHolder mServiceHolder[skServicesMax] {};
 
+    // Attribute records the BLE chip still had free when an optional service
+    // did not fit (-1: not measured, everything fitted).
+    int mFreeRecords = -1;
+
+    // Broadcast mode: Bluetooth runs with the broadcast-only services and
+    // advertises them to anyone (see setBroadcastMode()).
+    volatile bool mBroadcast = false;
+    // A mode switch is dropping the link: no advertising restart on disconnect.
+    volatile bool mSwitching = false;
+
+    bool startBroadcastAdv();
+
     // Characteristics
-    static const uint32_t skCharacteristicsMax = 20;
+    static const uint32_t skCharacteristicsMax = 24;
+    static const uint8_t skDescValueMax = 4;
     struct CharacteristicHolder {
         UUID uuid;
         uint16_t len;
@@ -420,6 +463,13 @@ private:
         ServiceHolder *service;
         uint16_t handle;
         Interface::IBle::CharacteristicCallback *callback;
+        // One optional read-only descriptor (0 = none)
+        uint16_t descUuid16;
+        uint8_t descLen;
+        uint8_t descValue[skDescValueMax];
+        bool droppable;     // may be left out when the chip is short of room
+        bool skipped;       // left out of the attribute table this time
+        bool open;          // no encryption needed to read, write or subscribe
 
         void clear()
         {
@@ -429,6 +479,12 @@ private:
             service = nullptr;
             handle = 0;
             callback = nullptr;
+            descUuid16 = 0;
+            descLen = 0;
+            memset(descValue, 0, sizeof(descValue));
+            droppable = false;
+            skipped = false;
+            open = false;
         }
     };
     CharacteristicHolder mCharacteristicHolder[skCharacteristicsMax] {};

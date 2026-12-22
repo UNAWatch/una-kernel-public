@@ -29,6 +29,8 @@ bool AccessoryManager::prepare(uint32_t kinds, uint32_t ownerPid)
         return false;  // nothing we support requested
     }
 
+    OS::MutexCS cs(mLock);
+
     // Don't let a second app hijack a link another app already owns. (The owner
     // re-preparing is fine; a crashed owner is cleared first via onAppStopped.)
     if (mActive && mOwnerPid != 0 && mOwnerPid != ownerPid) {
@@ -101,6 +103,7 @@ bool AccessoryManager::prepare(uint32_t kinds, uint32_t ownerPid)
 
 void AccessoryManager::release(uint32_t callerPid)
 {
+    OS::MutexCS cs(mLock);
     if (!mActive) {
         return;
     }
@@ -127,10 +130,40 @@ void AccessoryManager::releaseActive()
     body.clearExternalHr();
     mActive = false;
     mOwnerPid = 0;
+    mSuspended = false;     // nothing to resume after a Bluetooth restart
+}
+
+bool AccessoryManager::suspendForBleRestart()
+{
+    OS::MutexCS cs(mLock);
+    Ble::AccessoryCentral *central = Ble::AccessoryCentral::instance();
+    if (!mActive || central == nullptr || !central->isAcquiring()) {
+        return false;
+    }
+    LOG_INFO("released for a Bluetooth restart\n");
+    central->release();
+    mSuspended = true;
+    return true;
+}
+
+void AccessoryManager::resumeAfterBleRestart()
+{
+    OS::MutexCS cs(mLock);
+    if (!mSuspended) {
+        return;
+    }
+    mSuspended = false;
+    Ble::AccessoryCentral *central = Ble::AccessoryCentral::instance();
+    if (mActive && central != nullptr) {
+        // The owner still wants it (a release meanwhile cleared mActive)
+        LOG_INFO("acquiring again after the Bluetooth restart\n");
+        central->requestAcquire();
+    }
 }
 
 void AccessoryManager::applyModeChange(uint8_t mode)
 {
+    OS::MutexCS cs(mLock);
     if (!mActive) {
         return;  // nothing acquiring; the next prepare() picks up the new mode
     }
@@ -149,6 +182,7 @@ void AccessoryManager::applyModeChange(uint8_t mode)
 
 void AccessoryManager::onAppStopped(uint32_t pid)
 {
+    OS::MutexCS cs(mLock);
     if (mActive && pid == mOwnerPid) {
         LOG_INFO("owner app stopped; releasing accessory\n");
         release(pid);

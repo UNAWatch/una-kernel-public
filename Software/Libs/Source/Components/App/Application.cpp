@@ -15,6 +15,10 @@
 #include "ComponentFactory.hpp"
 #include "SDK/Messages/SensorLayerMessages.hpp"
 #include "SDK/Messages/AccessoryMessages.hpp"
+#include "SDK/Messages/RemoteMessages.hpp"
+#include "BLE/Services/HidService.hpp"
+#include "BLE/Services/HeartRateService.hpp"
+#include "SDK/Messages/HrBroadcastMessages.hpp"
 #include "SensorLayer/Core/SensorManager.hpp"
 #include "App/AccessoryManager.hpp"
 #include "Buzzer.hpp"
@@ -2103,6 +2107,59 @@ void AppInstance::slMsgHandler(SDK::MessageBase* msg)
             LOG_DEBUG("[%s] Requests accessory release\n", mInfo.name);
             App::AccessoryManager::getInstance().release(msg->getProcessId());
             mMessageMgr.signalCompletion(msg, SDK::MessageResult::SUCCESS);
+        } break;
+
+        case SDK::MessageType::REQUEST_REMOTE_KEY: {
+            auto* req = static_cast<SDK::Message::Remote::RequestKey*>(msg);
+            Ble::HidService *hid = Ble::HidService::instance();
+
+            bool ok = true;
+            if (hid == nullptr) {
+                req->state = static_cast<uint8_t>(SDK::Remote::State::UNAVAILABLE);
+                ok = (req->keys == 0);
+            } else {
+                if (req->keys != 0) {
+                    LOG_DEBUG("[%s] Remote key 0x%08X\n", mInfo.name, req->keys);
+                    ok = hid->press(req->keys, req->holdMs);
+                }
+                req->state = static_cast<uint8_t>(hid->state());
+            }
+            {
+                // Once per boot: what the first app to ask was told, and why.
+                // Atomic: apps ask from their own threads.
+                static std::atomic<bool> sLogged { false };
+                if (!sLogged.exchange(true)) {
+                    LOG_INFO("[%s] Remote state %u (BLE chip room %d records)\n", mInfo.name,
+                            (unsigned)req->state,
+                            ComponentFactory::GetInstance().getBle().freeAttributeRecords());
+                }
+            }
+            mMessageMgr.signalCompletion(msg, ok ? SDK::MessageResult::SUCCESS
+                                                 : SDK::MessageResult::FAIL);
+        } break;
+
+        case SDK::MessageType::REQUEST_HR_BROADCAST: {
+            auto* req = static_cast<SDK::Message::HrBroadcast::Request*>(msg);
+            Ble::HeartRateService *hr = Ble::HeartRateService::instance();
+
+            bool ok;
+            if (hr == nullptr) {
+                req->state = static_cast<uint8_t>(SDK::HrBroadcast::State::UNAVAILABLE);
+                req->sent = 0;
+                ok = (req->command == static_cast<uint8_t>(SDK::HrBroadcast::Command::QUERY));
+            } else {
+                uint8_t state = 0;
+                uint32_t sent = 0;
+                ok = hr->request(req->command, req->bpm, msg->getProcessId(), state, sent);
+                req->state = state;
+                req->sent = sent;
+            }
+            if (req->command != static_cast<uint8_t>(SDK::HrBroadcast::Command::UPDATE)) {
+                LOG_INFO("[%s] HR broadcast command %u: state %u\n", mInfo.name,
+                        (unsigned)req->command, (unsigned)req->state);
+            }
+            mMessageMgr.signalCompletion(msg, ok ? SDK::MessageResult::SUCCESS
+                                                 : SDK::MessageResult::FAIL);
         } break;
 
         default:

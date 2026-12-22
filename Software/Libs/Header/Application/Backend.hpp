@@ -27,6 +27,8 @@
 #include "BLE/Services/FileTransferService.hpp"
 #include "BLE/Services/NotificationService.hpp"
 #include "BLE/Services/MediaService.hpp"
+#include "BLE/Services/HidService.hpp"
+#include "BLE/Services/HeartRateService.hpp"
 #include "BLE/Services/CustomCommandService.hpp"
 #include "BLE/Services/NordicUartService.hpp"
 
@@ -77,6 +79,7 @@ struct Backend : public IGuiBackend,
                  public Ble::NotificationService::Callback,
                  public Ble::MediaService::Callback,
                  public Ble::CustomCommandService::Callback,
+                 public Ble::HeartRateService::Callback,
                  public Interface::IGps::Callback,
                  public App::LifeCycleCallback,
                  public DailyHealth::Service::Callback,
@@ -162,6 +165,8 @@ private:
     Ble::FileTransferService *pBleFileTransferService = nullptr;
     Ble::NotificationService *pBleNotificationService = nullptr;
     Ble::MediaService *pBleMediaService = nullptr;
+    Ble::HidService *pBleHidService = nullptr;
+    Ble::HeartRateService *pBleHeartRateService = nullptr;
     Ble::CustomCommandService *pBleCustomCommandService = nullptr;
     Ble::NordicUartService *pBleNordicUartService = nullptr;
 
@@ -277,6 +282,10 @@ private:
     void guiHandler(const G2BEvent::BleUnpair &evt);
     void guiHandler(const G2BEvent::BleStartFCC &evt);
     void guiHandler(const G2BEvent::BleStopFCC &evt);
+    void guiHandler(const G2BEvent::BleBroadcastMode &evt);
+
+    // Ble::HeartRateService::Callback
+    virtual void onHrBroadcastModeWanted() override;
 
     void guiHandler(const G2BEvent::PhoneNotificationPositiveAction &evt);
     void guiHandler(const G2BEvent::PhoneNotificationNegativeAction &evt);

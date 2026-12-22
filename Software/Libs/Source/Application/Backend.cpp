@@ -230,7 +230,10 @@ void Backend::thread()
 
         pBleCurrentTimeService = new (std::nothrow) Ble::CurrentTimeService(ble, this, true);
 
-        pBleBatteryService = new (std::nothrow) Ble::BatteryService(ble, this);
+        // Left out in the remote firmware: the BlueNRG-2 takes no more services
+        // than UNA's six, and the HID remote needs a slot. The watch still shows
+        // its battery; phones lose the standard Battery Service (0x180F).
+        // pBleBatteryService = new (std::nothrow) Ble::BatteryService(ble, this);
 
         pBleFileTransferService = new (std::nothrow) Ble::FileTransferService(ble, this, mBleFileSystem);
 
@@ -250,6 +253,14 @@ void Backend::thread()
             pBleMediaService = new (std::nothrow) Ble::MediaService(ble, *pBleCustomCommandService);
             pBleMediaService->attachCallback(this);
         }
+
+        // HID remote (camera shutter, media keys) for apps: REQUEST_REMOTE_KEY.
+        // Created last; optional, so BLE still starts if the chip has no room.
+        pBleHidService = new (std::nothrow) Ble::HidService(ble);
+
+        // Heart-rate broadcast for apps: REQUEST_HR_BROADCAST. Broadcast-only:
+        // it is in the attribute table only while an app broadcasts.
+        pBleHeartRateService = new (std::nothrow) Ble::HeartRateService(ble, this);
 
         if (settingsDebug.bleCfg.useNUS && settingsDebug.logCfg.logToBLE &&
                 pBleNordicUartService)
@@ -482,6 +493,19 @@ void Backend::bleMonitorTimCallback(void *arg)
 {
     Interface::IBle &ble = ComponentFactory::GetInstance().getBle();
 
+    if (pBleHeartRateService) {
+        // A heart-rate broadcast whose app went quiet: back to the phone link.
+        // Otherwise, if Bluetooth isn't in the mode asked for and isn't
+        // switching, the request to switch was lost (Backend's queue was
+        // full): ask again.
+        if (!pBleHeartRateService->stopIfStale()
+                && pBleHeartRateService->wanted() != ble.isBroadcastMode()
+                && !ble.isSwitchingMode()) {
+            LOG_WARNING("Bluetooth not in the asked mode: switching\n");
+            onHrBroadcastModeWanted();
+        }
+    }
+
     if (ble.isConnected()) {
         return;
     }
@@ -497,7 +521,7 @@ void Backend::bleMonitorTimCallback(void *arg)
             // Fall through to enable() on next timer tick
             return;
         }
-        if (ble.isBonded()) {
+        if (ble.isBonded() || ble.isBroadcastMode()) {
             LOG_WARNING("Restart BLE advertising\n");
             ble.startAdvertising();
         }
@@ -506,12 +530,26 @@ void Backend::bleMonitorTimCallback(void *arg)
 
     LOG_WARNING("Restart BLE\n");
     if (ble.enable()) {
+        // Recovered into the broadcast table, but the heart-rate service
+        // didn't set up: end the broadcast, as a failed switch does, and go
+        // back to the phone link.
+        if (ble.isBroadcastMode() && pBleHeartRateService
+                && !pBleHeartRateService->ready()) {
+            LOG_ERROR("Broadcast recovered without the heart rate service\n");
+            uint32_t session = 0;
+            if (pBleHeartRateService->wanted(session)) {
+                pBleHeartRateService->onModeApplied(true, false, session);
+            }
+            onHrBroadcastModeWanted();
+            return;
+        }
+
         bool isBonded = ble.isBonded();
 
         // Update bond state in GUI
         sendEventToGui(B2GEvent::BleBond {ble.getBondedCount()});
 
-        if (isBonded) {
+        if (isBonded || ble.isBroadcastMode()) {
             ble.startAdvertising();
         }
     }
@@ -769,6 +807,69 @@ void Backend::guiHandler(const G2BEvent::BleStopFCC &evt)
     // Restart BLE
     bleMonitorTimCallback(nullptr);
     // Restart BLE monitor timer
+    mBleMonitorTimer.start(skBleMonitorPeriodMs);
+}
+
+void Backend::onHrBroadcastModeWanted()
+{
+    // Called on an app's kernel thread or the timer thread: the restart
+    // blocks for a second or two, so it runs on Backend's own thread. Never
+    // waits for room in the queue; if the event is dropped, the BLE monitor
+    // sees the mismatch and asks again.
+    if (!sendEventToBackend(G2BEvent::BleBroadcastMode{})) {
+        LOG_WARNING("Broadcast mode change not queued; the BLE monitor retries\n");
+    }
+}
+
+void Backend::guiHandler(const G2BEvent::BleBroadcastMode &evt)
+{
+    (void)evt;
+    if (pBleHeartRateService == nullptr) {
+        return;
+    }
+    Interface::IBle &ble = ComponentFactory::GetInstance().getBle();
+
+    // The restart resets the chip, which also carries an accessory strap's
+    // link, without the disconnection event the strap's link waits for. Let
+    // go of the strap first and acquire it again after, if its app still
+    // wants it then.
+    bool reacquireAccessory = false;
+
+    mBleMonitorTimer.stop();
+    // Three passes at most: a failed switch into broadcast clears the wish and
+    // the next pass restores the phone link; a failure that belonged to an
+    // older session leaves the newer one to the next pass.
+    for (int pass = 0; pass < 3; pass++) {
+        uint32_t session = 0;
+        const bool want = pBleHeartRateService->wanted(session);
+        if (want == ble.isBroadcastMode() && ble.isEnabled()) {
+            if (!want || pBleHeartRateService->ready()) {
+                break;
+            }
+            // Already in the broadcast table, from an older session's switch,
+            // but the heart rate service didn't set up: this session can't
+            // send either. End it; the next pass restores the phone link.
+            LOG_ERROR("Broadcast mode on, but the heart rate service is not ready\n");
+            pBleHeartRateService->onModeApplied(true, false, session);
+            continue;
+        }
+        if (!reacquireAccessory) {
+            reacquireAccessory = App::AccessoryManager::getInstance().suspendForBleRestart();
+        }
+        bool ok = ble.setBroadcastMode(want);
+        if (ok && want && !pBleHeartRateService->ready()) {
+            LOG_ERROR("Broadcast mode on, but the heart rate service is not ready\n");
+            ok = false;
+        }
+        pBleHeartRateService->onModeApplied(want, ok, session);
+        if (ok) {
+            break;
+        }
+    }
+    if (reacquireAccessory) {
+        App::AccessoryManager::getInstance().resumeAfterBleRestart();
+    }
+    sendEventToGui(B2GEvent::BleBond {ble.getBondedCount()});
     mBleMonitorTimer.start(skBleMonitorPeriodMs);
 }
 
