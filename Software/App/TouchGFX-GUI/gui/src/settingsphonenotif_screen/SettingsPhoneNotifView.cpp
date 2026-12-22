@@ -76,7 +76,9 @@ void SettingsPhoneNotifView::setApps(const NotificationAppList& apps)
     if (!mLoaded) {
         mLoaded = true;
         menu.showListContent(true);
-    } else if (!selectedId.empty()) {
+    } else if (!selectedId.empty() && !mApps.allApps) {
+        // (With All apps on there are no app rows: updateRowCount() has put
+        // the cursor on All apps.)
         for (size_t i = 0; i < mApps.apps.size(); ++i) {
             if (mApps.apps[i].id == selectedId) {
                 const int16_t item = Ids::ID_FIRST_APP + static_cast<int16_t>(i);
@@ -159,6 +161,16 @@ void SettingsPhoneNotifView::updateRowCount()
         menu.setNumberOfItems(1 + static_cast<int16_t>(mApps.apps.size()));
         menu.setInfoMsg(mApps.apps.empty() ? T_TEXT_NO_APPS : TYPED_TEXT_INVALID);
     }
+
+    // setNumberOfItems() puts the side bar back at the top and keeps the
+    // cursor where it was, which may now be past the last row: keep the
+    // cursor on a row, and the side bar on the cursor.
+    const int16_t rows = menu.getNumberOfItems();
+    int16_t item = static_cast<int16_t>(menu.getSelectedItem());
+    if (item >= rows) {
+        item = rows - 1;
+    }
+    menu.snapToItem(item);
 }
 
 void SettingsPhoneNotifView::appLabel(const std::string& text,

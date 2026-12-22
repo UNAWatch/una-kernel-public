@@ -1743,7 +1743,15 @@ void Backend::guiHandler(const G2BEvent::MsdOpen &evt)
         LOG_INFO("MSD already open\n");
         return;
     }
-    mMsdOpen = true;
+    // Under the notification apps' settings lock: those are saved from the
+    // notification thread, and a save spans several file calls, so FatFs's
+    // per-call lock in release() below would not keep one from running into
+    // the handover. Taking it waits for a save under way, and every save
+    // after it checks settingsOnUsb() under the same lock and skips.
+    if (!Settings::NotificationApps::GetInstance().whileLocked([this] { mMsdOpen = true; })) {
+        LOG_ERROR("Notification apps busy; not opening MSD\n");
+        return;
+    }
 
     // Before the delay and stopAll(), so the GUI has stopped offering a way
     // off the charging screen by the time the host can reach the volume.
@@ -2088,10 +2096,20 @@ void Backend::sendNotificationApps()
     // (NotificationAppList::sortedForDisplay).
     auto apps = std::make_shared<NotificationAppList>();
     if (!Settings::NotificationApps::GetInstance().tryGetSettings(*apps)) {
-        LOG_WARNING("notification apps busy; GUI keeps its copy\n");
-        return;
+        // Answered all the same, with no list: the GUI shows the last copy it
+        // had again, so a switch whose save failed goes back.
+        LOG_WARNING("notification apps busy; GUI shows its last copy\n");
+        apps.reset();
     }
     sendEventToGui(B2GEvent::NotificationApps{std::move(apps)});
+}
+
+const NotificationAppList& Backend::notificationAppsForBle()
+{
+    if (!Settings::NotificationApps::GetInstance().tryGetSettings(mBleNotificationApps)) {
+        LOG_WARNING("notification apps busy; using the last list read\n");
+    }
+    return mBleNotificationApps;
 }
 
 void Backend::guiHandler(const G2BEvent::NotificationAppsReq &evt)
@@ -2102,7 +2120,14 @@ void Backend::guiHandler(const G2BEvent::NotificationAppsReq &evt)
 void Backend::guiHandler(const G2BEvent::NotificationAllApps &evt)
 {
     if (Settings::NotificationApps::GetInstance().updateSettings([&](NotificationAppList &apps) {
+            // Not while the file may hold an edit made over USB that is not
+            // loaded yet (settingsOnUsb()): the screen goes back to the list
+            // as saved.
+            if (settingsOnUsb()) {
+                return false;
+            }
             apps.allApps = evt.on;
+            return true;
         })) {
         LOG_INFO("notifications from all apps %s\n", evt.on ? "on" : "off");
     } else {
@@ -2121,6 +2146,10 @@ void Backend::guiHandler(const G2BEvent::NotificationAppSet &evt)
     // while the screen was open (setAllowed).
     const uint32_t now = static_cast<uint32_t>(std::time(nullptr));
     if (Settings::NotificationApps::GetInstance().updateSettings([&](NotificationAppList &apps) {
+            // As for All apps.
+            if (settingsOnUsb()) {
+                return false;
+            }
             apps.setAllowed(id, evt.on, now);
             // Saved only if the switch took: an app that could not be added
             // back is not switched off, and saying so would be wrong.
@@ -2940,7 +2969,9 @@ void Backend::onNotificationAdd(std::shared_ptr<PhoneNotification> &notification
     // it in the notification settings. Saved only when the list changes,
     // which recordSeen() keeps rare for apps already known.
     auto& appsStore = Settings::NotificationApps::GetInstance();
-    NotificationAppList apps = appsStore.getSettings();
+    // A copy, as recordSeen() below changes it. Never the defaults a lock
+    // timeout gives, which would let every app through.
+    NotificationAppList apps = notificationAppsForBle();
     const uint32_t now = static_cast<uint32_t>(std::time(nullptr));
     if (apps.recordSeen(notification->getAppId(), notification->getAppName(), now)) {
         const bool saved = appsStore.updateSettings([&](NotificationAppList& list) {
@@ -2991,7 +3022,7 @@ bool Backend::wantsAppName(const std::string &appId)
     // Only apps the notification settings list does not have a name for.
     // (NotificationService does not ask again for one the phone answered
     // with no name.)
-    const NotificationAppList apps = Settings::NotificationApps::GetInstance().getSettings();
+    const NotificationAppList& apps = notificationAppsForBle();
     const NotificationAppList::App* app =
             apps.find(NotificationAppList::normalize(appId, NotificationAppList::kMaxIdLen));
     return app == nullptr || app->name.empty();

@@ -58,18 +58,20 @@ public:
     bool mayAsk(std::string_view appId)
     {
         // Start over if the phone connected since the last request.
-        const uint32_t connects = mConnects.load(std::memory_order_acquire);
-        if (connects != mSeenConnects) {
-            mSeenConnects = connects;
-            mFailed = false;
-            mAsked.clear();
-        }
+        startOverIfNew(connection());
         return allowed(normalizeId(appId));
     }
 
-    /// The phone answered the request, with or without a name.
-    void onAnswered(std::string_view appId)
+    /// The connection a request goes out on. Read just before sending it and
+    /// passed back with its result, so the result counts against the link it
+    /// came from: a reconnect after mayAsk() and before the request would
+    /// otherwise wipe a failure on the new link at the next mayAsk().
+    uint32_t connection() const { return mConnects.load(std::memory_order_acquire); }
+
+    /// The phone answered the request sent on `sentOn`, with or without a name.
+    void onAnswered(std::string_view appId, uint32_t sentOn)
     {
+        startOverIfNew(sentOn);
         const std::string id = normalizeId(appId);
         if (!allowed(id)) {
             return;
@@ -77,8 +79,12 @@ public:
         mAsked.push_back(id);
     }
 
-    /// The phone did not answer the request, or rejected it.
-    void onFailed() { mFailed = true; }
+    /// The phone did not answer the request sent on `sentOn`, or rejected it.
+    void onFailed(uint32_t sentOn)
+    {
+        startOverIfNew(sentOn);
+        mFailed = true;
+    }
 
     /// The phone connected (again): forget everything before the next
     /// request. Safe to call from any thread, and never lost.
@@ -90,6 +96,18 @@ private:
         return NotificationAppList::normalize(appId, NotificationAppList::kMaxIdLen);
     }
 
+    /// Forget the last connection's answers and failure once one newer than
+    /// it is seen. A result from the connection already seen changes nothing
+    /// here: one from an older link stays cleared by the reset.
+    void startOverIfNew(uint32_t connects)
+    {
+        if (connects != mSeenConnects) {
+            mSeenConnects = connects;
+            mFailed = false;
+            mAsked.clear();
+        }
+    }
+
     bool allowed(const std::string &id) const
     {
         return !mFailed && !id.empty() && mAsked.size() < kMaxAskedApps &&
@@ -97,7 +115,7 @@ private:
     }
 
     std::atomic<uint32_t> mConnects {0};  ///< Connections so far (any thread)
-    uint32_t mSeenConnects = 0;           ///< mConnects at the last request
+    uint32_t mSeenConnects = 0;           ///< Connection the state below is for
     bool mFailed = false;
     std::vector<std::string> mAsked;      ///< Answered on this connection
 };

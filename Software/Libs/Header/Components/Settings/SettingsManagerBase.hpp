@@ -62,6 +62,19 @@ public:
         return tmp;
     }
 
+    // Run `f` under the settings lock: a save in progress has finished before
+    // it runs, and a save after it (whose change runs under the same lock)
+    // sees whatever it set. False, without running `f`, if the lock timed out.
+    template<typename F>
+    bool whileLocked(F f) {
+        if (!mMutex.lock(skMutexTimeout)) {
+            return false;
+        }
+        f();
+        mMutex.release();
+        return true;
+    }
+
     // As getSettings(), but a lock timeout returns false and leaves `out` as
     // it was, rather than handing back defaults that look like real settings.
     bool tryGetSettings(SettingsType& out) {

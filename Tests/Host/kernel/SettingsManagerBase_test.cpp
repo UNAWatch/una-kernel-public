@@ -236,3 +236,25 @@ TEST_F(SettingsUpdate, TryGetSettingsWithoutTheLockLeavesTheCopy)
     EXPECT_FALSE(m->tryGetSettings(out));
     EXPECT_EQ(out.level, 42);
 }
+
+TEST_F(SettingsUpdate, WhileLockedRunsTheCall)
+{
+    TestManager m;
+    bool ran = false;
+    EXPECT_TRUE(m.whileLocked([&] { ran = true; }));
+    EXPECT_TRUE(ran);
+}
+
+// No lock: whileLocked() says so and does not run the call, so a caller
+// that must not go on without the lock (opening the USB drive) can stop.
+TEST_F(SettingsUpdate, WhileLockedWithoutTheLockRunsNothing)
+{
+    std::unique_ptr<TestManager> m;
+    {
+        OS::MutexInitFailure noMutex;
+        m = std::make_unique<TestManager>();
+    }
+    bool ran = false;
+    EXPECT_FALSE(m->whileLocked([&] { ran = true; }));
+    EXPECT_FALSE(ran);
+}

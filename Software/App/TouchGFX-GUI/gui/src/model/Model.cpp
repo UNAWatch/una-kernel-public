@@ -2030,10 +2030,13 @@ void Model::accessorySetMode(uint8_t mode)
 
 void Model::onDataEvent(const B2GEvent::NotificationApps &evt)
 {
+    // No list means the backend could not read it: the screen is told all
+    // the same and shows the last copy again, so a switch whose save failed
+    // goes back.
     if (evt.apps) {
         mNotificationApps = evt.apps;
-        modelListener->onNotificationApps();
     }
+    modelListener->onNotificationApps();
 }
 
 void Model::requestNotificationApps()

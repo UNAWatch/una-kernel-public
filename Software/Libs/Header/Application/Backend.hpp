@@ -446,7 +446,9 @@ private:
 
     /// Mass storage opened and not yet closed. Set and cleared on the Backend
     /// thread only, by the MsdOpen and MsdClose handlers; atomic so the CLI
-    /// can read it.
+    /// can read it. Set under the notification apps' settings lock too, so a
+    /// save that checks settingsOnUsb() under that lock cannot still be
+    /// writing when the volume is handed over.
     std::atomic<bool> mMsdOpen {false};
 
     /// Unplugs whose settings reload has not finished. Counted by
@@ -547,6 +549,13 @@ private:
     /// Send the GUI a copy of the notification app list as saved. Not sent if
     /// the settings lock times out: the GUI keeps the copy it has.
     void sendNotificationApps();
+
+    /// The notification app list for the notification thread
+    /// (onNotificationAdd(), wantsAppName()). A read that times out on the
+    /// settings lock gives the last list read rather than the defaults, which
+    /// would let every app through. Used on that thread only.
+    const NotificationAppList& notificationAppsForBle();
+    NotificationAppList mBleNotificationApps;
 
     // Ble::AccessoryCentral::ScanCallback - forwards discovery results to GUI.
     void onScanResult(const Ble::AccessoryCentral::ScanResult &result) override;
