@@ -515,6 +515,9 @@ void NotificationService::fetchAppName(uint32_t uid, const std::string &appId)
     {{
         {CANS::AttributeID::ATTRIBUTE_ID_APP_NAME, 32, {}}
     }};
+    // The link this goes out on, so the result counts against it
+    // (AppNameRequests::connection()).
+    const uint32_t sentOn = mAppNameRequests.connection();
     bool noAnswer = false;
     if (!androidFetchAttr(nameAttrList.data(), nameAttrList.size(), scratch, &noAnswer)) {
         if (noAnswer) {
@@ -522,7 +525,7 @@ void NotificationService::fetchAppName(uint32_t uid, const std::string &appId)
             // name attribute does): asking again would hold up every
             // notification for nothing.
             LOG_WARNING("[UID: %u] Phone sent no app name; not asking again until it reconnects\n", uid);
-            mAppNameRequests.onFailed();
+            mAppNameRequests.onFailed(sentOn);
         } else {
             // Not sent (the link was busy): asked again on the app's next
             // notification.
@@ -533,7 +536,7 @@ void NotificationService::fetchAppName(uint32_t uid, const std::string &appId)
 
     // Not asked about again on this connection, even if the answer had no
     // name or the settings list cannot keep the app.
-    mAppNameRequests.onAnswered(appId);
+    mAppNameRequests.onAnswered(appId, sentOn);
     if (!scratch->appName.empty()) {
         mObserver.notify(&NotificationService::Callback::onAppName, appId, scratch->appName);
     }

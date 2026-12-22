@@ -132,7 +132,8 @@ public:
     virtual void onAccessoryScanResult() { }
     virtual void onAccessoryStatus() { }
 
-    // Phone notification apps: a new copy is in Model::notificationApps().
+    // Phone notification apps: the backend answered. Model::notificationApps()
+    // holds the new copy, or the last one if the backend could not read it.
     virtual void onNotificationApps() { }
 
     // Compass (Settings > Sensors > Compass).

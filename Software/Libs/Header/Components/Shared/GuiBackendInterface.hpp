@@ -676,6 +676,8 @@ struct HomeWidget {
 // changes, and in answer to NotificationAppsReq, NotificationAllApps and
 // NotificationAppSet, so a switch the backend could not save goes back to
 // what was saved. A copy, so the GUI never waits on the settings file.
+// `apps` is null when the backend could not read the list (the settings file
+// was being written): the GUI then shows the last copy it had again.
 struct NotificationApps {
     std::shared_ptr<const NotificationAppList> apps;
 };

@@ -21,7 +21,7 @@ TEST(AppNameRequests, AsksAboutAnyAppAtFirst)
 TEST(AppNameRequests, DoesNotAskAgainAboutAnAppThatGotAName)
 {
     AppNameRequests requests;
-    requests.onAnswered("com.whatsapp");
+    requests.onAnswered("com.whatsapp", requests.connection());
     EXPECT_FALSE(requests.mayAsk("com.whatsapp"));
     EXPECT_TRUE(requests.mayAsk("com.slack"));
 }
@@ -35,7 +35,7 @@ TEST(AppNameRequests, AnAppTheListCannotKeepIsAskedAboutOnce)
     for (int notification = 0; notification < 5; ++notification) {
         if (requests.mayAsk("com.newapp")) {
             ++sent;
-            requests.onAnswered("com.newapp");
+            requests.onAnswered("com.newapp", requests.connection());
         }
     }
     EXPECT_EQ(sent, 1);
@@ -44,7 +44,7 @@ TEST(AppNameRequests, AnAppTheListCannotKeepIsAskedAboutOnce)
 TEST(AppNameRequests, AsksAgainAboutAnAnsweredAppAfterAReconnect)
 {
     AppNameRequests requests;
-    requests.onAnswered("com.whatsapp");
+    requests.onAnswered("com.whatsapp", requests.connection());
     requests.onConnect();
     EXPECT_TRUE(requests.mayAsk("com.whatsapp"));
 }
@@ -52,7 +52,7 @@ TEST(AppNameRequests, AsksAgainAboutAnAnsweredAppAfterAReconnect)
 TEST(AppNameRequests, StopsAskingAfterAFailedRequest)
 {
     AppNameRequests requests;
-    requests.onFailed();
+    requests.onFailed(requests.connection());
     EXPECT_FALSE(requests.mayAsk("com.whatsapp"));
     EXPECT_FALSE(requests.mayAsk("com.slack"));
 }
@@ -63,7 +63,7 @@ TEST(AppNameRequests, AsksAgainAfterAFailedRequestAndAReconnect)
     // the same app asks again.
     AppNameRequests requests;
     ASSERT_TRUE(requests.mayAsk("com.whatsapp"));
-    requests.onFailed();
+    requests.onFailed(requests.connection());
     ASSERT_FALSE(requests.mayAsk("com.whatsapp"));
 
     requests.onConnect();
@@ -75,8 +75,8 @@ TEST(AppNameRequests, AFailedRequestIsNotRememberedAsAnswered)
 {
     // A failure stops all requests until reconnect and then leaves no trace.
     AppNameRequests requests;
-    requests.onFailed();
-    requests.onAnswered("com.whatsapp");    // ignored while failed
+    requests.onFailed(requests.connection());
+    requests.onAnswered("com.whatsapp", requests.connection());    // ignored while failed
     requests.onConnect();
     EXPECT_TRUE(requests.mayAsk("com.whatsapp"));
 }
@@ -87,7 +87,7 @@ TEST(AppNameRequests, StopsAskingOnceTheMostAppsWereAskedAbout)
     for (size_t i = 0; i < AppNameRequests::kMaxAskedApps; ++i) {
         const std::string id = "com.app" + std::to_string(i);
         ASSERT_TRUE(requests.mayAsk(id)) << i;
-        requests.onAnswered(id);
+        requests.onAnswered(id, requests.connection());
     }
     // Full: no new app is asked about, and none asked about is forgotten.
     EXPECT_FALSE(requests.mayAsk("com.another"));
@@ -111,7 +111,7 @@ TEST(AppNameRequests, AppsInRotationAreAskedAboutOnceEvenPastTheLimit)
             const std::string id = "com.app" + std::to_string(i);
             if (requests.mayAsk(id)) {
                 ++sent[round];
-                requests.onAnswered(id);
+                requests.onAnswered(id, requests.connection());
             }
         }
     }
@@ -122,7 +122,7 @@ TEST(AppNameRequests, AppsInRotationAreAskedAboutOnceEvenPastTheLimit)
 TEST(AppNameRequests, ComparesAppIdsAsTheListStoresThem)
 {
     AppNameRequests requests;
-    requests.onAnswered("com.\"whatsapp\"");
+    requests.onAnswered("com.\"whatsapp\"", requests.connection());
     EXPECT_FALSE(requests.mayAsk("com.whatsapp"));
 }
 
@@ -140,19 +140,55 @@ TEST(AppNameRequests, AReconnectDuringARequestAppliesFromTheNextRequest)
     // the failure belongs to the old link, so the next request still goes out.
     AppNameRequests requests;
     ASSERT_TRUE(requests.mayAsk("com.whatsapp"));
+    const uint32_t sentOn = requests.connection();
     requests.onConnect();
-    requests.onFailed();
+    requests.onFailed(sentOn);
+    EXPECT_TRUE(requests.mayAsk("com.whatsapp"));
+}
+
+TEST(AppNameRequests, AFailureOnALinkMadeBeforeTheRequestIsKept)
+{
+    // The phone reconnects after mayAsk() and before the request goes out,
+    // and the request on the new link fails: no more requests on that link.
+    AppNameRequests requests;
+    ASSERT_TRUE(requests.mayAsk("com.whatsapp"));
+    requests.onConnect();
+    requests.onFailed(requests.connection());
+    EXPECT_FALSE(requests.mayAsk("com.whatsapp"));
+    EXPECT_FALSE(requests.mayAsk("com.slack"));
+    // Until the phone reconnects once more.
+    requests.onConnect();
+    EXPECT_TRUE(requests.mayAsk("com.whatsapp"));
+}
+
+TEST(AppNameRequests, AnAnswerOnALinkMadeBeforeTheRequestIsKept)
+{
+    AppNameRequests requests;
+    ASSERT_TRUE(requests.mayAsk("com.whatsapp"));
+    requests.onConnect();
+    requests.onAnswered("com.whatsapp", requests.connection());
+    EXPECT_FALSE(requests.mayAsk("com.whatsapp"));
+    EXPECT_TRUE(requests.mayAsk("com.slack"));
+}
+
+TEST(AppNameRequests, AnAnswerFromTheOldLinkIsForgottenAfterAReconnect)
+{
+    AppNameRequests requests;
+    ASSERT_TRUE(requests.mayAsk("com.whatsapp"));
+    const uint32_t sentOn = requests.connection();
+    requests.onConnect();
+    requests.onAnswered("com.whatsapp", sentOn);
     EXPECT_TRUE(requests.mayAsk("com.whatsapp"));
 }
 
 TEST(AppNameRequests, SeveralReconnectsActLikeOne)
 {
     AppNameRequests requests;
-    requests.onAnswered("com.whatsapp");
+    requests.onAnswered("com.whatsapp", requests.connection());
     requests.onConnect();
     requests.onConnect();
     requests.onConnect();
     EXPECT_TRUE(requests.mayAsk("com.whatsapp"));
-    requests.onAnswered("com.whatsapp");
+    requests.onAnswered("com.whatsapp", requests.connection());
     EXPECT_FALSE(requests.mayAsk("com.whatsapp"));
 }
