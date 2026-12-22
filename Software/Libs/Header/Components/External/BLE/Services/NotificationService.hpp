@@ -150,6 +150,12 @@ private:
     uint8_t mBuffer[skBufferSize] {};
     uint16_t mBufferLen = 0;
 
+    /// Action requests (answer, decline, clear) are built here, not in
+    /// mBuffer: they come from the GUI's handler on the Backend thread, and
+    /// mBuffer may be holding an attribute request or the phone's answer to
+    /// one on the notification thread. ANCS needs 6 bytes, CANS 5.
+    uint8_t mActionBuffer[16] {};
+
     /**
    * @copydoc Interface::IBle::StatusCallback::onConnect()
      */

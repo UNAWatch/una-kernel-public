@@ -82,15 +82,15 @@ bool NotificationService::positiveAction(const std::shared_ptr<PhoneNotification
 {
     if (notification->platform == PhoneNotification::Platform::IOS) {
         uint16_t len = ANCS::CreateActionRequest(notification->getUid(), ANCS::ActionIDPositive,
-                mBuffer, sizeof(mBuffer));
-        if (!ClientANCS::GetInstance().writeControlPoint(mBuffer, len)) {
+                mActionBuffer, sizeof(mActionBuffer));
+        if (!ClientANCS::GetInstance().writeControlPoint(mActionBuffer, len)) {
             LOG_ERROR("Failed to send action command\n");
             return false;
         }
     } else if (notification->platform == PhoneNotification::Platform::ANDROID) {
         uint16_t len = CANS::CreateActionRequest(notification->getUid(),
-                CANS::COMMAND_ID_EXECUTE_POSITIVE_ACTION, mBuffer, sizeof(mBuffer));
-        if (!mBle.setCharacteristicValue(mChrAndrComRsp, mBuffer, len)) {
+                CANS::COMMAND_ID_EXECUTE_POSITIVE_ACTION, mActionBuffer, sizeof(mActionBuffer));
+        if (!mBle.setCharacteristicValue(mChrAndrComRsp, mActionBuffer, len)) {
             LOG_ERROR("Failed to send action command\n");
             return false;
         }
@@ -105,15 +105,15 @@ bool NotificationService::negativeAction(const std::shared_ptr<PhoneNotification
 {
     if (notification->platform == PhoneNotification::Platform::IOS) {
         uint16_t len = ANCS::CreateActionRequest(notification->getUid(), ANCS::ActionIDNegative,
-                mBuffer, sizeof(mBuffer));
-        if (!ClientANCS::GetInstance().writeControlPoint(mBuffer, len)) {
+                mActionBuffer, sizeof(mActionBuffer));
+        if (!ClientANCS::GetInstance().writeControlPoint(mActionBuffer, len)) {
             LOG_ERROR("Failed to send action command\n");
             return false;
         }
     } else if (notification->platform == PhoneNotification::Platform::ANDROID) {
         uint16_t len = CANS::CreateActionRequest(notification->getUid(),
-                CANS::COMMAND_ID_EXECUTE_NEGATIVE_ACTION, mBuffer, sizeof(mBuffer));
-        if (!mBle.setCharacteristicValue(mChrAndrComRsp, mBuffer, len)) {
+                CANS::COMMAND_ID_EXECUTE_NEGATIVE_ACTION, mActionBuffer, sizeof(mActionBuffer));
+        if (!mBle.setCharacteristicValue(mChrAndrComRsp, mActionBuffer, len)) {
             LOG_ERROR("Failed to send action command\n");
             return false;
         }
