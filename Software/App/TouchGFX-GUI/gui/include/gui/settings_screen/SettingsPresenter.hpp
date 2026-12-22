@@ -29,6 +29,11 @@ public:
 
     virtual void onIdleTimeout() override { model->application().gotoHomeScreenNoTransition(); }
 
+    void editOrder() { model->beginActivityEdit(); }
+    bool toggleUsage() { return model->saveActivityOrder({}); }
+    bool customOrder() const { return model->customActivityOrder(); }
+    void onAppList(App::Type type, const std::shared_ptr<std::vector<App::Item>>& list) override;
+
 private:
     SettingsPresenter();
 

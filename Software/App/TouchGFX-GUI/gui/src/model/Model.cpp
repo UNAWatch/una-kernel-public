@@ -898,6 +898,21 @@ void Model::resetSettings()
 
 
 // APPs
+uint32_t Model::saveActivityOrder(const std::vector<App::Item>& items)
+{
+    auto ids = std::make_shared<std::vector<uint64_t>>();
+    ids->reserve(items.size());
+    for (const auto& item : items) {
+        ids->push_back(item.appId);
+    }
+    // Zero denotes a list refresh or a request that could not be queued.
+    if (++mOrderAttempt == 0) {
+        ++mOrderAttempt;
+    }
+    return mBackend.sendEventToBackend(G2BEvent::UserAppListReq{
+        App::Type::kActivity, ids, mOrderAttempt}) ? mOrderAttempt : 0;
+}
+
 void Model::appRequestList(App::Type type)
 {
     mBackend.sendEventToBackend(G2BEvent::UserAppListReq{type});
@@ -1061,6 +1076,13 @@ void Model::setScreenFrameRate(uint32_t rate)
 void Model::setHomeScreenShown(bool shown)
 {
     LOG_DEBUG("setHomeScreenShown %u\n", static_cast<unsigned>(shown));
+    if (shown) {
+        mHoldActivityOrder = false;
+        if (mNextActivityList) {
+            mActivityCache.list.swap(mNextActivityList);
+            mNextActivityList.reset();
+        }
+    }
     mBackend.sendEventToBackend(G2BEvent::HomeScreenShown{ shown });
 }
 
@@ -1671,6 +1693,16 @@ void Model::onDataEvent(const B2GEvent::UserAppList &evt)
     LOG_DEBUG("UserAppList [type = %u, len = %u]\n", evt.type, evt.list->size());
 
     if (AppCache* cache = cacheFor(evt.type)) {
+        if (evt.type == App::Type::kActivity) {
+            mCustomActivityOrder = evt.customOrder;
+            mOrderReply = evt.orderAttempt;
+            mOrderFailed = evt.orderFailed;
+            if (mHoldActivityOrder && cache->list) {
+                mNextActivityList = evt.list;
+                return;
+            }
+            mNextActivityList.reset();
+        }
         cache->list = evt.list;
 
         // The list a boot fetch was waiting for: now it can be turned into a
@@ -1836,6 +1868,10 @@ void Model::onDataEvent(const B2GEvent::UserAppStartReq& evt)
         // app starts with no origin and exiting it lands on Home.
         ctx.origin = mExpiredLaunch.origin;
         mExpiredLaunch = {};
+    }
+
+    if (ctx.origin == Gui::Config::AppLaunchOrigin::TRACKING_MENU) {
+        appRequestList(App::Type::kActivity);
     }
 
     const uint32_t pid = ctx.pid; // ctx may not outlive the callback

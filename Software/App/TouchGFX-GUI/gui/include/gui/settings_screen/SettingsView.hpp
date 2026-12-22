@@ -17,7 +17,10 @@ public:
 
     void bonded(bool bonded);
     void useBleFCC(bool enable);
+    void refreshOrder(bool failed);
 protected:
+    bool mOrderMenu = false;
+    void label(int16_t row, const char* text);
     bool mBonded = false;
     bool mUseBleFCC = false;
 

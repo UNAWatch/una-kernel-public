@@ -10,6 +10,7 @@
 #ifndef SHARED_GUI_BACKEND_INTERFACE_HPP
 #define SHARED_GUI_BACKEND_INTERFACE_HPP
 
+#include <atomic>
 #include <variant>
 #include <vector>
 
@@ -120,8 +121,15 @@ struct SleepModeSet {
 struct SleepScheduleCheck {};
 
 // Request to get the list of apps
+struct PhoneActivityOrder {
+    std::shared_ptr<const std::vector<uint8_t>> bytes;
+};
+
 struct UserAppListReq {
     App::Type type;
+    // Null reads the list. Empty toggles usage ranking. A permutation saves a new fixed order.
+    std::shared_ptr<const std::vector<uint64_t>> activityOrder {};
+    uint32_t orderAttempt = 0;
 };
 
 /// Asks for ids alone, for a screen that shows the apps some other way than by
@@ -340,6 +348,7 @@ using Data = std::variant<
         SleepScheduleCheck,
 
         UserAppListReq,
+        PhoneActivityOrder,
         UserAppIdsReq,
         UserAppIconWindow,
         UserAppStart,
@@ -495,6 +504,9 @@ struct SettingsLocal {
 // Request to get the list of apps
 struct UserAppList {
     App::Type type;
+    bool customOrder = false;
+    bool orderFailed = false;
+    uint32_t orderAttempt = 0;
     std::shared_ptr<std::vector<App::Item>> list;
 };
 
@@ -727,7 +739,13 @@ using Data = std::variant<
  * and sending events to the backend.
  */
 class IGuiBackend {
+    // Editor ownership must survive a full event queue in either direction.
+    std::atomic<bool> mActivityEditorOpen {false};
+
 public:
+    void setActivityEditorOpen(bool open) { mActivityEditorOpen.store(open); }
+    bool activityEditorOpen() const { return mActivityEditorOpen.load(); }
+
 
     /**
      * @brief Receive GUI event from the backend.

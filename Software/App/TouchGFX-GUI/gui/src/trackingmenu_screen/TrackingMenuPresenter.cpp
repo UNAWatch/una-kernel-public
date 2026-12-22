@@ -10,7 +10,12 @@ TrackingMenuPresenter::TrackingMenuPresenter(TrackingMenuView& v)
 void TrackingMenuPresenter::activate()
 {
     // Set current menu position
-    view.setPositionId(model->getPosMenuTracking());
+    mEditing = model->takeActivityEdit();
+    model->showActivityPicker(mEditing);
+    view.setPositionId(mEditing ? 0 : model->getPosMenuTracking());
+    if (mEditing) {
+        view.editOrder();
+    }
 
     // Reset idle timer
     model->resetIdleTimer();
@@ -24,7 +29,7 @@ void TrackingMenuPresenter::activate()
     // through. Applied after setPositionId() above, which updAppList() reads to
     // place the selection.
     const Model::AppCache* cache = model->appCache(App::Type::kActivity);
-    if (cache != nullptr && cache->list != nullptr) {
+    if (!mEditing && cache != nullptr && cache->list != nullptr) {
         view.updAppList(App::Type::kActivity, cache->list);
 
         if (cache->iconCount > 0) {
@@ -38,7 +43,11 @@ void TrackingMenuPresenter::activate()
 
 void TrackingMenuPresenter::deactivate()
 {
-    model->setPosMenuTracking(view.getPositionId());
+    if (mEditing) {
+        model->closeActivityEditor();
+    } else {
+        model->setPosMenuTracking(view.getPositionId());
+    }
 }
 
 void TrackingMenuPresenter::onAppList(App::Type type, const std::shared_ptr<std::vector<App::Item>>& list)
@@ -47,7 +56,7 @@ void TrackingMenuPresenter::onAppList(App::Type type, const std::shared_ptr<std:
         return;
     }
 
-    view.updAppList(type, list);
+    view.updAppList(type, list, model->orderReply(), model->orderFailed());
 }
 
 void TrackingMenuPresenter::onAppIcons(App::Type type, const App::IconRef *icons, uint8_t count)

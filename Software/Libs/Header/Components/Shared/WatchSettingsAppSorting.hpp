@@ -40,7 +40,9 @@ struct WatchSettingsAppSorting
     static constexpr uint8_t kVersion = 2;
     uint32_t version = kVersion;
 
-    // order removed -> direct lists
+    // In custom mode the vector itself holds the display order.
+    bool customActivityOrder = false;
+    bool hasSavedActivityOrder = false;
     std::vector<FreqUseApp>  activities;
     std::vector<FreqUseApp>  utilities;
     std::vector<std::string> glances;
@@ -48,6 +50,8 @@ struct WatchSettingsAppSorting
     bool operator==(const WatchSettingsAppSorting& other) const
     {
         return version    == other.version       &&
+               customActivityOrder == other.customActivityOrder &&
+               hasSavedActivityOrder == other.hasSavedActivityOrder &&
                activities == other.activities &&
                utilities  == other.utilities  &&
                glances    == other.glances;
