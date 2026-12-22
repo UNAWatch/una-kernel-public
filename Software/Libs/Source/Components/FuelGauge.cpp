@@ -168,6 +168,7 @@ void FuelGauge::setChargerAttached(bool attached)
 {
     // Keep the cable state even while init() has not succeeded, so the right
     // threshold is written once it does.
+    mLastCableSampleMs = OS::GetTimeMs();
     if (!mChargerKnown || (attached != mChargerAttached)) {
         mChargerAttached = attached;
         mChargerKnown = true;
@@ -185,6 +186,15 @@ void FuelGauge::setChargerAttached(bool attached)
 
 void FuelGauge::applyChargerState()
 {
+    // No valid cable sample for skCableStaleMs: stop trusting the last one.
+    // The next valid sample makes the state known again.
+    if (mChargerKnown && ((OS::GetTimeMs() - mLastCableSampleMs) >= skCableStaleMs)) {
+        mChargerKnown = false;
+        mThrPending = true;
+        LOG_WARNING("No valid cable sample for %u s, assuming no charger\n",
+                (unsigned)(skCableStaleMs / 1000));
+    }
+
     if (!mInited) {
         // init() failed at boot, or checkGaugeReset() saw the gauge reset.
         // FullSOCThr then holds whatever the last session left, or the 95%
@@ -219,10 +229,11 @@ void FuelGauge::writeChargerThreshold()
     if (!mThrPending) {
         return;
     }
-    // No valid cable sample yet: assume no charger. 255% at worst delays a
-    // full-charge qualification on the cable until the first valid sample
-    // (setChargerAttached() then marks the write pending again); 95% off the
-    // cable would allow the false "full" this switch exists to stop.
+    // No valid cable sample yet, or none for skCableStaleMs: assume no
+    // charger. 255% at worst delays a full-charge qualification on the cable
+    // until the next valid sample (setChargerAttached() then marks the write
+    // pending again); 95% off the cable would allow the false "full" this
+    // switch exists to stop.
     const bool attached = mChargerKnown && mChargerAttached;
     const uint16_t thr = attached ? skFullSocThr : skFullSocThrIdle;
     if (mMAX17262.setFullSocThr(thr)) {

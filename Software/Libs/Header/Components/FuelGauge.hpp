@@ -144,8 +144,9 @@ public:
     /**
      * @brief   Re-run a failed init() (at most once per skInitRetryMs), then
      *          write a pending FullSOCThr switch: the value for the last valid
-     *          cable sample, or the no-charger value before the first one.
-     *          Call on every gauge poll; cheap when there is nothing to do.
+     *          cable sample, or the no-charger value before the first one or
+     *          once that sample is older than skCableStaleMs. Call on every
+     *          gauge poll; cheap when there is nothing to do.
      *          Power thread.
      */
     void applyChargerState();
@@ -203,6 +204,13 @@ private:
     // this: a model load can block the Power thread for over a second.
     static constexpr uint32_t skInitRetryMs = 60000;
     uint32_t mLastInitTryMs = 0;
+
+    // Time of the last valid cable sample, changed or not. With VBUS reads
+    // failing for this long (the gauge poll resamples every 5 s), the cable
+    // state is unknown again and the no-charger value is written, so a cable
+    // pulled meanwhile cannot leave 95% in place off the charger.
+    static constexpr uint32_t skCableStaleMs = 30000;
+    uint32_t mLastCableSampleMs = 0;
 
     // A model load was started and did not complete. The retry reloads even
     // if checkProfile() matches: the config registers are written before the
