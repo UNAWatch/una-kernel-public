@@ -315,6 +315,22 @@ bool MAX17262::restoreHibCfg()
     return true;
 }
 
+MAX17262::HibCfgRepair MAX17262::repairHibCfg()
+{
+    // A pending restore has the saved value: restoreHibCfg() handles it.
+    if (mHibCfgSaved) {
+        return HibCfgRepair::NOT_NEEDED;
+    }
+    uint16_t hibCfg = 0;
+    if (!readReg(0xBA, hibCfg) || (hibCfg != 0x0000)) {
+        return HibCfgRepair::NOT_NEEDED;
+    }
+    // Through the pending restore, so a failed write is retried.
+    mHibCfgOrig  = kHibCfgDefault;
+    mHibCfgSaved = true;
+    return restoreHibCfg() ? HibCfgRepair::WRITTEN : HibCfgRepair::PENDING;
+}
+
 bool MAX17262::resetLearnedState(uint16_t designCapRaw)
 {
     // Reset the capacity-learning accumulators to design defaults. The model

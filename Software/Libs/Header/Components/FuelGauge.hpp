@@ -174,9 +174,13 @@ protected:
 
 private:
 
-    // Restore a failed HibCFG, then write a pending FullSOCThr switch.
-    // Requires mInited.
+    // Write a pending FullSOCThr switch, then retry a pending HibCFG
+    // restore. Requires mInited.
     void writeChargerThreshold();
+
+    // Mark the cable state unknown (and the FullSOCThr write pending) when no
+    // valid sample has arrived for skCableStaleMs.
+    void expireStaleCableSample();
 
     // Hardware components
     Hardware::MAX17262 mMAX17262;

@@ -142,6 +142,13 @@ bool FuelGauge::init()
                             mMAX17262.readReg(0x13, fullSocThr);
         LOG_INFO("Model loaded: SOCHold 0x%04X, FullSOCThr 0x%04X%s\n",
                 socHold, fullSocThr, readOk ? "" : " (read failed)");
+    } else {
+        const Hardware::MAX17262::HibCfgRepair hib = mMAX17262.repairHibCfg();
+        if (hib != Hardware::MAX17262::HibCfgRepair::NOT_NEEDED) {
+            LOG_WARNING("HibCFG read 0x0000: power-on default %s\n",
+                    (hib == Hardware::MAX17262::HibCfgRepair::WRITTEN) ?
+                    "written" : "pending, retried on the next poll");
+        }
     }
 
     // Clear POR unconditionally on a successful init - whether we just
@@ -184,7 +191,7 @@ void FuelGauge::setChargerAttached(bool attached)
     }
 }
 
-void FuelGauge::applyChargerState()
+void FuelGauge::expireStaleCableSample()
 {
     // No valid cable sample for skCableStaleMs: stop trusting the last one.
     // The next valid sample makes the state known again.
@@ -194,6 +201,11 @@ void FuelGauge::applyChargerState()
         LOG_WARNING("No valid cable sample for %u s, assuming no charger\n",
                 (unsigned)(skCableStaleMs / 1000));
     }
+}
+
+void FuelGauge::applyChargerState()
+{
+    expireStaleCableSample();
 
     if (!mInited) {
         // init() failed at boot, or checkGaugeReset() saw the gauge reset.
@@ -201,7 +213,11 @@ void FuelGauge::applyChargerState()
         // power-on default after a reset. Retry init(), rate-limited, whether
         // or not the cable state is known yet.
         const bool retryDue = (OS::GetTimeMs() - mLastInitTryMs) >= skInitRetryMs;
-        if (!retryDue || !init()) {
+        const bool inited = retryDue && init();
+        // A model load in init() can block for about 2 s: check the cable
+        // sample again before either threshold write below.
+        expireStaleCableSample();
+        if (!inited) {
             // Until init() succeeds, write the value for the cable on every
             // poll, best effort. Off the cable (or not known yet) that is
             // 255%, so a 95% cannot allow the false "full" in the meantime: a
@@ -213,6 +229,11 @@ void FuelGauge::applyChargerState()
             if (mIsPresent) {
                 const bool attached = mChargerKnown && mChargerAttached;
                 (void)mMAX17262.setFullSocThr(attached ? skFullSocThr : skFullSocThrIdle);
+                // A pending HibCFG restore (a load whose restore failed, say
+                // a reload after a gauge reset) is retried here too, not only
+                // once init() succeeds. After the threshold, which matters
+                // more, so nothing sits between the cable check and its use.
+                mMAX17262.restoreHibCfg();
             }
             return;
         }
@@ -222,25 +243,26 @@ void FuelGauge::applyChargerState()
 
 void FuelGauge::writeChargerThreshold()
 {
-    // A HibCFG restore that failed after a successful model load is retried
-    // here; otherwise hibernate would stay off for the session.
-    mMAX17262.restoreHibCfg();
+    if (mThrPending) {
+        // No valid cable sample yet, or none for skCableStaleMs: assume no
+        // charger. 255% at worst delays a full-charge qualification on the
+        // cable until the next valid sample (setChargerAttached() then marks
+        // the write pending again); 95% off the cable would allow the false
+        // "full" this switch exists to stop.
+        const bool attached = mChargerKnown && mChargerAttached;
+        const uint16_t thr = attached ? skFullSocThr : skFullSocThrIdle;
+        if (mMAX17262.setFullSocThr(thr)) {
+            mThrPending = false;
+            LOG_DEBUG("FullSOCThr %u%% (%s)\n", thr,
+                    attached ? "charger" : (mChargerKnown ? "no charger" : "cable unknown"));
+        }
+    }
 
-    if (!mThrPending) {
-        return;
-    }
-    // No valid cable sample yet, or none for skCableStaleMs: assume no
-    // charger. 255% at worst delays a full-charge qualification on the cable
-    // until the next valid sample (setChargerAttached() then marks the write
-    // pending again); 95% off the cable would allow the false "full" this
-    // switch exists to stop.
-    const bool attached = mChargerKnown && mChargerAttached;
-    const uint16_t thr = attached ? skFullSocThr : skFullSocThrIdle;
-    if (mMAX17262.setFullSocThr(thr)) {
-        mThrPending = false;
-        LOG_DEBUG("FullSOCThr %u%% (%s)\n", thr,
-                attached ? "charger" : (mChargerKnown ? "no charger" : "cable unknown"));
-    }
+    // A pending HibCFG restore (a load whose restore failed, or a 0x0000
+    // repair) is retried here; otherwise hibernate would stay off for the
+    // session. After the threshold, so nothing sits between the cable check
+    // and its use.
+    mMAX17262.restoreHibCfg();
 }
 
 float FuelGauge::getBatteryLevel()

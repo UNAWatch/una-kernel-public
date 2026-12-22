@@ -207,6 +207,21 @@ public:
      */
     bool restoreHibCfg();
 
+    enum class HibCfgRepair { NOT_NEEDED, WRITTEN, PENDING };
+
+    /**
+     * @brief   Write the HibCFG power-on default if HibCFG reads 0x0000 and no
+     *          restore is pending. The gauge keeps power across an MCU reboot,
+     *          so a restore that failed before the reboot leaves hibernate off,
+     *          and a matching profile skips the loadModel() that would rewrite
+     *          it. The write goes through the pending restore, so a failed one
+     *          is retried by restoreHibCfg(). A failed read is not retried.
+     * @retval  NOT_NEEDED if HibCFG is not 0x0000 (or the read failed),
+     *          WRITTEN if the default was written, PENDING if the write failed
+     *          and waits for restoreHibCfg().
+     */
+    HibCfgRepair repairHibCfg();
+
     /**
      * @brief   Write only the DesignCap register, without a model Refresh.
      * @note    For rough SOC correction without a full model reload (e.g.
