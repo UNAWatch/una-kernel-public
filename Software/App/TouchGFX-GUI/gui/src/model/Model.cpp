@@ -1,4 +1,9 @@
 #include <gui/model/Model.hpp>
+#if !defined(SIMULATOR)
+#include "NotificationApps.hpp"
+#else // defined(SIMULATOR)
+#include "../../../../Libs/Header/Components/Shared/NotificationApps.hpp"
+#endif // defined(SIMULATOR)
 #include <gui/model/ModelListener.hpp>
 #include <gui/common/FrontendApplication.hpp>
 #include <gui/topmenu_screen/TopMenuOrder.hpp>
@@ -6,6 +11,7 @@
 
 #if !defined(SIMULATOR)
 #include <TouchGFXHAL.hpp>
+#include "OS.hpp"
 #endif
 
 
@@ -25,11 +31,13 @@ namespace {
  * one per icon on the arc -- one more than there are resting positions, since
  * one is entering as another leaves -- plus the enlarged centre icon, and
  * the tracking menu's wheel two per row it keeps loaded. One more is reserved
- * for the running app's own frame. Exhausting the
+ * for the running app's own frame, and six for the phone notification
+ * popup (its source-app icon plus five list-row icons; the details screen
+ * takes one, never at the same time). Exhausting the
  * table is silent -- dynamicBitmapCreateExternal just returns BITMAP_INVALID
  * and the icon does not draw -- so leave headroom above the worst case.
  */
-constexpr uint32_t kDynamicBitmaps = 17;
+constexpr uint32_t kDynamicBitmaps = 23;
 } // namespace
 
 #if defined(SIMULATOR)
@@ -275,10 +283,13 @@ void Model::resetIdleTimer()
 
 uint32_t Model::getTimeMs()
 {
+    // The same clock that stamps PhoneNotification::rxTimeMs, so ages and
+    // the call timer can be computed against it.
 #if defined(SIMULATOR)
-    Backend::GetInstance().getTimeMs();
+    return Backend::GetInstance().getTimeMs();
+#else
+    return OS::GetTimeMs();
 #endif
-    return 0;
 }
 
 void Model::claimL2Hold(bool claimed)
@@ -576,6 +587,24 @@ void Model::playNotificationVibration(uint8_t level)
     mBackend.sendEventToBackend(vdata);
 }
 
+bool Model::playNotificationStyle(uint8_t style)
+{
+    // Standard is the pattern the strength level shapes (Settings >
+    // Vibration); the other styles have patterns of their own.
+    if (style == NotifApps::VIB_STANDARD) {
+        playNotificationVibration(mSettings.local.vibro.level);
+        return true;
+    }
+
+    G2BEvent::VibroCtrl vdata {};
+    vdata.num = NotifApps::VibNotes(style, vdata.notes);
+    if (vdata.num == 0) {
+        return false;
+    }
+    mBackend.sendEventToBackend(vdata);
+    return true;
+}
+
 void Model::batteryMuteLow()
 {
     mBattery.muted = true;
@@ -701,7 +730,7 @@ void Model::bleStopFCC()
 
 
 // BLE Phone notification
-void Model::phoneNotificationPlay()
+void Model::phoneNotificationPlay(PhoneNotification::Category category)
 {
     // Muted means no alerting of any kind, lighting the screen included: a
     // notification must not glow in a cinema or a dark bedroom. Only the
@@ -715,24 +744,37 @@ void Model::phoneNotificationPlay()
 
     mBackend.sendEventToBackend(G2BEvent::BacklightCtrl {true, 1000});
 
-    if (mSettings.local.vibro.msgCalls) {
-        playNotificationVibration(mSettings.local.vibro.level);
+    // Each kind (messages, calls, email & other) has its own vibration and
+    // sound style: Settings > Notifications.
+    const auto &n = mSettings.local.notif;
+    const auto kind = NotifApps::KindOf(category);
+
+    if (playNotificationStyle(n.vib[kind])) {
         mNotificationVibroStarted = true;
     }
 
-    if (mSettings.local.sound.msgCalls) {
-        G2BEvent::BuzzerCtrl bdata{};
-        bdata.notes[0] = { 100, 3 };
-        bdata.notes[1] = { 100, 1 };
-        bdata.notes[2] = { 100, 3 };
-        bdata.notes[3] = { 100, 1 };
-        bdata.notes[4] = { 100, 3 };
-        bdata.notes[5] = { 100, 1 };
-        bdata.notes[6] = { 100, 3 };
-        bdata.num = 7;
-
+    G2BEvent::BuzzerCtrl bdata {};
+    bdata.num = NotifApps::SndNotes(n.snd[kind], n.level, bdata.notes);
+    if (bdata.num > 0) {
         mBackend.sendEventToBackend(bdata);
         mNotificationBuzzerStarted = true;
+    }
+}
+
+void Model::notificationStylePreview(bool sound, uint8_t style, uint8_t level)
+{
+    // A try-out from the settings menu. Stops what is playing first, so
+    // moving quickly through the list plays only the one selected.
+    if (sound) {
+        mBackend.sendEventToBackend(G2BEvent::BuzzerCtrl {});
+        G2BEvent::BuzzerCtrl bdata {};
+        bdata.num = NotifApps::SndNotes(style, level, bdata.notes);
+        if (bdata.num > 0) {
+            mBackend.sendEventToBackend(bdata);
+        }
+    } else {
+        mBackend.sendEventToBackend(G2BEvent::VibroCtrl {});
+        playNotificationStyle(style);
     }
 }
 
@@ -760,13 +802,50 @@ void Model::phoneNotificationStop()
     }
 }
 
+bool Model::isDismissedCall(const PhoneNotification &n) const
+{
+    return mCallDismissedUid != 0 && n.getUid() == mCallDismissedUid &&
+            n.getCategory() == mCallDismissedCategory;
+}
+
+void Model::phoneCallDismiss(const std::shared_ptr<PhoneNotification> &call)
+{
+    if (!call) {
+        return;
+    }
+    mCallDismissedUid = call->getUid();
+    mCallDismissedCategory = call->getCategory();
+}
+
+uint32_t Model::phoneCallStartMs(const PhoneNotification &call)
+{
+    if (!mCallStartValid || mCallStartTitle != call.getTitle()) {
+        mCallStartTitle = call.getTitle();
+        mCallStartMs = getTimeMs();
+        mCallStartValid = true;
+    }
+    return mCallStartMs;
+}
+
 bool Model::phoneNotificationIsActive()
 {
-    return std::any_of(mPhoneNotifications.begin(), mPhoneNotifications.end(),
+    const bool callOn = std::any_of(mPhoneNotifications.begin(), mPhoneNotifications.end(),
         [](const std::shared_ptr<PhoneNotification>& notification) {
-            return (!notification->isShown() && !notification->isRead()) ||
-                notification->getCategory() == PhoneNotification::Category::ACTIVE_CALL ||
-                notification->getCategory() == PhoneNotification::Category::INCOMING_CALL;
+            return notification->getCategory() == PhoneNotification::Category::ACTIVE_CALL;
+        });
+    if (!callOn) {
+        mCallStartValid = false;    // the next active call starts its own timer
+    }
+
+    return std::any_of(mPhoneNotifications.begin(), mPhoneNotifications.end(),
+        [this](const std::shared_ptr<PhoneNotification>& notification) {
+            const auto c = notification->getCategory();
+            const bool call = c == PhoneNotification::Category::ACTIVE_CALL ||
+                    c == PhoneNotification::Category::INCOMING_CALL;
+            if (call) {
+                return !isDismissedCall(*notification);
+            }
+            return !notification->isShown() && !notification->isRead();
         });
 }
 
@@ -802,10 +881,11 @@ std::shared_ptr<PhoneNotification> Model::phoneNotificationGetByUID(uint32_t uid
 
 std::shared_ptr<PhoneNotification> Model::phoneNotificationGetNextActive()
 {
-    // Looking for active call
+    // Looking for active call (not one the user left the screen of)
     auto it = std::find_if(mPhoneNotifications.rbegin(), mPhoneNotifications.rend(),
-        [](const std::shared_ptr<PhoneNotification>& notification) {
-            return notification->getCategory() == PhoneNotification::Category::ACTIVE_CALL;
+        [this](const std::shared_ptr<PhoneNotification>& notification) {
+            return notification->getCategory() == PhoneNotification::Category::ACTIVE_CALL &&
+                    !isDismissedCall(*notification);
         });
     if (it != mPhoneNotifications.rend()) {
         return *it;
@@ -813,8 +893,9 @@ std::shared_ptr<PhoneNotification> Model::phoneNotificationGetNextActive()
 
     // Incoming Call
     it = std::find_if(mPhoneNotifications.rbegin(), mPhoneNotifications.rend(),
-        [](const std::shared_ptr<PhoneNotification>& notification) {
-            return notification->getCategory() == PhoneNotification::Category::INCOMING_CALL;
+        [this](const std::shared_ptr<PhoneNotification>& notification) {
+            return notification->getCategory() == PhoneNotification::Category::INCOMING_CALL &&
+                    !isDismissedCall(*notification);
         });
     if (it != mPhoneNotifications.rend()) {
         return *it;
@@ -1540,9 +1621,12 @@ void Model::onDataEvent(const B2GEvent::PhoneNotificationAdd &evt)
             evicted = true;
         }
         mPhoneNotifications.push_back(evt.notification);
-        // Hide notification if it disabled in APP
+        // Hide notification if it disabled in APP, or the phone silenced it
+        // (Do Not Disturb / Focus): it is kept, unread, in the list.
         auto app = getActiveApp();
-        if (!app || app->caps.enPhoneNotification) {
+        if (isDismissedCall(*evt.notification)) {
+            // The user left this call's screen: keep it off.
+        } else if (!evt.notification->isSilent() && (!app || app->caps.enPhoneNotification)) {
             modelListener->onPhoneNotificationNew(evt.notification);
         } else {
             evt.notification->markAsShown();
@@ -1559,7 +1643,9 @@ void Model::onDataEvent(const B2GEvent::PhoneNotificationAdd &evt)
         if (!(*it)->hasSameContent(*evt.notification)) {
             *it = evt.notification;
             auto app = getActiveApp();
-            if (!app || app->caps.enPhoneNotification) {
+            if (isDismissedCall(*evt.notification)) {
+                // The user left this call's screen: keep it off.
+            } else if (!evt.notification->isSilent() && (!app || app->caps.enPhoneNotification)) {
                 modelListener->onPhoneNotificationNew(evt.notification);
             } else {
                 evt.notification->markAsShown();
@@ -1589,6 +1675,17 @@ void Model::evictOldestPhoneNotification()
     }
 
     mPhoneNotifications.erase(it);
+}
+
+void Model::onDataEvent(const B2GEvent::NotificationFacing &evt)
+{
+    modelListener->onNotificationFacing(evt.facing);
+}
+
+void Model::onDataEvent(const B2GEvent::WristRaise &evt)
+{
+    (void)evt;
+    modelListener->onWristRaise();
 }
 
 void Model::onDataEvent(const B2GEvent::PhoneNotificationRemove &evt)
@@ -2025,6 +2122,11 @@ void Model::onDataEvent(const B2GEvent::MagCalDone &evt)
 void Model::accessorySetMode(uint8_t mode)
 {
     mBackend.sendEventToBackend(G2BEvent::AccessorySetMode{mode});
+}
+
+void Model::notificationGlance(bool on)
+{
+    mBackend.sendEventToBackend(G2BEvent::NotificationGlance{on});
 }
 
 void Model::magFeedStart()

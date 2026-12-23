@@ -32,12 +32,17 @@ public:
     virtual void onPhoneNotificationNew(std::shared_ptr<PhoneNotification> notification) override;
     virtual void onPhoneNotificationListChanged(const std::vector<std::shared_ptr<PhoneNotification>> &list) override;
     virtual void onPhoneNotificationRemoved(uint32_t uid, bool all) override;
+    virtual void onWristRaise() override;
+    virtual void onNotificationFacing(bool facing) override;
 
-    void play();
+    void play(PhoneNotification::Category category);
 
     void stopPlay();
 
     void close();
+
+    /// Marks every stored message as shown, so none pops up after this one.
+    void markAllShown();
 
     void setDetailsUid(uint32_t uid);
 
@@ -46,6 +51,20 @@ public:
     void negAction(const std::shared_ptr<PhoneNotification> &notification);
 
     uint32_t getTimePassMs(uint32_t notificationRxTimeMs);
+
+    /// How long the active call has been on, as the watch saw it.
+    uint32_t callElapsedMs(const PhoneNotification &call);
+
+    /// Leave the call screen; the call stays off it until it changes state.
+    void dismissCall(const std::shared_ptr<PhoneNotification> &call);
+
+    /**
+     * @brief  The notifications that arrived as one burst (within 30 s of
+     *         each other, see NotifApps::SelectBurst), oldest first. Calls and
+     *         notifications already read are left out.
+     * @return Number written to out (at most NotifApps::kBurstMax).
+     */
+    size_t getBurst(std::shared_ptr<PhoneNotification> *out);
 
 
 private:

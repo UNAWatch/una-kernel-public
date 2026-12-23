@@ -13,12 +13,14 @@ public:
     virtual void tearDownScreen();
 
     void setTime(const std::tm &time);
+    void set12Hour(bool on) { menu.set12Hour(on); }
     void setList(const std::vector<std::shared_ptr<PhoneNotification>> &list);
 
     void setPositionUid(uint32_t id);
     uint32_t getPositionUid();
 
 protected:
+    void refreshTitle();
 
     virtual void handleKeyEvent(uint8_t key) override;
 };

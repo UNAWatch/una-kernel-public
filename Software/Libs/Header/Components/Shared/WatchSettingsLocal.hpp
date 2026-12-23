@@ -23,7 +23,7 @@
 struct WatchSettingsLocal {
 
     /// Settings version.
-    static constexpr uint8_t kVersion = 7;
+    static constexpr uint8_t kVersion = 8;
 
     /**
      * @brief GPS power mode enumeration.
@@ -263,6 +263,61 @@ struct WatchSettingsLocal {
 
     // Version 6 added vibro.level.
 
+    // Added in version 8
+    /// Private notifications: a phone notification first shows only the app
+    /// that sent it. The sender and the text appear after the wrist-raise
+    /// gesture or a button press, so they cannot be read from across the room.
+    bool notificationPrivacy = true;
+
+    /**
+     * @brief How each kind of phone notification alerts: a vibration style
+     *        and a sound style per kind (see NotifApps::VibStyle/SndStyle).
+     *        Settings > Notifications. The older vibro.msgCalls and
+     *        sound.msgCalls switches stay in step: on while any kind alerts.
+     */
+    struct NotifAlerts {
+        enum Kind : uint8_t { MESSAGES = 0, CALLS, OTHER, KINDS };
+        static constexpr uint8_t kVibStyles = 7;    ///< Off .. Heartbeat
+        static constexpr uint8_t kSndStyles = 5;    ///< Off .. Alert
+        static constexpr uint8_t kVibStandard = 3;  ///< what msgCalls played
+        static constexpr uint8_t kSndAlert = 4;     ///< what msgCalls played
+        /// Seconds a message stays on screen; 0 = by the length of the text.
+        static constexpr uint8_t kScreenTimesS[] = {0, 5, 10, 20};
+
+        uint8_t vib[KINDS] = {kVibStandard, kVibStandard, kVibStandard};
+        uint8_t snd[KINDS] = {0, 0, 0};
+        uint8_t level = 2;          ///< Buzzer level, 1..3.
+        uint8_t screenTimeS = 0;
+        /// Message layout: false = classic (icon on top, sender, app and
+        /// time, four lines of text); true = more text (six lines).
+        bool moreText = false;
+
+        bool anyVib() const { return vib[0] || vib[1] || vib[2]; }
+        bool anySnd() const { return snd[0] || snd[1] || snd[2]; }
+
+        /// From the single switches of version 7 and before.
+        void fromSwitches(bool vibro, bool sound)
+        {
+            for (uint8_t k = 0; k < KINDS; ++k) {
+                vib[k] = vibro ? kVibStandard : 0;
+                snd[k] = sound ? kSndAlert : 0;
+            }
+        }
+
+        bool operator==(const NotifAlerts &o) const
+        {
+            for (uint8_t k = 0; k < KINDS; ++k) {
+                if (vib[k] != o.vib[k] || snd[k] != o.snd[k]) {
+                    return false;
+                }
+            }
+            return level == o.level && screenTimeS == o.screenTimeS &&
+                    moreText == o.moreText;
+        }
+        bool operator!=(const NotifAlerts &o) const { return !(*this == o); }
+    };
+    NotifAlerts notif;
+
     /**
      * @brief Equality operator to compare two local settings configurations.
      * @param other The other SettingsLocal object to compare.
@@ -280,7 +335,9 @@ struct WatchSettingsLocal {
                 watchfaceAppId == other.watchfaceAppId &&
                 backlight == other.backlight &&
                 sleep == other.sleep &&
-                developerMode == other.developerMode);
+                developerMode == other.developerMode &&
+                notificationPrivacy == other.notificationPrivacy &&
+                notif == other.notif);
     }
 
     /**

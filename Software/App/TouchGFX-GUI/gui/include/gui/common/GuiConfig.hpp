@@ -182,6 +182,7 @@ enum Id {
     ID_WATCH_FACE,
     ID_BACKLIGHT,
     ID_PHONE,
+    ID_NOTIFICATIONS,
     ID_SOUNDS,
     ID_VIBRATION,
     ID_GNSS,
@@ -274,6 +275,26 @@ enum Id {
     ID_DEFAULT = ID_UNPAIR,
 };
 } // namespace Phone
+
+namespace Notifications
+{
+/**
+ * @brief   Settings > Notifications items: one per kind of notification
+ *          (each opens its vibration and sound), then the general ones.
+ */
+enum Id {
+    ID_MESSAGES = 0,
+    ID_CALLS,
+    ID_OTHER,
+    ID_SCREEN_TIME,
+    ID_LAYOUT,
+    ID_VOLUME,
+    ID_PRIVACY,
+
+    ID_COUNT,
+    ID_DEFAULT = ID_MESSAGES,
+};
+} // namespace Notifications
 
 namespace Sounds
 {

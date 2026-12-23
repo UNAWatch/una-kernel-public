@@ -3,6 +3,12 @@
 
 #include <gui_generated/phonenotificationdetails_screen/PhoneNotificationDetailsViewBase.hpp>
 #include <gui/phonenotificationdetails_screen/PhoneNotificationDetailsPresenter.hpp>
+#include <touchgfx/widgets/Image.hpp>
+#if !defined(SIMULATOR)
+#include "NotificationApps.hpp"
+#else // defined(SIMULATOR)
+#include "../../../../Libs/Header/Components/Shared/NotificationApps.hpp"
+#endif // defined(SIMULATOR)
 
 class PhoneNotificationDetailsView : public PhoneNotificationDetailsViewBase
 {
@@ -23,6 +29,18 @@ protected:
 
     void setCategoryStyle(PhoneNotification::Category category);
     void updateScroll();
+
+    /// "Clear?" in place of the sender, R1 red, for a few seconds.
+    void armClear(bool on);
+    uint16_t mClearArmed = 0;
+
+    touchgfx::Image appIcon;
+    uint8_t mIconPixels[NotifApps::kIconWH * NotifApps::kIconWH] {};
+    touchgfx::BitmapId mIconId = touchgfx::BITMAP_INVALID;
+
+    char mUtf8Title[256] {};
+    char mUtf8Sub[512] {};
+    char mUtf8Msg[1024] {};
 };
 
 #endif // PHONENOTIFICATIONDETAILSVIEW_HPP
