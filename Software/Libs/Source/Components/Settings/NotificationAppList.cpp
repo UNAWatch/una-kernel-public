@@ -547,5 +547,26 @@ std::vector<std::string> NotificationAppList::displayNames(const std::vector<App
         }
         fitted[i] = fit(bases[i], extra[i], from);
     }
+
+    // Last, every label against every other, those without brackets too: an
+    // app the phone names "Acme (One)" reads the same as "Acme" from
+    // com.acme.one next to com.acme.two. Each label still the same gets its
+    // app's full ID in brackets; IDs differ, and fit() keeps the end of a
+    // long one, where IDs that start alike differ.
+    std::vector<bool> same(apps.size(), false);
+    for (size_t i = 0; i < apps.size(); ++i) {
+        const std::string mine = lowered(fitted[i]);
+        for (size_t j = i + 1; j < apps.size(); ++j) {
+            if (lowered(fitted[j]) == mine) {
+                same[i] = true;
+                same[j] = true;
+            }
+        }
+    }
+    for (size_t i = 0; i < apps.size(); ++i) {
+        if (same[i]) {
+            fitted[i] = fit(bases[i], apps[i].id, kKeepEnd);
+        }
+    }
     return fitted;
 }

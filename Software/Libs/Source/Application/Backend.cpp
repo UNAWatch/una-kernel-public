@@ -2991,7 +2991,10 @@ void Backend::onNotificationAdd(std::shared_ptr<PhoneNotification> &notification
     // timeout gives, which would let every app through.
     NotificationAppList apps = notificationAppsForBle();
     const uint32_t now = static_cast<uint32_t>(std::time(nullptr));
-    if (apps.recordSeen(notification->getAppId(), notification->getAppName(), now)) {
+    if (apps.recordSeen(notification->getAppId(), notification->getAppName(), now) ||
+            !mPendingAppNames.empty()) {
+        bool ran = false;
+        bool changed = false;
         const bool saved = appsStore.updateSettings([&](NotificationAppList& list) {
             // Not while the drive is open, or closed but not yet reloaded:
             // the host may have edited the file, and writing the list held
@@ -3002,9 +3005,18 @@ void Backend::onNotificationAdd(std::shared_ptr<PhoneNotification> &notification
             if (settingsOnUsb()) {
                 return false;
             }
-            list.recordSeen(notification->getAppId(), notification->getAppName(), now);
-            return true;
+            ran = true;
+            changed = list.recordSeen(notification->getAppId(), notification->getAppName(), now);
+            // Names that came while the drive was open (onAppName()).
+            for (const auto& pending : mPendingAppNames) {
+                changed = list.recordSeen(pending.first, pending.second, now) || changed;
+            }
+            return changed;
         });
+        // Kept for the next notification only if they were not written.
+        if (ran && (saved || !changed)) {
+            mPendingAppNames.clear();
+        }
         if (saved) {
             requestNotificationApps();
         }
@@ -3024,14 +3036,27 @@ void Backend::onAppName(const std::string &appId, const std::string &name)
     // The name comes after the app's notification, which has already
     // recorded the app (onNotificationAdd).
     const uint32_t now = static_cast<uint32_t>(std::time(nullptr));
+    bool onUsb = false;
     const bool saved = Settings::NotificationApps::GetInstance().updateSettings(
             [&](NotificationAppList &list) {
                 // Not while the drive is open or not yet reloaded, as in
                 // onNotificationAdd(). Nothing to save if the name changes nothing.
-                return !settingsOnUsb() && list.recordSeen(appId, name, now);
+                if (settingsOnUsb()) {
+                    onUsb = true;
+                    return false;
+                }
+                return list.recordSeen(appId, name, now);
             });
     if (saved) {
         requestNotificationApps();
+    } else if (onUsb && !name.empty()) {
+        // The phone is not asked again on this connection, so keep the name
+        // and save it with the next notification once the drive is back.
+        if (mPendingAppNames.size() < kMaxPendingAppNames) {
+            mPendingAppNames.emplace_back(appId, name);
+        } else {
+            LOG_WARNING("app name for %s dropped: too many waiting for USB\n", appId.c_str());
+        }
     }
 }
 

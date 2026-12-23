@@ -140,7 +140,8 @@ public:
      *          the same (case ignored) get the part of their ID that tells
      *          them apart added in brackets: "com.acme.tracker" and
      *          "com.acme.notes" give "Acme (Tracker)" and "Acme (Notes)".
-     *          If that still leaves two the same, the full ID is used.
+     *          If that still leaves two labels the same (counting names
+     *          that needed no brackets), each gets its full ID instead.
      * @param   maxLen  Longest name with a part in brackets, in bytes. The name
      *          is shortened before the brackets ("Averylongna… (Beta)") so the
      *          part that tells it apart is kept; if that part alone is too long,

@@ -81,8 +81,11 @@ void SettingsPhoneNotifView::setApps(const NotificationAppList& apps)
         // the cursor on All apps.)
         for (size_t i = 0; i < mApps.apps.size(); ++i) {
             if (mApps.apps[i].id == selectedId) {
+                // Against the cursor as it is now, not oldItem: updateRowCount()
+                // may have moved it (a scroll still under way is resolved
+                // against the new row count) while the app kept its row.
                 const int16_t item = Ids::ID_FIRST_APP + static_cast<int16_t>(i);
-                if (item != oldItem) {
+                if (item != static_cast<int16_t>(menu.getSelectedItem())) {
                     menu.snapToItem(item);
                 }
                 break;

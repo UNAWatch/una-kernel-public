@@ -11,6 +11,9 @@
 #define APPLICATION_BACKEND_HPP
 
 #include <atomic>
+#include <string>
+#include <utility>
+#include <vector>
 
 #include "GuiBackendInterface.hpp"
 #include "OS.hpp"
@@ -560,6 +563,13 @@ private:
     /// would let every app through. Used on that thread only.
     const NotificationAppList& notificationAppsForBle();
     NotificationAppList mBleNotificationApps;
+
+    /// App names the phone sent while the settings were on USB, saved with
+    /// the next notification after the drive is back (onNotificationAdd()).
+    /// The phone is asked about an app once per connection, so a name not
+    /// kept here would be lost until it reconnects. Notification thread only.
+    static constexpr size_t kMaxPendingAppNames = 8;
+    std::vector<std::pair<std::string, std::string>> mPendingAppNames;
 
     // Ble::AccessoryCentral::ScanCallback - forwards discovery results to GUI.
     void onScanResult(const Ble::AccessoryCentral::ScanResult &result) override;

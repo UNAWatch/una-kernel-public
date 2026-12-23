@@ -25,6 +25,7 @@
 #include "main.h"
 #include "SDK/JSON/JsonStreamReader.hpp"
 #include "SDK/JSON/JsonStreamWriter.hpp"
+#include "JsonText.hpp"
 
 #include <cstdio>
 #include <cstring>
@@ -70,7 +71,11 @@ bool NotificationApps::parse(const char*          buff,
             }
 
             NotificationAppList::App app;
-            app.id = NotificationAppList::normalize(id, NotificationAppList::kMaxIdLen);
+            // The reader hands back the text as written: decode its escapes
+            // first, or an ID written as "com\u002ewhatsapp" by hand would
+            // never match the app (JsonText.hpp).
+            app.id = NotificationAppList::normalize(JsonText::unescape(id),
+                    NotificationAppList::kMaxIdLen);
             if (app.id.empty() || list.find(app.id) != nullptr) {
                 continue;
             }
@@ -78,7 +83,8 @@ bool NotificationApps::parse(const char*          buff,
             std::string_view name;
             snprintf(query, sizeof(query), "apps[%u].name", static_cast<unsigned>(i));
             if (r.get(query, name)) {
-                app.name = NotificationAppList::normalize(name, NotificationAppList::kMaxNameLen);
+                app.name = NotificationAppList::normalize(JsonText::unescape(name),
+                        NotificationAppList::kMaxNameLen);
             }
             snprintf(query, sizeof(query), "apps[%u].seen", static_cast<unsigned>(i));
             r.get(query, app.lastSeen);
