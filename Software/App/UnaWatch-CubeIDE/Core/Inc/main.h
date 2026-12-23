@@ -236,7 +236,7 @@ void ErrorHandler(const char *file, uint32_t line);
 #define USE_SYSTEM_SLEEP    (1)
 
 // Design battery capacity in mAh.
-#define BATTERY_CAPACITY        (200)
+#define BATTERY_CAPACITY        (280)
 
 // Battery charge current in mA
 #define BATTERY_CHARGE_CURRENT  (150)

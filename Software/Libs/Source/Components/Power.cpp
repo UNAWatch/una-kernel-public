@@ -134,6 +134,16 @@ void Power::fuelGaugeHandler()
     static int32_t sNotifyLevel = UINT32_MAX;
     static bool sLowBatteryNotified = false;
 
+    // Resample the cable for the gauge's FullSOCThr, so a failed VBUS read at
+    // a cable change or a failed threshold write is corrected within one poll.
+    // Then retry a pending write or a failed init(), here only: pmicHandler()
+    // records the cable state but never waits on a gauge re-init.
+    bool vbus = false;
+    if (Pmic::GetInstance().readUsbDetected(vbus)) {
+        FuelGauge::GetInstance().setChargerAttached(vbus);
+    }
+    FuelGauge::GetInstance().applyChargerState();
+
     // Read the whole gauge in one block. getTelemetry() returns false when the
     // gauge is absent or the I2C read fails - both of which the per-register
     // getters would instead report as a bogus 0, which then reads as an empty
@@ -141,6 +151,12 @@ void Power::fuelGaugeHandler()
     // last known level for the UI; a valid reading follows on the next poll.
     Hardware::MAX17262::Telemetry t;
     if (!FuelGauge::GetInstance().getTelemetry(t)) {
+        return;
+    }
+
+    // A gauge that reset mid-session reports from its power-on defaults until
+    // it is re-initialized on the next poll; skip this snapshot too.
+    if (FuelGauge::GetInstance().checkGaugeReset(t.status)) {
         return;
     }
 
@@ -195,7 +211,9 @@ void Power::fuelGaugeHandler()
 void Power::pmicHandler()
 {
     Pmic::GetInstance().clearIrq();     // acknowledge / clear PMIC IRQ flags
-    const bool isUsb      = Pmic::GetInstance().isUsbDetected();
+    bool vbus = false;
+    const bool vbusValid  = Pmic::GetInstance().readUsbDetected(vbus);
+    const bool isUsb      = vbusValid && vbus;  // a failed read reads as no USB, as before
     const bool isCharging = Pmic::GetInstance().isCharging();
 
     auto& usbProtection = UsbProtection::GetInstance();
@@ -254,6 +272,13 @@ void Power::pmicHandler()
             // permanent (no STUSB reset attempt).
             mUsbHealthySeen = false;
         }
+    }
+
+    // Gate the gauge's end-of-charge detection on the cable (VBUS), not on
+    // what the system is shown: a DAM cable still charges. Only a valid
+    // sample is applied; after a failed read the next gauge poll resamples.
+    if (vbusValid) {
+        FuelGauge::GetInstance().setChargerAttached(vbus);
     }
 
     // Charging is internal truth (PMIC reports false once VBUS is gone).

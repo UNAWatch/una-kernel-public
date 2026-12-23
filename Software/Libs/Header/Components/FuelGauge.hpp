@@ -10,6 +10,7 @@
 #ifndef __COMPONENT_FUEL_GAUGE_HPP
 #define __COMPONENT_FUEL_GAUGE_HPP
 
+#include <atomic>
 #include <cstdint>
 #include <cstdbool>
 
@@ -127,6 +128,38 @@ public:
      */
     bool getTelemetry(Hardware::MAX17262::Telemetry& t);
 
+    /**
+     * @brief   Tell the gauge whether a charger is attached.
+     * @note    Off the charger the end-of-charge gate (FullSOCThr) is raised
+     *          out of reach, so current noise near rest cannot qualify a
+     *          false "full" and drag FullCapRep down to RepCap. The state is
+     *          kept even before a successful init(); a failed write, or a
+     *          failed init(), is retried by applyChargerState(). Never runs
+     *          init() itself, so it is safe on the PMIC interrupt path. Power
+     *          thread (the first init() runs from main before it starts).
+     * @param   attached: 'true' when USB power is present.
+     */
+    void setChargerAttached(bool attached);
+
+    /**
+     * @brief   Re-run a failed init() (at most once per skInitRetryMs), then
+     *          write a pending FullSOCThr switch: the value for the last valid
+     *          cable sample, or the no-charger value before the first one or
+     *          once that sample is older than skCableStaleMs. Call on every
+     *          gauge poll; cheap when there is nothing to do.
+     *          Power thread.
+     */
+    void applyChargerState();
+
+    /**
+     * @brief   Detect a gauge reset during the session from a telemetry
+     *          Status value, and schedule a re-init. Power thread.
+     * @param   status: Status register (Telemetry::status).
+     * @retval  'true' if the gauge reset since init(); the snapshot comes from
+     *          an unconfigured gauge and should be skipped.
+     */
+    bool checkGaugeReset(uint16_t status);
+
 protected:
 
     /**
@@ -141,17 +174,57 @@ protected:
 
 private:
 
+    // Write a pending FullSOCThr switch, then retry a pending HibCFG
+    // restore. Requires mInited.
+    void writeChargerThreshold();
+
+    // Mark the cable state unknown (and the FullSOCThr write pending) when no
+    // valid sample has arrived for skCableStaleMs.
+    void expireStaleCableSample();
+
     // Hardware components
     Hardware::MAX17262 mMAX17262;
 
-    // Driver found on I2C bus
-    bool mIsPresent = false;
+    // Driver found on I2C bus. Also re-probed by getTelemetry(), which runs
+    // on the Power and BatteryLogger threads, hence atomic.
+    std::atomic<bool> mIsPresent {false};
 
     bool mInited = false;
 
-    // Captured at init(): true if the gauge was in POR state when this
-    // firmware session started. Stays sticky after the live flag is cleared.
-    bool mWasPowerOnReset = false;
+    // Set by init() when it finds the gauge in POR state, at boot or on a
+    // re-init after a mid-session reset. Stays sticky after the live flag is
+    // cleared. Atomic: init() can run on the Power thread while
+    // BatteryLogger reads it through wasPowerOnReset().
+    std::atomic<bool> mWasPowerOnReset {false};
+
+    // FullSOCThr switching (see setChargerAttached()). Pending from the
+    // start: the register may hold either value after a reboot. Until a valid
+    // cable sample has set mChargerKnown, the no-charger value is written.
+    bool mChargerAttached = false;
+    bool mChargerKnown = false;
+    bool mThrPending = true;
+
+    // A failed init() is retried from applyChargerState(), no more often than
+    // this: a model load can block the Power thread for over a second.
+    static constexpr uint32_t skInitRetryMs = 60000;
+    uint32_t mLastInitTryMs = 0;
+
+    // Time of the last valid cable sample, changed or not. With VBUS reads
+    // failing for this long (the gauge poll resamples every 5 s), the cable
+    // state is unknown again and the no-charger value is written, so a cable
+    // pulled meanwhile cannot leave 95% in place off the charger.
+    static constexpr uint32_t skCableStaleMs = 30000;
+    uint32_t mLastCableSampleMs = 0;
+
+    // A model load was started and did not complete. The retry reloads even
+    // if checkProfile() matches: the config registers are written before the
+    // Refresh, so a half-applied load can match while the learned state from
+    // the old config was never reset.
+    bool mModelLoadPending = false;
+
+    // The last init() could not clear Status.POR, so a POR seen by
+    // checkGaugeReset() may be that stale flag rather than a new reset.
+    bool mPorClearFailed = false;
 
 };
 

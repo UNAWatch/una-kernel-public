@@ -39,6 +39,9 @@ public:
         uint16_t emptyVoltageMv;      ///< VEmpty.VE (reg 0x3A bits 15:7), mV (10 mV LSB)
         uint16_t recoveryVoltageMv;   ///< VEmpty.VR (reg 0x3A bits 6:0), mV (40 mV LSB)
         uint16_t fullSocThrPct;       ///< FullSOCThr (reg 0x13), % (end-of-charge gate)
+        uint16_t fullSocThrIdlePct;   ///< FullSOCThr while no charger is attached, %
+                                      ///< (0 = same as fullSocThrPct). checkProfile()
+                                      ///< accepts either value.
         uint16_t socHold;             ///< SOCHold (reg 0xD3), raw bitfield (99%HoldEn / Empty Hold)
         bool     highVoltageBattery;  ///< ModelCFG.VChg: true for >4.25 V cells
     };
@@ -159,6 +162,14 @@ public:
     bool isPowerOnReset();
 
     /**
+     * @brief   Read the POR flag, reporting a failed read.
+     * @param   por: set to 'true' when a POR event has occurred. Untouched
+     *          when the read fails.
+     * @retval  'true' if Status was read, 'false' on an I2C failure.
+     */
+    bool readPowerOnReset(bool& por);
+
+    /**
      * @brief   Reset POR event flag.
      * @retval  Execution status. 'true' if success, 'false' otherwise.
      */
@@ -171,10 +182,45 @@ public:
      *          FullSOCThr, SOCHold) and runs the model Refresh sequence. Call
      *          when checkProfile() reports a mismatch or after a battery
      *          insertion. Does not clear the POR flag - the caller decides when.
+     *          A failed load puts HibCFG back, and the original HibCFG is kept
+     *          until a load succeeds, so a retry restores it rather than the
+     *          0x0000 written to leave hibernate. SOCHold holds its power-on
+     *          default until the load has finished, so a reboot mid-load
+     *          still makes the next checkProfile() report a mismatch.
      * @param   cfg: target configuration.
-     * @retval  Execution status. 'true' if success, 'false' otherwise.
+     * @retval  'true' once the model Refresh has finished and the learned
+     *          state was reset; a failed HibCFG restore or a missing battery
+     *          after that is only logged. 'false' if the load did not finish,
+     *          including an incomplete learned-state reset.
      */
     bool loadModel(const Config& cfg);
+
+    // SOCHold power-on default. loadModel() writes it as the "load
+    // incomplete" marker, so Config::socHold must differ from it.
+    static constexpr uint16_t kSocHoldDefault = 0x1002;
+
+    /**
+     * @brief   Write back the HibCFG value saved by loadModel(), if a restore
+     *          after a successful load failed. No I2C access when nothing is
+     *          pending.
+     * @retval  'true' if nothing is pending or the restore succeeded.
+     */
+    bool restoreHibCfg();
+
+    enum class HibCfgRepair { NOT_NEEDED, WRITTEN, PENDING };
+
+    /**
+     * @brief   Write the HibCFG power-on default if HibCFG reads 0x0000 and no
+     *          restore is pending. The gauge keeps power across an MCU reboot,
+     *          so a restore that failed before the reboot leaves hibernate off,
+     *          and a matching profile skips the loadModel() that would rewrite
+     *          it. The write goes through the pending restore, so a failed one
+     *          is retried by restoreHibCfg(). A failed read is not retried.
+     * @retval  NOT_NEEDED if HibCFG is not 0x0000 (or the read failed),
+     *          WRITTEN if the default was written, PENDING if the write failed
+     *          and waits for restoreHibCfg().
+     */
+    HibCfgRepair repairHibCfg();
 
     /**
      * @brief   Write only the DesignCap register, without a model Refresh.
@@ -185,6 +231,15 @@ public:
      * @retval  Execution status. 'true' if success, 'false' otherwise.
      */
     bool setDesignCap(uint16_t mah);
+
+    /**
+     * @brief   Write only the FullSOCThr register (end-of-charge SOC gate).
+     * @note    A config register the gauge reads continuously, so it can be
+     *          switched at run time without a model Refresh.
+     * @param   percent: threshold, % (0..255).
+     * @retval  Execution status. 'true' if success, 'false' otherwise.
+     */
+    bool setFullSocThr(uint16_t percent);
 
     /**
      * @brief   Check if battery detected.
@@ -251,6 +306,10 @@ private:
 
     // Indicates that the chip is configured
     bool mIsConfigured { };
+
+    // HibCFG as found before the first model load attempt (see loadModel()).
+    uint16_t mHibCfgOrig { };
+    bool     mHibCfgSaved { };
 
     // Hardware configuration
     uint8_t mAddr { };
@@ -323,14 +382,18 @@ private:
      *          config and is no longer valid, so force a clean relearn. Clears
      *          FullCap/dQAcc/dPAcc/Cycles and the learned resistance model.
      * @param   designCapRaw: DesignCap in register units.
+     * @retval  'true' if every write succeeded and FullCapNom read back as
+     *          DesignCap, 'false' otherwise.
      */
-    void resetLearnedState(uint16_t designCapRaw);
+    bool resetLearnedState(uint16_t designCapRaw);
 
     // Power-on-reset defaults for the learned resistance model, restored on a
     // learning reset (the model Refresh keeps the old learned values).
     static constexpr uint16_t kRComp0Default = 0x0700;
     static constexpr uint16_t kTempCoDefault = 0x223E;
     static constexpr uint16_t kDPAccReset    = 0x0C80;  // paired with dQAcc = DesignCap/2
+    // Power-on default used by loadModel() when the saved HibCFG is 0x0000.
+    static constexpr uint16_t kHibCfgDefault  = 0x870C;
 };
 
 } /* namespace Hardware */

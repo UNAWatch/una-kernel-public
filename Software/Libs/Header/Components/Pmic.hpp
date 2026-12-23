@@ -77,6 +77,14 @@ public:
     bool isUsbDetected();
 
     /**
+     * @brief   Read whether USB is detected, reporting a failed read.
+     * @param   detected: set to 'true' when USB is detected. Untouched when
+     *          the read fails.
+     * @retval  'true' if the PMIC answered, 'false' otherwise.
+     */
+    bool readUsbDetected(bool& detected);
+
+    /**
      * @brief   Check if battery detected.
      * @retval  'true' battery detected, 'false' otherwise.
      */

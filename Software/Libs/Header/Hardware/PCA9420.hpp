@@ -711,6 +711,14 @@ public:
     bool isVinDetected();
 
     /**
+     * @brief   Read whether Vin voltage is detected, reporting a failed read.
+     * @param   detected: set to 'true' when Vin is detected. Untouched when
+     *          the read fails.
+     * @retval  'true' if the register was read, 'false' on an I2C failure.
+     */
+    bool readVinDetected(bool& detected);
+
+    /**
      * @brief   Check if Vbat voltage detected.
      * @note    Battery detection sequence is not automatically triggered
      *          when PMIC is powered only from battery (VBAT). You must
