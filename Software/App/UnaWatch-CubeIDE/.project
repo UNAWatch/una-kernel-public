@@ -2339,6 +2339,11 @@
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/Shared/AppNameRequests.hpp</locationURI>
 		</link>
 		<link>
+			<name>Libs/Header/Components/Shared/JsonText.hpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/Shared/JsonText.hpp</locationURI>
+		</link>
+		<link>
 			<name>Libs/Header/Components/Shared/NotificationAppList.hpp</name>
 			<type>1</type>
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/Shared/NotificationAppList.hpp</locationURI>

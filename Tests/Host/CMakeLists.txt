@@ -194,6 +194,7 @@ add_executable(una-host-tests
     kernel/MagRateHandover_test.cpp
     kernel/MagRecoveryPolicy_test.cpp
     kernel/ImageRegion_test.cpp
+    kernel/JsonText_test.cpp
     kernel/MemAllocator_test.cpp
     kernel/MessageManagerSweep_test.cpp
     kernel/MessagePool_test.cpp

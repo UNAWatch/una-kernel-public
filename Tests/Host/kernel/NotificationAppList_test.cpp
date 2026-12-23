@@ -7,6 +7,8 @@
 
 #include <gtest/gtest.h>
 
+#include <cctype>
+
 #include "NotificationAppList.hpp"
 
 #include <string>
@@ -691,6 +693,42 @@ TEST(NotificationAppList, DisplayNamesUseTheFullIdWhenCutNamesAndPartsMatch)
         EXPECT_LE(names[i].size(), 31u) << names[i];
         for (size_t j = i + 1; j < names.size(); ++j) {
             EXPECT_NE(names[i], names[j]) << i << " " << j;
+        }
+    }
+}
+
+TEST(NotificationAppList, DisplayNamesTellApartALabelThatReadsLikeAnothersName)
+{
+    // The phone names a third app "Acme (One)", which is what the first app
+    // shows to tell it from the second.
+    const std::vector<NotificationAppList::App> apps = {
+        seenApp("com.acme.one", "Acme", 1),
+        seenApp("com.acme.two", "Acme", 2),
+        seenApp("com.other.unique", "Acme (One)", 3),
+    };
+
+    EXPECT_EQ(NotificationAppList::displayNames(apps, 31),
+              (std::vector<std::string>{"Acme (com.acme.one)", "Acme (Two)",
+                                        "Acme (One) (com.other.unique)"}));
+}
+
+TEST(NotificationAppList, DisplayNamesNeverShowTwoLabelsTheSame)
+{
+    const std::vector<NotificationAppList::App> apps = {
+        seenApp("com.acme.one", "Acme", 1),
+        seenApp("com.acme.two", "Acme", 2),
+        seenApp("com.other.unique", "acme (one)", 3),
+        seenApp("com.more.app", "Acme (Two)", 4),
+    };
+
+    const std::vector<std::string> names = NotificationAppList::displayNames(apps, 31);
+    for (size_t i = 0; i < names.size(); ++i) {
+        EXPECT_LE(names[i].size(), 31u) << names[i];
+        for (size_t j = i + 1; j < names.size(); ++j) {
+            std::string a = names[i], b = names[j];
+            for (char& c : a) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+            for (char& c : b) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+            EXPECT_NE(a, b) << names[i] << " / " << names[j];
         }
     }
 }
