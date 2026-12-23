@@ -21,7 +21,7 @@ bool TouchTracker::isActuallyTouched(uint32_t nowMs) const
         return true;
     }
     const uint32_t timeSinceNoTouch = nowMs - mLastTsMs;
-    return timeSinceNoTouch > skNoTouchTimeout;
+    return timeSinceNoTouch < skNoTouchTimeout;
 }
 
 } // namespace Activity
