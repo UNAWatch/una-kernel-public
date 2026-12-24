@@ -236,7 +236,8 @@ public:
      * @brief   Write only the FullSOCThr register (end-of-charge SOC gate).
      * @note    A config register the gauge reads continuously, so it can be
      *          switched at run time without a model Refresh.
-     * @param   percent: threshold, % (0..255).
+     * @param   percent: threshold, % (0..127). 255% did not gate the end of
+     *          charge on hardware; other values above 127% are untested.
      * @retval  Execution status. 'true' if success, 'false' otherwise.
      */
     bool setFullSocThr(uint16_t percent);

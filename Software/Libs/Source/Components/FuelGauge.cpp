@@ -25,7 +25,7 @@
 // back to the chip's reset values. SOCHold is set to a non-default value
 // unconditionally, so checkProfile() on a fresh gauge reports a mismatch and
 // the model is reloaded once to apply it. (FullSOCThr no longer helps there:
-// 95% is the power-on default, and checkProfile() accepts 95% or 255%.)
+// 95% is the power-on default, and checkProfile() accepts 95% or 127%.)
 
 #if !defined (BATTERY_CAPACITY)
 #define BATTERY_CAPACITY            (1500)   // DesignCap default 0x0BB8 (3000 * 0.5 mAh)
@@ -65,7 +65,14 @@ static const uint16_t skFullSocThr       = 95;
 // FullSOCThr while no charger is attached: above any VFSOC the gauge reports
 // (up to ~107% right after a full charge), so an end of charge can only be
 // qualified on the charger. See setChargerAttached().
-static const uint16_t skFullSocThrIdle   = 255;
+// Keep it at 127% or below. UG6597 gives the register a 0..256% range, but
+// with the gauge in hibernate 255% (0xFF05) did not block the end of charge:
+// FQ set 30 times in 3 h off the cable at 85-91% VFSOC. With 127% (0x7F05) it
+// did not set in 45 h at 46-107% VFSOC. The gauge seems to compare the register
+// as signed (0xFF05 = about -1%); that is a guess from these runs.
+static const uint16_t skFullSocThrIdle   = 127;
+static_assert((skFullSocThrIdle >= 110) && (skFullSocThrIdle <= 127),
+        "must be above the VFSOC after a full charge, and 255% does not block FQ");
 // SOCHold (0xD3): 99%HoldEn on, Empty Hold off (0x1000). Empty Hold (default
 // 0x1002) would pin RepSOC at 1% down to VEmpty, removing the power-off margin.
 static const uint16_t skSocHold          = 0x1000;
@@ -220,10 +227,10 @@ void FuelGauge::applyChargerState()
         if (!inited) {
             // Until init() succeeds, write the value for the cable on every
             // poll, best effort. Off the cable (or not known yet) that is
-            // 255%, so a 95% cannot allow the false "full" in the meantime: a
+            // 127%, so a 95% cannot allow the false "full" in the meantime: a
             // stored value, the power-on default after a reset, or the profile
             // value a failed reload just wrote. On the cable it is 95%, so a
-            // 255% left from an off-cable session does not block the end of
+            // 127% left from an off-cable session does not block the end of
             // charge. mThrPending is left alone: a successful init() sets it,
             // and the code below then writes the value for the cable.
             if (mIsPresent) {
@@ -245,7 +252,7 @@ void FuelGauge::writeChargerThreshold()
 {
     if (mThrPending) {
         // No valid cable sample yet, or none for skCableStaleMs: assume no
-        // charger. 255% at worst delays a full-charge qualification on the
+        // charger. 127% at worst delays a full-charge qualification on the
         // cable until the next valid sample (setChargerAttached() then marks
         // the write pending again); 95% off the cable would allow the false
         // "full" this switch exists to stop.
