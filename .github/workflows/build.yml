@@ -110,11 +110,22 @@ jobs:
         with:
           path: artifacts
 
+      # A release published on GitHub before the tag's build already has its
+      # notes; generating them again here would append a second copy.
+      - id: existing
+        name: Check for a release already published for the tag
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Release
         uses: softprops/action-gh-release@v2
         with:
           files: artifacts/**/*
-          generate_release_notes: true
+          generate_release_notes: ${{ steps.existing.outputs.exists != 'true' }}
 
       - name: Make release immutable
         run: gh release edit "$TAG" --draft=false
