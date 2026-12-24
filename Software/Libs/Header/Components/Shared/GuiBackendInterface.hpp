@@ -31,6 +31,7 @@
 #include "AppLaunchFailure.hpp"
 #include "HomeWidget.hpp"
 #include "AppSurfaceInfo.hpp"
+#include "NotificationAppList.hpp"
 #else // defined(SIMULATOR)
 #include "../../../../Libs/Header/Components/Shared/PhoneNotification.hpp"
 #include "../../../../Libs/Header/Components/Shared/NowPlaying.hpp"
@@ -46,6 +47,7 @@
 #include "../../../../Libs/Header/Components/Shared/AppLaunchFailure.hpp"
 #include "../../../../Libs/Header/Components/Shared/HomeWidget.hpp"
 #include "../../../../Libs/Header/Components/Shared/AppSurfaceInfo.hpp"
+#include "../../../../Libs/Header/Components/Shared/NotificationAppList.hpp"
 #include "../../../../Libs/Header/Interfaces/Components/IBuzzer.hpp"
 #include "../../../../Libs/Header/Interfaces/Components/IVibro.hpp"
 #endif // defined(SIMULATOR)
@@ -262,6 +264,16 @@ struct MagCalStart { uint32_t seconds; };
 // when this screen has no run to end.
 struct MagCalCancel {};
 struct AccessoryForget { uint8_t index; };
+
+// Phone notification apps (Settings -> Phone -> Notifications). Each of these
+// is answered with B2GEvent::NotificationApps, holding the list as saved.
+struct NotificationAppsReq {};
+struct NotificationAllApps { bool on; };
+struct NotificationAppSet {
+    char id[NotificationAppList::kMaxIdLen + 1];
+    bool on;
+};
+
 struct AccessoryRemember {
     char     name[24];
     uint8_t  addr[6];
@@ -369,6 +381,10 @@ using Data = std::variant<
         AccessoryForget,
         AccessoryRemember,
         AccessoryStatusForward,
+
+        NotificationAppsReq,
+        NotificationAllApps,
+        NotificationAppSet,
 
         MagFeedStart,
         MagFeedStop,
@@ -655,6 +671,17 @@ struct HomeWidget {
     HomeWidgetData data;
 };
 
+// The phone apps that have sent notifications (in no particular order) and the
+// "All apps" switch, as saved. Sent at start-up, whenever the saved list
+// changes, and in answer to NotificationAppsReq, NotificationAllApps and
+// NotificationAppSet, so a switch the backend could not save goes back to
+// what was saved. A copy, so the GUI never waits on the settings file.
+// `apps` is null when the backend could not read the list (the settings file
+// was being written): the GUI then shows the last copy it had again.
+struct NotificationApps {
+    std::shared_ptr<const NotificationAppList> apps;
+};
+
 // Define the data types that can be sent from Backend to GUI
 using Data = std::variant<
         Booted,
@@ -714,6 +741,7 @@ using Data = std::variant<
         MagCalDone,
 
         HomeWidget,
+        NotificationApps,
 
         Error,
         UserAppStartFailed

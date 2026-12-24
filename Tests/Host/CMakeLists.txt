@@ -61,6 +61,7 @@ set(KERNEL_LIB_SOURCES
     "${UNA_KERNEL_ROOT}/Software/Libs/Source/Components/External/BLE/Services/ANCS/ParserANCS.cpp"
     "${UNA_KERNEL_ROOT}/Software/Libs/Source/Components/External/BLE/Services/CAMS/ParserCAMS.cpp"
     "${UNA_KERNEL_ROOT}/Software/Libs/Source/Components/External/BLE/Services/CANS/ParserCANS.cpp"
+    "${UNA_KERNEL_ROOT}/Software/Libs/Source/Components/Settings/NotificationAppList.cpp"
     "${UNA_KERNEL_ROOT}/Software/Libs/Source/Components/App/ImageRegion.cpp"
     "${UNA_KERNEL_ROOT}/Software/Libs/Source/Components/App/MemAllocator.cpp"
     "${UNA_KERNEL_ROOT}/Software/Libs/Source/Components/App/MessagePool.cpp"
@@ -131,6 +132,7 @@ add_executable(una-host-tests
     kernel/AccessoryAdvParser_test.cpp
     kernel/AccessoryScanner_test.cpp
     kernel/ActivityTracker_test.cpp
+    kernel/AppNameRequests_test.cpp
     kernel/AppSurfaceInfo_test.cpp
     kernel/AppType_test.cpp
     kernel/AirohaReferenceLocation_test.cpp
@@ -192,11 +194,13 @@ add_executable(una-host-tests
     kernel/MagRateHandover_test.cpp
     kernel/MagRecoveryPolicy_test.cpp
     kernel/ImageRegion_test.cpp
+    kernel/JsonText_test.cpp
     kernel/MemAllocator_test.cpp
     kernel/MessageManagerSweep_test.cpp
     kernel/MessagePool_test.cpp
     kernel/MotionTracker_test.cpp
     kernel/MS5837_test.cpp
+    kernel/NotificationAppList_test.cpp
     kernel/NotificationVibration_test.cpp
     kernel/NowPlayingTracker_test.cpp
     kernel/ProfileCps_test.cpp

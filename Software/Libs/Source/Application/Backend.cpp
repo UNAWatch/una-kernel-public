@@ -29,6 +29,7 @@
 #include "SettingsDebugManager.hpp"
 #include "Pmic.hpp"
 #include "SettingsAccessories.hpp"
+#include "SettingsNotificationApps.hpp"
 #include "SDK/Messages/AccessoryMessages.hpp"
 #include "App/Manager.hpp"
 #include "App/AccessoryManager.hpp"
@@ -186,6 +187,15 @@ void Backend::thread()
     // Settings -> Sensors screen.
     Settings::Accessories::GetInstance().load();
     sendAccessoryConfig();
+
+    // Phone apps allowed to show notifications. No file yet means the
+    // defaults: every app allowed, as before the list existed.
+    Settings::NotificationApps::GetInstance().load();
+    // The notification thread's fallback list (notificationAppsForBle()),
+    // before the notification service is wired up below: a read timing out on
+    // the first notification would otherwise fall back on the defaults.
+    Settings::NotificationApps::GetInstance().tryGetSettings(mBleNotificationApps);
+
     // Receive live acquisition status from the central link.
     if (Ble::AccessoryCentral *c = Ble::AccessoryCentral::instance()) {
         c->attachStatusCallback(this);
@@ -247,6 +257,7 @@ void Backend::thread()
         } else {
             pBleNotificationService = new (std::nothrow) Ble::NotificationService(ble);
             pBleNotificationService->attachCallback(this);
+            pBleNotificationService->setAppNameQuery(this);
             pBleNotificationService->enablePhoneNotification(settings.phone.notifications);
         }
 
@@ -1737,7 +1748,15 @@ void Backend::guiHandler(const G2BEvent::MsdOpen &evt)
         LOG_INFO("MSD already open\n");
         return;
     }
-    mMsdOpen = true;
+    // Under the notification apps' settings lock: those are saved from the
+    // notification thread, and a save spans several file calls, so FatFs's
+    // per-call lock in release() below would not keep one from running into
+    // the handover. Taking it waits for a save under way, and every save
+    // after it checks settingsOnUsb() under the same lock and skips.
+    if (!Settings::NotificationApps::GetInstance().whileLocked([this] { mMsdOpen = true; })) {
+        LOG_ERROR("Notification apps busy; not opening MSD\n");
+        return;
+    }
 
     // Before the delay and stopAll(), so the GUI has stopped offering a way
     // off the charging screen by the time the host can reach the volume.
@@ -2074,6 +2093,94 @@ void Backend::guiHandler(const G2BEvent::AccessoryForget &evt)
     sendAccessoryConfig();
 }
 
+void Backend::sendNotificationApps()
+{
+    // Backend thread only: copies read and sent from one thread reach the GUI
+    // in the order they were read, so an older copy never replaces a newer
+    // one. Other threads call requestNotificationApps().
+    //
+    // The GUI gets a copy rather than reading the settings itself: the
+    // settings lock is held for a whole file write, which the GUI thread must
+    // not wait on. The GUI orders the list for display
+    // (NotificationAppList::sortedForDisplay).
+    auto apps = std::make_shared<NotificationAppList>();
+    if (!Settings::NotificationApps::GetInstance().tryGetSettings(*apps)) {
+        // Answered all the same, with no list: the GUI shows the last copy it
+        // had again, so a switch whose save failed goes back.
+        LOG_WARNING("notification apps busy; GUI shows its last copy\n");
+        apps.reset();
+    }
+    sendEventToGui(B2GEvent::NotificationApps{std::move(apps)});
+}
+
+const NotificationAppList& Backend::notificationAppsForBle()
+{
+    if (!Settings::NotificationApps::GetInstance().tryGetSettings(mBleNotificationApps)) {
+        LOG_WARNING("notification apps busy; using the last list read\n");
+    }
+    return mBleNotificationApps;
+}
+
+void Backend::guiHandler(const G2BEvent::NotificationAppsReq &evt)
+{
+    sendNotificationApps();
+}
+
+void Backend::requestNotificationApps()
+{
+    if (!sendEventToBackend(G2BEvent::NotificationAppsReq{})) {
+        LOG_WARNING("notification apps not sent (Backend queue full)\n");
+    }
+}
+
+void Backend::guiHandler(const G2BEvent::NotificationAllApps &evt)
+{
+    if (Settings::NotificationApps::GetInstance().updateSettings([&](NotificationAppList &apps) {
+            // Not while the file may hold an edit made over USB that is not
+            // loaded yet (settingsOnUsb()): the screen goes back to the list
+            // as saved.
+            if (settingsOnUsb()) {
+                return false;
+            }
+            apps.allApps = evt.on;
+            return true;
+        })) {
+        LOG_INFO("notifications from all apps %s\n", evt.on ? "on" : "off");
+    } else {
+        LOG_WARNING("could not save notifications from all apps\n");
+    }
+    // Either way, so the screen shows what was saved.
+    sendNotificationApps();
+}
+
+void Backend::guiHandler(const G2BEvent::NotificationAppSet &evt)
+{
+    // The id comes from a fixed-size buffer: bound it before use.
+    const std::string_view id(evt.id, strnlen(evt.id, sizeof(evt.id)));
+    const std::string key = NotificationAppList::normalize(id, NotificationAppList::kMaxIdLen);
+    // An app switched off is added back if it was dropped to make room
+    // while the screen was open (setAllowed).
+    const uint32_t now = static_cast<uint32_t>(std::time(nullptr));
+    if (Settings::NotificationApps::GetInstance().updateSettings([&](NotificationAppList &apps) {
+            // As for All apps.
+            if (settingsOnUsb()) {
+                return false;
+            }
+            apps.setAllowed(id, evt.on, now);
+            // Saved only if the switch took: an app that could not be added
+            // back is not switched off, and saying so would be wrong.
+            const NotificationAppList::App* app = apps.find(key);
+            return evt.on ? (app == nullptr || app->allowed)
+                          : (app != nullptr && !app->allowed);
+        })) {
+        LOG_INFO("notifications from %.*s %s\n", (int)id.size(), id.data(), evt.on ? "on" : "off");
+    } else {
+        LOG_WARNING("could not save notifications from %.*s\n", (int)id.size(), id.data());
+    }
+    // Either way, so the screen shows what was saved.
+    sendNotificationApps();
+}
+
 void Backend::guiHandler(const G2BEvent::AccessoryRemember &evt)
 {
     WatchSettingsAccessories cfg = Settings::Accessories::GetInstance().getSettings();
@@ -2292,9 +2399,16 @@ void Backend::onDisconnect()
     // on the thread that reported the unplug, and a replug reported on another
     // (a USB protection fault clearing) must not let an open enable mass
     // storage between the two.
+    //
+    // Counted from before mass storage comes off until the reload is done:
+    // an open that then finds it off closes at once, clearing mMsdOpen while
+    // this may still be reloading, and the notification app saves must not
+    // write the list held in memory over an edit made over USB.
+    ++mMsdReloads;
     UsbDevice::GetInstance().disableMscThen(
             [] { FS::FileSystem::GetInstance().reclaim(kUserVolume); });
     reloadSettingsAfterMsd();
+    --mMsdReloads;
 
     // Last, because the handler brings the apps back and runs on another
     // thread: posting it before the reload above would race it, and the face
@@ -2425,11 +2539,13 @@ void Backend::reloadSettingsAfterMsd()
     Settings::LocalManager &slm = Settings::LocalManager::GetInstance();
     Settings::DebugManager &sdm = Settings::DebugManager::GetInstance();
     Settings::AppSorting &sam = Settings::AppSorting::GetInstance();
+    Settings::NotificationApps &snm = Settings::NotificationApps::GetInstance();
 
     sm.load();
     slm.load();
     sdm.load();
     sam.load();
+    snm.load();   // notification_apps.json may have been edited over USB
 
     // USB MSD writes bypass the managers' atomic write(), so refresh each
     // ".bak" from the just-reloaded primary to keep a crash-safe fallback.
@@ -2437,6 +2553,7 @@ void Backend::reloadSettingsAfterMsd()
     slm.refreshBackup();
     sdm.refreshBackup();
     sam.refreshBackup();
+    snm.refreshBackup();
 
     applyActivityHrThreshold();   // HR zones may have changed via MSD
     applyTimeZone(slm.getSettings().clock.timeZone);  // May have changed via MSD
@@ -2446,6 +2563,10 @@ void Backend::reloadSettingsAfterMsd()
 
     WatchSettingsLocal settingsLocal = slm.getSettings();
     sendEventToGui(B2GEvent::SettingsLocal{settingsLocal});
+
+    // This can run on the USB task (onDisconnect()): the Backend thread sends
+    // the list (requestNotificationApps()).
+    requestNotificationApps();
 }
 
 void Backend::onSystemErrorDisplay(SystemError code)
@@ -2858,9 +2979,96 @@ void Backend::onNotificationAdd(std::shared_ptr<PhoneNotification> &notification
 
     WatchSettings settings = Settings::Manager::GetInstance().getSettings();
 
-    if (settings.phone.notifications) {
-        sendEventToGui(B2GEvent::PhoneNotificationAdd {notification, isNew});
+    if (!settings.phone.notifications) {
+        return;
     }
+
+    // Remember every app that notifies, shown or not, so the user can pick
+    // it in the notification settings. Saved only when the list changes,
+    // which recordSeen() keeps rare for apps already known.
+    auto& appsStore = Settings::NotificationApps::GetInstance();
+    // A copy, as recordSeen() below changes it. Never the defaults a lock
+    // timeout gives, which would let every app through.
+    NotificationAppList apps = notificationAppsForBle();
+    const uint32_t now = static_cast<uint32_t>(std::time(nullptr));
+    if (apps.recordSeen(notification->getAppId(), notification->getAppName(), now) ||
+            !mPendingAppNames.empty()) {
+        bool ran = false;
+        bool changed = false;
+        const bool saved = appsStore.updateSettings([&](NotificationAppList& list) {
+            // Not while the drive is open, or closed but not yet reloaded:
+            // the host may have edited the file, and writing the list held
+            // here would undo that edit before reloadSettingsAfterMsd() reads
+            // it (see settingsOnUsb()). Checked under the settings lock, so
+            // the reload cannot start between this and the write. The app is
+            // recorded the next time it notifies.
+            if (settingsOnUsb()) {
+                return false;
+            }
+            ran = true;
+            changed = list.recordSeen(notification->getAppId(), notification->getAppName(), now);
+            // Names that came while the drive was open (onAppName()).
+            for (const auto& pending : mPendingAppNames) {
+                changed = list.recordSeen(pending.first, pending.second, now) || changed;
+            }
+            return changed;
+        });
+        // Kept for the next notification only if they were not written.
+        if (ran && (saved || !changed)) {
+            mPendingAppNames.clear();
+        }
+        if (saved) {
+            requestNotificationApps();
+        }
+    }
+
+    if (!apps.isAllowed(notification->getAppId())) {
+        LOG_DEBUG("Notification #%u from %s not allowed\n",
+                notification->getUid(), notification->getAppId().c_str());
+        return;
+    }
+
+    sendEventToGui(B2GEvent::PhoneNotificationAdd {notification, isNew});
+}
+
+void Backend::onAppName(const std::string &appId, const std::string &name)
+{
+    // The name comes after the app's notification, which has already
+    // recorded the app (onNotificationAdd).
+    const uint32_t now = static_cast<uint32_t>(std::time(nullptr));
+    bool onUsb = false;
+    const bool saved = Settings::NotificationApps::GetInstance().updateSettings(
+            [&](NotificationAppList &list) {
+                // Not while the drive is open or not yet reloaded, as in
+                // onNotificationAdd(). Nothing to save if the name changes nothing.
+                if (settingsOnUsb()) {
+                    onUsb = true;
+                    return false;
+                }
+                return list.recordSeen(appId, name, now);
+            });
+    if (saved) {
+        requestNotificationApps();
+    } else if (onUsb && !name.empty()) {
+        // The phone is not asked again on this connection, so keep the name
+        // and save it with the next notification once the drive is back.
+        if (mPendingAppNames.size() < kMaxPendingAppNames) {
+            mPendingAppNames.emplace_back(appId, name);
+        } else {
+            LOG_WARNING("app name for %s dropped: too many waiting for USB\n", appId.c_str());
+        }
+    }
+}
+
+bool Backend::wantsAppName(const std::string &appId)
+{
+    // Only apps the notification settings list does not have a name for.
+    // (NotificationService does not ask again for one the phone answered
+    // with no name.)
+    const NotificationAppList& apps = notificationAppsForBle();
+    const NotificationAppList::App* app =
+            apps.find(NotificationAppList::normalize(appId, NotificationAppList::kMaxIdLen));
+    return app == nullptr || app->name.empty();
 }
 
 void Backend::onNotificationRemove(uint32_t uid)
