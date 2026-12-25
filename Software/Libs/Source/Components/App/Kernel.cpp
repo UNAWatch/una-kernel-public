@@ -13,6 +13,7 @@
 
 #include "SDK/Messages/CommandMessages.hpp"
 
+#include "App/InternalKernelMessages.hpp"
 #include "App/Kernel.hpp"
 #include "App/MessageManager.hpp"
 #include "OS.hpp"
@@ -106,7 +107,7 @@ void* Kernel::queryInterface(IntfID iid)
 // ISystem
 void Kernel::exit(int status)
 {
-    if (status != 0) {
+    if (status != 0 && status != App::kExitToHome) {
         LOG_ERROR("[%s] Abnormal exit. Status %d\n", mName, status);
     }
 
@@ -124,6 +125,8 @@ void Kernel::exit(int status)
     }
 
     if (msg != nullptr) {
+        // Set this on every exit, including reuse of the reserved message.
+        static_cast<SDK::Message::RequestAppTerminate*>(msg)->code = status;
         // Bounded send retry. The common queue is drained by the (independent)
         // kernel dispatch thread, so a transiently full queue clears quickly.
         for (uint32_t i = 0; i < skTerminateSendRetries; ++i) {

@@ -1890,7 +1890,7 @@ void Model::onDataEvent(const B2GEvent::UserAppStopped& evt)
             // No active app, switch to next screen. Publish the origin only
             // across the callback so switchToNextPriorityScreen() can send the
             // user back to the menu the app was launched from.
-            mAppExitOrigin = origin;
+            mAppExitOrigin = evt.returnHome ? Gui::Config::AppLaunchOrigin::HOME : origin;
             modelListener->onAppStop();
             mAppExitOrigin = Gui::Config::AppLaunchOrigin::HOME;
         }

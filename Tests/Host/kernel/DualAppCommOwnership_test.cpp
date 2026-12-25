@@ -21,6 +21,7 @@
 #include <gtest/gtest.h>
 
 #include "App/DualAppComm.hpp"
+#include "App/InternalKernelMessages.hpp"
 #include "App/MessageManager.hpp"
 #include "SDK/Messages/MessageBase.hpp"
 
@@ -68,6 +69,32 @@ protected:
     MessageManager* mMgr  = nullptr;
     DualAppComm*    mComm = nullptr;
 };
+
+TEST_F(OwnershipTest, OnlyAnExplicitGuiExitCanRequestHome)
+{
+    // Reuse a reserved message like Kernel::exit. The common queue stamps
+    // the sender each time, including when the service exits.
+    auto* msg = mMgr->allocateMessage<SDK::Message::RequestAppTerminate>();
+    ASSERT_NE(msg, nullptr);
+    auto check = [&](SDK::Interface::IAppComm& sender, bool expected) {
+        ASSERT_TRUE(sender.sendMessage(msg, 0));
+        SDK::MessageBase* received = nullptr;
+        ASSERT_TRUE(mComm->receiveFromApp(received, 0));
+        ASSERT_EQ(received, msg);
+        EXPECT_EQ(App::requestsHome(*msg, kGuiPID), expected);
+        mMgr->releaseMessage(received);
+    };
+
+    check(gui(), false);
+    msg->code = App::kExitToHome;
+    check(srv(), false);
+    check(gui(), true);
+    msg->code = 0;
+    check(gui(), false);
+    msg->code = -1;
+    check(gui(), false);
+    mMgr->releaseMessage(msg);
+}
 
 TEST_F(OwnershipTest, AllocatingClaimsForTheAllocator)
 {

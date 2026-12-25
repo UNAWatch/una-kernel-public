@@ -3118,7 +3118,7 @@ void Backend::onGuiStart(App::Application *app)
 
 }
 
-void Backend::onGuiStop(App::Application *app)
+void Backend::onGuiStop(App::Application *app, bool returnHome)
 {
     LOG_DEBUG("App: %s, PID 0x%08X\n", app->getName(), app->getGuiPID());
 
@@ -3135,7 +3135,7 @@ void Backend::onGuiStop(App::Application *app)
         LOG_ERROR("Watch face stop dropped (backend queue full)\n");
     }
 
-    sendEventToGui(B2GEvent::UserAppStopped{app->getGuiPID()});
+    sendEventToGui(B2GEvent::UserAppStopped{app->getGuiPID(), returnHome});
 
     // Its image slot may be free now, for a glance that was refused.
     postGlanceRetry();

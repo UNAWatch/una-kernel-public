@@ -532,6 +532,7 @@ struct UserAppStartReq {
 // Notify GUI that the app has stopped
 struct UserAppStopped {
     uint32_t pid;
+    bool returnHome = false;
 };
 // Notify GUI about the capabilities of the app
 struct UserAppCapabilities {
