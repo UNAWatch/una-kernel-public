@@ -12,6 +12,7 @@
 
 #pragma once
 
+#include "SDK/Messages/CommandMessages.hpp"
 #include "SDK/Messages/MessageBase.hpp"
 #include "SDK/Messages/MessageTypes.hpp"
 
@@ -41,6 +42,15 @@ namespace InternalMessageType {
     /// once the kernel has made room.
     constexpr SDK::MessageType::Type APP_RUN_GUI            = 0x80080000;
 
+}
+
+// Mirrors ISystem::kExitToHome for kernels built with an earlier SDK.
+// The status travels in the existing RequestAppTerminate::code field.
+inline constexpr int32_t kExitToHome = 0x484F4D45; // HOME
+
+inline bool requestsHome(const SDK::Message::RequestAppTerminate& request, uint32_t guiPID)
+{
+    return request.getProcessId() == guiPID && request.code == kExitToHome;
 }
 
 struct InternalAppRunService : public SDK::MessageBase {

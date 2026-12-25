@@ -1180,7 +1180,7 @@ void Manager::onGuiStart(App::Application *app)
     }
 }
 
-void Manager::onGuiStop(App::Application *app)
+void Manager::onGuiStop(App::Application *app, bool returnHome)
 {
     // Ownership is by PID and a PID is derived from the app's path, so the
     // same app relaunching would otherwise be handed its own previous
@@ -1196,7 +1196,7 @@ void Manager::onGuiStop(App::Application *app)
     }
 
     if (mLifeCycleCb) {
-        mLifeCycleCb->onGuiStop(app);
+        mLifeCycleCb->onGuiStop(app, returnHome);
     }
 }
 

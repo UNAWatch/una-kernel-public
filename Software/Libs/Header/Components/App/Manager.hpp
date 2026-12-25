@@ -291,7 +291,7 @@ private:
     virtual void onSrvStart(App::Application *app) override;
     virtual void onSrvStop(App::Application *app) override;
     virtual void onGuiStart(App::Application *app) override;
-    virtual void onGuiStop(App::Application *app) override;
+    virtual void onGuiStop(App::Application *app, bool returnHome) override;
     virtual void onIdle(App::Application *app) override;
     virtual void onGuiResume(App::Application *app) override;
     virtual void onGuiSuspend(App::Application *app) override;

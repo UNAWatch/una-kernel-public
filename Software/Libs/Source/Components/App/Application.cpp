@@ -993,7 +993,7 @@ void AppInstance::thread()
     if (isGuiRun()) {
         stopGui();
         if (mLifeCycleCb && mBase) {
-            mLifeCycleCb->onGuiStop(mBase);
+            mLifeCycleCb->onGuiStop(mBase, false);
         }
     }
 
@@ -1513,6 +1513,9 @@ void AppInstance::appLifeCycle(SDK::MessageBase* msg)
             bool isSrvStopped = false;
 
             auto* terminateMsg = static_cast<SDK::Message::RequestAppTerminate*>(msg);
+            // Capture the GUI's request before releasing its message pool.
+            // A service or forced termination must not redirect navigation.
+            const bool returnHome = requestsHome(*terminateMsg, mInfo.guiPID);
             if (terminateMsg->getProcessId() == mInfo.srvPID) {
                 // Stop the sensor producers BEFORE the queues are cleared
                 // below. The Sensor::Manager refresh thread only stops
@@ -1657,7 +1660,7 @@ void AppInstance::appLifeCycle(SDK::MessageBase* msg)
 
             if (mLifeCycleCb && mBase) {
                 if (isGuiStopped) {
-                    mLifeCycleCb->onGuiStop(mBase);
+                    mLifeCycleCb->onGuiStop(mBase, returnHome);
                 }
                 if (isSrvStopped) {
                     mLifeCycleCb->onSrvStop(mBase);
