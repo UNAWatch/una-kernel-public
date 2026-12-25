@@ -41,6 +41,8 @@ set(KERNEL_LIB_SOURCES
     "${UNA_KERNEL_ROOT}/Software/Libs/Source/Components/Activity/Features/MotionTracker.cpp"
     "${UNA_KERNEL_ROOT}/Software/Libs/Source/Components/Activity/Features/ActivityTracker.cpp"
     "${UNA_KERNEL_ROOT}/Software/Libs/Source/Components/Activity/Features/HrTracker.cpp"
+    "${UNA_KERNEL_ROOT}/Software/Libs/Source/Components/Activity/Features/TouchTracker.cpp"
+    "${UNA_KERNEL_ROOT}/Software/Libs/Source/Components/Activity/Fsm.cpp"
     "${UNA_KERNEL_ROOT}/Software/Libs/Source/Components/ChargeThermalMonitor.cpp"
     "${UNA_KERNEL_ROOT}/Software/Libs/Source/Components/ErrorArbiter.cpp"
     "${UNA_KERNEL_ROOT}/Software/Libs/Source/Components/External/BLE/EventRouter.cpp"
@@ -214,7 +216,9 @@ add_executable(una-host-tests
     kernel/SourceStepTrack_test.cpp
     kernel/SourceTick_test.cpp
     kernel/TimeZoneTable_test.cpp
+    kernel/TouchTracker_test.cpp
     kernel/VariantAlias_test.cpp
+    kernel/WearReplay_test.cpp
     kernel/WordMove_test.cpp
 )
 
