@@ -178,7 +178,7 @@ void Backend::thread()
     sendEventToGui(B2GEvent::Settings{settings});
 
     WatchSettingsLocal settingsLocal = Settings::LocalManager::GetInstance().getSettings();
-    sendEventToGui(B2GEvent::SettingsLocal{settingsLocal});
+    sendLocalSettingsToGui(settingsLocal);
     applyTimeZone(settingsLocal.clock.timeZone);
 
     WatchSettingsDebug settingsDebug = Settings::DebugManager::GetInstance().getSettings();
@@ -449,7 +449,7 @@ void Backend::applySleepSchedule()
 
     LOG_INFO("Sleep schedule: %s\n", settings.sleep.active ? "asleep" : "awake");
     slm.saveSettings(settings);
-    sendEventToGui(B2GEvent::SettingsLocal {settings});
+    sendLocalSettingsToGui(settings);
     updateLiftToWake();
 }
 
@@ -687,6 +687,12 @@ void Backend::guiHandler(const G2BEvent::BacklightCtrl &evt)
     }
 }
 
+bool Backend::sendLocalSettingsToGui(const WatchSettingsLocal &settings)
+{
+    const uint32_t gen = Settings::CustomBuzzerManager::GetInstance().soundSyncGen();
+    return sendEventToGui(B2GEvent::SettingsLocal { settings, gen });
+}
+
 void Backend::flushPendingCustomBuzzerGuiSync()
 {
     if (!mCustomBuzzerGuiSyncPending.exchange(false)) {
@@ -694,7 +700,7 @@ void Backend::flushPendingCustomBuzzerGuiSync()
     }
 
     WatchSettingsLocal current = Settings::LocalManager::GetInstance().getSettings();
-    if (!sendEventToGui(B2GEvent::SettingsLocal { current })) {
+    if (!sendLocalSettingsToGui(current)) {
         mCustomBuzzerGuiSyncPending.store(true);
     }
 }
@@ -703,14 +709,20 @@ void Backend::onCustomBuzzerSaved()
 {
     WatchSettingsLocal updated{};
     bool changed = false;
-    const bool ok = Settings::CustomBuzzerManager::GetInstance().reloadAndSyncLocalSettings(updated, changed);
+    auto& buzzerMgr = Settings::CustomBuzzerManager::GetInstance();
+    const uint32_t genBefore = buzzerMgr.soundSyncGen();
+    const bool ok = buzzerMgr.reloadAndSyncLocalSettings(updated, changed);
     if (!ok) {
+        if (buzzerMgr.soundSyncGen() != genBefore) {
+            mCustomBuzzerGuiSyncPending.store(true);
+        }
         flushPendingCustomBuzzerGuiSync();
         return;
     }
 
-    if (changed || mCustomBuzzerGuiSyncPending.exchange(false)) {
-        if (!sendEventToGui(B2GEvent::SettingsLocal { updated })) {
+    const bool wasPending = mCustomBuzzerGuiSyncPending.exchange(false);
+    if (changed || wasPending) {
+        if (!sendLocalSettingsToGui(updated)) {
             mCustomBuzzerGuiSyncPending.store(true);
             LOG_WARNING("GUI settings queue full; custom buzzer sync will retry\n");
         }
@@ -1063,21 +1075,24 @@ void Backend::guiHandler(const G2BEvent::SettingsLocal &evt)
     }
 
     // Sleep state is the backend's; the GUI's copy of it may be a step behind.
-    // Likewise preserve backend-synced sound flags if an earlier GUI sync is
-    // still pending, and push the merged settings back so the GUI catches up.
+    // Likewise preserve backend-synced sound flags when the GUI write carries
+    // an older soundSyncGen (created before a custom-buzzer sync) or while a
+    // sync retry is still pending, then push the merged settings back.
     WatchSettingsLocal persisted{};
-    bool soundSyncPending = false;
+    bool soundStale = false;
     const bool saved = slm.updateSettings([&](WatchSettingsLocal& latest) {
         WatchSettingsLocal merged = SleepMode::mergeFromGui(latest, evt.settings);
-        soundSyncPending = mCustomBuzzerGuiSyncPending.exchange(false);
-        if (soundSyncPending) {
+        const uint32_t currentGen = Settings::CustomBuzzerManager::GetInstance().soundSyncGen();
+        const bool wasPending = mCustomBuzzerGuiSyncPending.exchange(false);
+        soundStale = wasPending || (evt.soundSyncGen != currentGen);
+        if (soundStale) {
             merged.sound = latest.sound;
         }
         latest    = merged;
         persisted = merged;
     });
-    if (soundSyncPending) {
-        if (!saved || !sendEventToGui(B2GEvent::SettingsLocal { persisted })) {
+    if (soundStale) {
+        if (!saved || !sendLocalSettingsToGui(persisted)) {
             mCustomBuzzerGuiSyncPending.store(true);
         }
     }
@@ -1116,7 +1131,7 @@ void Backend::guiHandler(const G2BEvent::SleepModeSet &evt)
     }
 
     // Answered even when nothing changed, so the GUI's copy ends up matching.
-    sendEventToGui(B2GEvent::SettingsLocal {settings});
+    sendLocalSettingsToGui(settings);
     updateLiftToWake();
 }
 
@@ -2558,7 +2573,7 @@ void Backend::reloadSettingsAfterMsd()
     sendEventToGui(B2GEvent::Settings{settings});
 
     WatchSettingsLocal settingsLocal = slm.getSettings();
-    sendEventToGui(B2GEvent::SettingsLocal{settingsLocal});
+    sendLocalSettingsToGui(settingsLocal);
 }
 
 void Backend::onSystemErrorDisplay(SystemError code)

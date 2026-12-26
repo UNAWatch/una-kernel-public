@@ -894,7 +894,7 @@ const WatchSettingsLocal& Model::getLocalSettings()
 void Model::saveLocalSettings(const WatchSettingsLocal &sett)
 {
     mSettings.local = sett;
-    mBackend.sendEventToBackend(G2BEvent::SettingsLocal {mSettings.local});
+    mBackend.sendEventToBackend(G2BEvent::SettingsLocal {mSettings.local, mSettings.localSoundSyncGen});
 }
 
 void Model::setSleepMode(bool on)
@@ -1679,6 +1679,7 @@ void Model::onDataEvent(const B2GEvent::Settings &evt)
 void Model::onDataEvent(const B2GEvent::SettingsLocal &evt)
 {
     LOG_DEBUG("SettingsLocal\n");
+    mSettings.localSoundSyncGen = evt.soundSyncGen;
     if (mSettings.local != evt.settings) {
         mSettings.local = evt.settings;
         modelListener->onLocalSettings(mSettings.local);

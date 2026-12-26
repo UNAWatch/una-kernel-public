@@ -407,6 +407,10 @@ private:
     /// thread posts it, cleared by the Backend thread as it starts the sweep.
     std::atomic<bool> mAppsIdlePending {false};
 
+    /// Send WatchSettingsLocal to the GUI tagged with the current custom-buzzer
+    /// sound-sync generation so stale GUI writes can be detected cleanly.
+    bool sendLocalSettingsToGui(const WatchSettingsLocal &settings);
+
     /// Retry pushing persisted local_settings sound flags to the GUI on the
     /// Backend thread after an earlier sendEventToGui() queue-full rejection.
     void flushPendingCustomBuzzerGuiSync();

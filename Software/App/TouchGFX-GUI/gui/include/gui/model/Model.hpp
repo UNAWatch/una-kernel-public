@@ -437,6 +437,7 @@ protected:
     struct {
         WatchSettings common {};
         WatchSettingsLocal local {};
+        uint32_t           localSoundSyncGen = 0;
     } mSettings {};
 
     struct {
