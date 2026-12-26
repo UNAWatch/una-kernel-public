@@ -296,6 +296,7 @@ private:
     void guiHandler(const G2BEvent::SettingsLocal &evt);
     void guiHandler(const G2BEvent::SleepModeSet &evt);
     void guiHandler(const G2BEvent::SleepScheduleCheck &evt);
+    void guiHandler(const G2BEvent::CustomBuzzerReload &evt);
 
     void guiHandler(const G2BEvent::UserAppListReq &evt);
     void guiHandler(const G2BEvent::UserAppIdsReq &evt);
@@ -408,17 +409,26 @@ private:
     std::atomic<bool> mAppsIdlePending {false};
 
     /// Send WatchSettingsLocal to the GUI tagged with the current custom-buzzer
-    /// sound-sync generation so stale GUI writes can be detected cleanly.
+    /// sound-sync generation (Backend thread only).
     bool sendLocalSettingsToGui(const WatchSettingsLocal &settings);
+
+    /// Reload custom buzzer profiles, sync local_settings.json, and push to GUI
+    /// on the Backend thread.
+    void handleCustomBuzzerReload();
 
     /// Retry pushing persisted local_settings sound flags to the GUI on the
     /// Backend thread after an earlier sendEventToGui() queue-full rejection.
     void flushPendingCustomBuzzerGuiSync();
 
-    /// Set when a persisted custom-buzzer local_settings sync could not be
-    /// pushed to the GUI TX queue, so the Backend thread retries it on the
-    /// next minute tick, local settings write, or profile save.
-    std::atomic<bool> mCustomBuzzerGuiSyncPending {false};
+    /// Coalesced across app threads when chimelab.json/.bak changes; cleared
+    /// on the Backend thread as handleCustomBuzzerReload() starts.
+    std::atomic<bool> mCustomBuzzerReloadPending {false};
+
+    /// Backend-thread-only custom-buzzer sound sync state: generation advances
+    /// only after LocalManager::updateSettings() durably persists a change, and
+    /// mCustomBuzzerGuiSyncPending retries a rejected GUI push on the next tick.
+    uint32_t mSoundSyncGen              = 0;
+    bool     mCustomBuzzerGuiSyncPending = false;
 
     /// Active Buzzer playback sessions started by guiHandler(BuzzerCtrl)
     /// (Backend thread only): tracks the hardware playback session so a

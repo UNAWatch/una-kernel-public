@@ -115,9 +115,6 @@ bool CustomBuzzerManager::reloadAndSyncLocalSettings(WatchSettingsLocal& outSett
     const bool saved = slm.updateSettings([&](WatchSettingsLocal& sett) {
         synced = syncCustomBuzzerToLocalSound(snapshot, sett.sound.buttons,
                                               sett.sound.msgCalls, sett.sound.alerts);
-        if (synced) {
-            mSoundSyncGen.fetch_add(1);
-        }
         persisted = sett;
     });
 

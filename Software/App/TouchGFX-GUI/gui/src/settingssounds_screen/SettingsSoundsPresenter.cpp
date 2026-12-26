@@ -22,6 +22,13 @@ void SettingsSoundsPresenter::deactivate()
 
 }
 
+void SettingsSoundsPresenter::onLocalSettings(const WatchSettingsLocal &sett)
+{
+    view.setButtons(sett.sound.buttons);
+    view.setMsgCalls(sett.sound.msgCalls);
+    view.setAlerts(sett.sound.alerts);
+}
+
 void SettingsSoundsPresenter::saveButtons(bool state)
 {
     WatchSettingsLocal sett = model->getLocalSettings();

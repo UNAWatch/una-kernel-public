@@ -689,44 +689,67 @@ void Backend::guiHandler(const G2BEvent::BacklightCtrl &evt)
 
 bool Backend::sendLocalSettingsToGui(const WatchSettingsLocal &settings)
 {
-    const uint32_t gen = Settings::CustomBuzzerManager::GetInstance().soundSyncGen();
-    return sendEventToGui(B2GEvent::SettingsLocal { settings, gen });
+    return sendEventToGui(B2GEvent::SettingsLocal { settings, mSoundSyncGen });
 }
 
 void Backend::flushPendingCustomBuzzerGuiSync()
 {
-    if (!mCustomBuzzerGuiSyncPending.exchange(false)) {
+    if (!mCustomBuzzerGuiSyncPending) {
         return;
     }
 
     WatchSettingsLocal current = Settings::LocalManager::GetInstance().getSettings();
-    if (!sendLocalSettingsToGui(current)) {
-        mCustomBuzzerGuiSyncPending.store(true);
+    if (sendLocalSettingsToGui(current)) {
+        mCustomBuzzerGuiSyncPending = false;
+    }
+}
+
+void Backend::handleCustomBuzzerReload()
+{
+    // Clear before reloading so a file change arriving while this runs posts
+    // another reload instead of being coalesced away.
+    mCustomBuzzerReloadPending.store(false);
+
+    WatchSettingsLocal updated{};
+    bool changed = false;
+    const bool ok = Settings::CustomBuzzerManager::GetInstance().reloadAndSyncLocalSettings(updated, changed);
+    if (!ok) {
+        flushPendingCustomBuzzerGuiSync();
+        return;
+    }
+
+    if (changed) {
+        ++mSoundSyncGen;
+    }
+
+    const bool wasPending = mCustomBuzzerGuiSyncPending;
+    mCustomBuzzerGuiSyncPending = false;
+    if (changed || wasPending) {
+        if (!sendLocalSettingsToGui(updated)) {
+            mCustomBuzzerGuiSyncPending = true;
+            LOG_WARNING("GUI settings queue full; custom buzzer sync will retry\n");
+        }
     }
 }
 
 void Backend::onCustomBuzzerSaved()
 {
-    WatchSettingsLocal updated{};
-    bool changed = false;
-    auto& buzzerMgr = Settings::CustomBuzzerManager::GetInstance();
-    const uint32_t genBefore = buzzerMgr.soundSyncGen();
-    const bool ok = buzzerMgr.reloadAndSyncLocalSettings(updated, changed);
-    if (!ok) {
-        if (buzzerMgr.soundSyncGen() != genBefore) {
-            mCustomBuzzerGuiSyncPending.store(true);
-        }
-        flushPendingCustomBuzzerGuiSync();
+    // Runs on the app's thread via FileSystemGuard; hand off to the Backend
+    // thread so LocalManager updates, mSoundSyncGen, and GUI publication all
+    // serialize on a single thread.
+    if (mCustomBuzzerReloadPending.exchange(true)) {
         return;
     }
-
-    const bool wasPending = mCustomBuzzerGuiSyncPending.exchange(false);
-    if (changed || wasPending) {
-        if (!sendLocalSettingsToGui(updated)) {
-            mCustomBuzzerGuiSyncPending.store(true);
-            LOG_WARNING("GUI settings queue full; custom buzzer sync will retry\n");
-        }
+    if (!sendEventToBackend(G2BEvent::CustomBuzzerReload {})) {
+        // Leave mCustomBuzzerReloadPending set so SleepScheduleCheck retries.
+        LOG_WARNING("Custom buzzer reload deferred (backend queue full)\n");
     }
+}
+
+void Backend::guiHandler(const G2BEvent::CustomBuzzerReload &evt)
+{
+    (void)evt;
+    handleCustomBuzzerReload();
 }
 
 void Backend::guiHandler(const G2BEvent::BuzzerCtrl &evt)
@@ -1075,26 +1098,31 @@ void Backend::guiHandler(const G2BEvent::SettingsLocal &evt)
     }
 
     // Sleep state is the backend's; the GUI's copy of it may be a step behind.
-    // Likewise preserve backend-synced sound flags when the GUI write carries
-    // an older soundSyncGen (created before a custom-buzzer sync) or while a
-    // sync retry is still pending, then push the merged settings back.
+    // Likewise when the GUI write carries an older soundSyncGen (created before
+    // a custom-buzzer sync) or while a sync retry is pending, preserve backend
+    // sound flags except for any sound bit(s) the user explicitly changed in
+    // this save, then push the merged snapshot back so the GUI catches up.
     WatchSettingsLocal persisted{};
-    bool soundStale = false;
+    const bool soundStale = mCustomBuzzerGuiSyncPending || (evt.soundSyncGen != mSoundSyncGen);
     const bool saved = slm.updateSettings([&](WatchSettingsLocal& latest) {
         WatchSettingsLocal merged = SleepMode::mergeFromGui(latest, evt.settings);
-        const uint32_t currentGen = Settings::CustomBuzzerManager::GetInstance().soundSyncGen();
-        const bool wasPending = mCustomBuzzerGuiSyncPending.exchange(false);
-        soundStale = wasPending || (evt.soundSyncGen != currentGen);
         if (soundStale) {
             merged.sound = latest.sound;
+            if (evt.soundChangedMask & G2BEvent::SettingsLocal::kSoundButtons) {
+                merged.sound.buttons = evt.settings.sound.buttons;
+            }
+            if (evt.soundChangedMask & G2BEvent::SettingsLocal::kSoundMsgCalls) {
+                merged.sound.msgCalls = evt.settings.sound.msgCalls;
+            }
+            if (evt.soundChangedMask & G2BEvent::SettingsLocal::kSoundAlerts) {
+                merged.sound.alerts = evt.settings.sound.alerts;
+            }
         }
         latest    = merged;
         persisted = merged;
     });
     if (soundStale) {
-        if (!saved || !sendLocalSettingsToGui(persisted)) {
-            mCustomBuzzerGuiSyncPending.store(true);
-        }
+        mCustomBuzzerGuiSyncPending = !(saved && sendLocalSettingsToGui(persisted));
     }
 
     // An edited or newly enabled schedule may put now inside or outside a
@@ -1139,7 +1167,11 @@ void Backend::guiHandler(const G2BEvent::SleepScheduleCheck &evt)
 {
     (void)evt;
     applySleepSchedule();
-    flushPendingCustomBuzzerGuiSync();
+    if (mCustomBuzzerReloadPending.load()) {
+        handleCustomBuzzerReload();
+    } else {
+        flushPendingCustomBuzzerGuiSync();
+    }
 }
 
 void Backend::guiHandler(const G2BEvent::UserAppIdsReq &evt)

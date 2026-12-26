@@ -116,8 +116,13 @@ struct Settings {
     WatchSettings settings;
 };
 struct SettingsLocal {
+    static constexpr uint8_t kSoundButtons  = 1u << 0;
+    static constexpr uint8_t kSoundMsgCalls = 1u << 1;
+    static constexpr uint8_t kSoundAlerts   = 1u << 2;
+
     WatchSettingsLocal settings;
     uint32_t soundSyncGen = 0;
+    uint8_t  soundChangedMask = 0;
 };
 
 /// Switch sleep mode by hand (the top menu). The backend owns the sleep state:
@@ -322,6 +327,12 @@ struct AppGuiDidNotFit {
     uint32_t srvPid;
 };
 
+// Internal (Backend-posted, NOT sent by the GUI): a custom buzzer config file
+// in SharedData appeared or disappeared. Reported from the app's thread, so
+// local-settings sync and GUI publication run on the Backend thread.
+struct CustomBuzzerReload {
+};
+
 // Define the data types that can be sent from GUI to Backend
 using Data = std::variant<
         Shutdown,
@@ -389,7 +400,8 @@ using Data = std::variant<
         AppsIdle,
         AppGlancesChanged,
         GlancesRetry,
-        AppGuiDidNotFit
+        AppGuiDidNotFit,
+        CustomBuzzerReload
         >;
 };
 
