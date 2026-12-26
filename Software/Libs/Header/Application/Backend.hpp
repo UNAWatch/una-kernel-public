@@ -101,6 +101,9 @@ public:
     /// The USB drive is open to a computer. Any thread; a snapshot.
     bool isMsdOpen() const { return mMsdOpen; }
 
+    /// Reload custom buzzer profiles after chimelab.json is written and sync sound flags to GUI.
+    void onCustomBuzzerSaved();
+
     /**
      * @brief  Put a firmware update in place for the bootloader, without the
      *         restart that installs it: what the phone app's update command does
@@ -403,6 +406,22 @@ private:
     /// An AppsIdle is in the queue and not yet handled. Set by whichever app
     /// thread posts it, cleared by the Backend thread as it starts the sweep.
     std::atomic<bool> mAppsIdlePending {false};
+
+    /// Retry pushing persisted local_settings sound flags to the GUI on the
+    /// Backend thread after an earlier sendEventToGui() queue-full rejection.
+    void flushPendingCustomBuzzerGuiSync();
+
+    /// Set when a persisted custom-buzzer local_settings sync could not be
+    /// pushed to the GUI TX queue, so the Backend thread retries it on the
+    /// next minute tick, local settings write, or profile save.
+    std::atomic<bool> mCustomBuzzerGuiSyncPending {false};
+
+    /// Active Buzzer playback sessions started by guiHandler(BuzzerCtrl)
+    /// (Backend thread only): tracks the hardware playback session so a
+    /// zero-note stop only cancels a melody this handler started and still
+    /// owns, and incoming-call repeats skip while a long call melody plays.
+    uint32_t mGuiBuzzerSession  = 0;
+    uint32_t mCallBuzzerSession = 0;
 
     /// When a new glance list is built, see App::GlanceListSignal. Glance
     /// apps report on their own threads, the Backend builds, and the GUI

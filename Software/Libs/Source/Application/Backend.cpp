@@ -27,6 +27,7 @@
 #include "SettingsManager.hpp"
 #include "SettingsLocalManager.hpp"
 #include "SettingsDebugManager.hpp"
+#include "Components/Settings/CustomBuzzerManager.hpp"
 #include "Pmic.hpp"
 #include "SettingsAccessories.hpp"
 #include "SDK/Messages/AccessoryMessages.hpp"
@@ -686,21 +687,105 @@ void Backend::guiHandler(const G2BEvent::BacklightCtrl &evt)
     }
 }
 
+void Backend::flushPendingCustomBuzzerGuiSync()
+{
+    if (!mCustomBuzzerGuiSyncPending.exchange(false)) {
+        return;
+    }
+
+    WatchSettingsLocal current = Settings::LocalManager::GetInstance().getSettings();
+    if (!sendEventToGui(B2GEvent::SettingsLocal { current })) {
+        mCustomBuzzerGuiSyncPending.store(true);
+    }
+}
+
+void Backend::onCustomBuzzerSaved()
+{
+    WatchSettingsLocal updated{};
+    bool changed = false;
+    const bool ok = Settings::CustomBuzzerManager::GetInstance().reloadAndSyncLocalSettings(updated, changed);
+    if (!ok) {
+        flushPendingCustomBuzzerGuiSync();
+        return;
+    }
+
+    if (changed || mCustomBuzzerGuiSyncPending.exchange(false)) {
+        if (!sendEventToGui(B2GEvent::SettingsLocal { updated })) {
+            mCustomBuzzerGuiSyncPending.store(true);
+            LOG_WARNING("GUI settings queue full; custom buzzer sync will retry\n");
+        }
+    }
+}
+
 void Backend::guiHandler(const G2BEvent::BuzzerCtrl &evt)
 {
     // A stop is not an alert, so it must pass even while muted: the flag can
     // already be set by the time a stop arrives -- the notification screen
     // emits one when it closes -- and dropping it would leave the hardware
-    // running. Muting does not itself emit a stop.
-    if (evt.num == 0) {
-        Buzzer::GetInstance().stop();
+    // running. Muting does not itself emit a stop. Only stop if this handler
+    // actually started playback, so closing a muted notification cannot cut an
+    // independent app's buzzer cue.
+    if (evt.num == 0 && evt.profile == G2BEvent::BuzzerProfile::None) {
+        Buzzer::GetInstance().stopIfSession(mGuiBuzzerSession);
+        mGuiBuzzerSession  = 0;
+        mCallBuzzerSession = 0;
         return;
     }
 
     WatchSettingsLocal settings = Settings::LocalManager::GetInstance().getSettings();
 
     if (!settings.alertMutedFlag) { // Alerts from GUI
-        Buzzer::GetInstance().play(evt.notes, evt.num);
+        const Interface::IBuzzer::Note* playNotes = evt.notes;
+        uint8_t                         playCount = evt.num;
+        Interface::IBuzzer::Note customNotes[Interface::IBuzzer::skMaxNotes] {};
+
+        if (evt.profile != G2BEvent::BuzzerProfile::None) {
+            Settings::CustomBuzzerProfile prof = Settings::CustomBuzzerProfile::Alerts;
+            switch (evt.profile) {
+                case G2BEvent::BuzzerProfile::Buttons:  prof = Settings::CustomBuzzerProfile::Buttons;  break;
+                case G2BEvent::BuzzerProfile::Alerts:   prof = Settings::CustomBuzzerProfile::Alerts;   break;
+                case G2BEvent::BuzzerProfile::Messages: prof = Settings::CustomBuzzerProfile::Messages; break;
+                case G2BEvent::BuzzerProfile::Calls:    prof = Settings::CustomBuzzerProfile::Calls;    break;
+                default: break;
+            }
+            uint8_t customCount = 0;
+            auto res = Settings::CustomBuzzerManager::GetInstance().resolve(prof, customNotes, customCount);
+            if (res == Settings::CustomBuzzerResolve::PlayCustom) {
+                playNotes = customNotes;
+                playCount = customCount;
+            } else if (res == Settings::CustomBuzzerResolve::Muted) {
+                return;
+            }
+        }
+
+        if (playCount == 0) {
+            return;
+        }
+
+        if (evt.profile == G2BEvent::BuzzerProfile::Calls) {
+            // Incoming calls re-trigger play every 2 s (skIncominCallPeriod).
+            // If a longer call melody is still playing, let it finish instead of
+            // appending into Buzzer's 10-note queue and overflowing it.
+            if (Buzzer::GetInstance().isSessionActive(mCallBuzzerSession)) {
+                return;
+            }
+            if (Buzzer::GetInstance().isPlaying()) {
+                Buzzer::GetInstance().stop();
+            }
+            uint32_t session = 0;
+            if (Buzzer::GetInstance().playTracked(playNotes, playCount, session)) {
+                mGuiBuzzerSession  = session;
+                mCallBuzzerSession = session;
+            } else {
+                mCallBuzzerSession = 0;
+            }
+        } else {
+            mCallBuzzerSession = 0;
+            uint32_t session = 0;
+            if (Buzzer::GetInstance().playTracked(playNotes, playCount, session)) {
+                mGuiBuzzerSession = session;
+            }
+        }
     }
 }
 
@@ -978,7 +1063,24 @@ void Backend::guiHandler(const G2BEvent::SettingsLocal &evt)
     }
 
     // Sleep state is the backend's; the GUI's copy of it may be a step behind.
-    slm.saveSettings(SleepMode::mergeFromGui(current, evt.settings));
+    // Likewise preserve backend-synced sound flags if an earlier GUI sync is
+    // still pending, and push the merged settings back so the GUI catches up.
+    WatchSettingsLocal persisted{};
+    bool soundSyncPending = false;
+    const bool saved = slm.updateSettings([&](WatchSettingsLocal& latest) {
+        WatchSettingsLocal merged = SleepMode::mergeFromGui(latest, evt.settings);
+        soundSyncPending = mCustomBuzzerGuiSyncPending.exchange(false);
+        if (soundSyncPending) {
+            merged.sound = latest.sound;
+        }
+        latest    = merged;
+        persisted = merged;
+    });
+    if (soundSyncPending) {
+        if (!saved || !sendEventToGui(B2GEvent::SettingsLocal { persisted })) {
+            mCustomBuzzerGuiSyncPending.store(true);
+        }
+    }
 
     // An edited or newly enabled schedule may put now inside or outside a
     // window, and that counts as the schedule changing its mind.
@@ -1022,6 +1124,7 @@ void Backend::guiHandler(const G2BEvent::SleepScheduleCheck &evt)
 {
     (void)evt;
     applySleepSchedule();
+    flushPendingCustomBuzzerGuiSync();
 }
 
 void Backend::guiHandler(const G2BEvent::UserAppIdsReq &evt)
@@ -1947,19 +2050,29 @@ void Backend::guiHandler(const G2BEvent::PlayError &evt)
         vnotes[0].effect = Interface::IVibro::ALERT_750MS_100;   // loop/pause: none
         Vibro::GetInstance().play(vnotes, 1);
 
-        Interface::IBuzzer::Note bnotes[7];
+        Interface::IBuzzer::Note customNotes[Interface::IBuzzer::skMaxNotes] {};
+        uint8_t customCount = 0;
+        auto res = Settings::CustomBuzzerManager::GetInstance().resolve(
+            Settings::CustomBuzzerProfile::Alerts, customNotes, customCount);
+        if (res == Settings::CustomBuzzerResolve::PlayCustom) {
+            Buzzer::GetInstance().play(customNotes, customCount);
+        } else if (res == Settings::CustomBuzzerResolve::UseDefault) {
+            Interface::IBuzzer::Note bnotes[7];
 
-        bnotes[0] = { 100, 3 };
-        bnotes[1] = { 100, 1 };
-        bnotes[2] = { 100, 3 };
-        bnotes[3] = { 100, 1 };
-        bnotes[4] = { 100, 3 };
-        bnotes[5] = { 100, 1 };
-        bnotes[6] = { 100, 3 };
-        Buzzer::GetInstance().play(bnotes, 7);
+            bnotes[0] = { 100, 3 };
+            bnotes[1] = { 100, 1 };
+            bnotes[2] = { 100, 3 };
+            bnotes[3] = { 100, 1 };
+            bnotes[4] = { 100, 3 };
+            bnotes[5] = { 100, 1 };
+            bnotes[6] = { 100, 3 };
+            Buzzer::GetInstance().play(bnotes, 7);
+        }
     } else {
         Vibro::GetInstance().stop();
         Buzzer::GetInstance().stop();
+        mGuiBuzzerSession  = 0;
+        mCallBuzzerSession = 0;
     }
 }
 
@@ -2506,7 +2619,15 @@ void Backend::onPress(Interface::IButtons::Id id)
 
     if (!settings.alertMutedFlag) {
         if (settings.sound.buttons) {
-            Buzzer::GetInstance().play();
+            Interface::IBuzzer::Note customNotes[Interface::IBuzzer::skMaxNotes] {};
+            uint8_t customCount = 0;
+            auto res = Settings::CustomBuzzerManager::GetInstance().resolve(
+                Settings::CustomBuzzerProfile::Buttons, customNotes, customCount);
+            if (res == Settings::CustomBuzzerResolve::PlayCustom) {
+                Buzzer::GetInstance().play(customNotes, customCount);
+            } else if (res == Settings::CustomBuzzerResolve::UseDefault) {
+                Buzzer::GetInstance().play();
+            }
         }
     }
 

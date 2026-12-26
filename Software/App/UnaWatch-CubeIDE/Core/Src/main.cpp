@@ -55,6 +55,7 @@
 #include "SettingsLocalManager.hpp"
 #include "SettingsDebugManager.hpp"
 #include "SettingsAppSorting.hpp"
+#include "Components/Settings/CustomBuzzerManager.hpp"
 
 #include "app_touchgfx.h"
 
@@ -554,6 +555,7 @@ static void StartupTask(void *param)
     // Settings
     Settings::Manager::GetInstance().load();
     Settings::LocalManager::GetInstance().load();
+    Settings::CustomBuzzerManager::GetInstance().load();
     Settings::DebugManager::GetInstance().load();
     Settings::AppSorting::GetInstance().load();
 
