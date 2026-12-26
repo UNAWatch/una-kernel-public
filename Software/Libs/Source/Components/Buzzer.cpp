@@ -163,16 +163,17 @@ bool Buzzer::playTracked(const Note melody[], uint8_t len, uint32_t& outSession)
         return false;
     }
 
+    if (++mNextSessionId == 0) {
+        mNextSessionId = 1;
+    }
+    mActiveSessionId = mNextSessionId;
+    outSession       = mActiveSessionId;
+
     if (mIsOn == false) {
-        if (++mNextSessionId == 0) {
-            mNextSessionId = 1;
-        }
-        mActiveSessionId = mNextSessionId;
         mIsOn = true;
         Pause();
         LOG_DEBUG("Start\n");
     }
-    outSession = mActiveSessionId;
     mMutex.release();
 
     nextNote(nullptr);

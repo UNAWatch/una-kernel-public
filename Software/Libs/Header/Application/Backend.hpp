@@ -407,9 +407,13 @@ private:
     /// thread posts it, cleared by the Backend thread as it starts the sweep.
     std::atomic<bool> mAppsIdlePending {false};
 
+    /// Retry pushing persisted local_settings sound flags to the GUI on the
+    /// Backend thread after an earlier sendEventToGui() queue-full rejection.
+    void flushPendingCustomBuzzerGuiSync();
+
     /// Set when a persisted custom-buzzer local_settings sync could not be
-    /// pushed to the GUI TX queue, so the next profile save retries it even if
-    /// the profile content is unchanged.
+    /// pushed to the GUI TX queue, so the Backend thread retries it on the
+    /// next minute tick, local settings write, or profile save.
     std::atomic<bool> mCustomBuzzerGuiSyncPending {false};
 
     /// Active Buzzer playback sessions started by guiHandler(BuzzerCtrl)

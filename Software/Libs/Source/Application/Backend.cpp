@@ -687,25 +687,30 @@ void Backend::guiHandler(const G2BEvent::BacklightCtrl &evt)
     }
 }
 
+void Backend::flushPendingCustomBuzzerGuiSync()
+{
+    if (!mCustomBuzzerGuiSyncPending.exchange(false)) {
+        return;
+    }
+
+    WatchSettingsLocal current = Settings::LocalManager::GetInstance().getSettings();
+    if (!sendEventToGui(B2GEvent::SettingsLocal { current })) {
+        mCustomBuzzerGuiSyncPending.store(true);
+    }
+}
+
 void Backend::onCustomBuzzerSaved()
 {
     WatchSettingsLocal updated{};
     bool changed = false;
     const bool ok = Settings::CustomBuzzerManager::GetInstance().reloadAndSyncLocalSettings(updated, changed);
     if (!ok) {
-        if (mCustomBuzzerGuiSyncPending.load()) {
-            updated = Settings::LocalManager::GetInstance().getSettings();
-            if (sendEventToGui(B2GEvent::SettingsLocal { updated })) {
-                mCustomBuzzerGuiSyncPending.store(false);
-            }
-        }
+        flushPendingCustomBuzzerGuiSync();
         return;
     }
 
-    if (changed || mCustomBuzzerGuiSyncPending.load()) {
-        if (sendEventToGui(B2GEvent::SettingsLocal { updated })) {
-            mCustomBuzzerGuiSyncPending.store(false);
-        } else {
+    if (changed || mCustomBuzzerGuiSyncPending.exchange(false)) {
+        if (!sendEventToGui(B2GEvent::SettingsLocal { updated })) {
             mCustomBuzzerGuiSyncPending.store(true);
             LOG_WARNING("GUI settings queue full; custom buzzer sync will retry\n");
         }
@@ -1058,7 +1063,24 @@ void Backend::guiHandler(const G2BEvent::SettingsLocal &evt)
     }
 
     // Sleep state is the backend's; the GUI's copy of it may be a step behind.
-    slm.saveSettings(SleepMode::mergeFromGui(current, evt.settings));
+    // Likewise preserve backend-synced sound flags if an earlier GUI sync is
+    // still pending, and push the merged settings back so the GUI catches up.
+    WatchSettingsLocal persisted{};
+    bool soundSyncPending = false;
+    const bool saved = slm.updateSettings([&](WatchSettingsLocal& latest) {
+        WatchSettingsLocal merged = SleepMode::mergeFromGui(latest, evt.settings);
+        soundSyncPending = mCustomBuzzerGuiSyncPending.exchange(false);
+        if (soundSyncPending) {
+            merged.sound = latest.sound;
+        }
+        latest    = merged;
+        persisted = merged;
+    });
+    if (soundSyncPending) {
+        if (!saved || !sendEventToGui(B2GEvent::SettingsLocal { persisted })) {
+            mCustomBuzzerGuiSyncPending.store(true);
+        }
+    }
 
     // An edited or newly enabled schedule may put now inside or outside a
     // window, and that counts as the schedule changing its mind.
@@ -1102,6 +1124,7 @@ void Backend::guiHandler(const G2BEvent::SleepScheduleCheck &evt)
 {
     (void)evt;
     applySleepSchedule();
+    flushPendingCustomBuzzerGuiSync();
 }
 
 void Backend::guiHandler(const G2BEvent::UserAppIdsReq &evt)
