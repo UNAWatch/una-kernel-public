@@ -26,6 +26,7 @@ enum class CustomBuzzerProfile : uint8_t {
 };
 
 struct CustomBuzzerPattern {
+    bool                     hasEnabled = false;
     bool                     enabled    = true;
     uint8_t                  notesCount = 0;
     Interface::IBuzzer::Note notes[Interface::IBuzzer::skMaxNotes] {};
@@ -53,11 +54,16 @@ CustomBuzzerResolve resolveCustomBuzzerPattern(const CustomBuzzerStore& store,
                                                uint8_t&                 outCount);
 
 /// Sync per-profile enabled states into WatchSettingsLocal::sound flags.
+/// Only categories explicitly configured via `<profile>.en` are updated.
 /// Returns true if any flag changed.
 bool syncCustomBuzzerToLocalSound(const CustomBuzzerStore& store,
                                   bool&                    soundButtons,
                                   bool&                    soundMsgCalls,
                                   bool&                    soundAlerts);
+
+/// True when an app-relative SharedData path refers to chimelab.json or chimelab.bak
+/// (tolerating redundant slashes, `./` segments, and case differences on FatFs).
+bool isCustomBuzzerSharedPath(const char* relativePath);
 
 } // namespace Settings
 

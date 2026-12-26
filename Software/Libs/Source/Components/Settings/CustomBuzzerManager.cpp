@@ -34,12 +34,19 @@ bool CustomBuzzerManager::loadFromPath(const char* path, CustomBuzzerStore& out)
         return false;
     }
 
+    const size_t fileSize = file->size();
+    if (fileSize == 0 || fileSize >= kMaxFileBytes) {
+        file->close();
+        LOG_WARNING("Skipping %s: invalid size %u\n", path, static_cast<unsigned>(fileSize));
+        return false;
+    }
+
     static char sReadBuf[kMaxFileBytes];
     size_t bytesRead = 0;
-    const bool ok = file->read(sReadBuf, sizeof(sReadBuf) - 1, bytesRead);
+    const bool ok = file->read(sReadBuf, fileSize, bytesRead);
     file->close();
 
-    if (!ok || bytesRead == 0) {
+    if (!ok || bytesRead != fileSize) {
         return false;
     }
     sReadBuf[bytesRead] = '\0';
@@ -99,16 +106,30 @@ bool CustomBuzzerManager::reloadAndSyncLocalSettings(WatchSettingsLocal& outSett
     mMutex.release();
 
     Settings::LocalManager& slm = Settings::LocalManager::GetInstance();
-    WatchSettingsLocal sett = slm.getSettings();
-    if (syncCustomBuzzerToLocalSound(snapshot, sett.sound.buttons,
-                                     sett.sound.msgCalls, sett.sound.alerts)) {
-        slm.saveSettings(sett);
-        outSettings = sett;
-        outChanged  = true;
+    bool synced = false;
+    WatchSettingsLocal persisted{};
+
+    // Atomic read-modify-write under LocalManager's mutex: preserves concurrent
+    // changes to unrelated local settings and only updates the live cache once
+    // persisted to flash.
+    const bool saved = slm.updateSettings([&](WatchSettingsLocal& sett) {
+        synced = syncCustomBuzzerToLocalSound(snapshot, sett.sound.buttons,
+                                              sett.sound.msgCalls, sett.sound.alerts);
+        persisted = sett;
+    });
+
+    if (!saved) {
+        LOG_ERROR("Failed to persist synced local_settings.json sound flags\n");
+        return false;
+    }
+
+    outSettings = persisted;
+    outChanged  = synced;
+    if (outChanged) {
         LOG_INFO("Synced local_settings.json sound flags (btn=%u, msgCalls=%u, alerts=%u)\n",
-                 static_cast<unsigned>(sett.sound.buttons),
-                 static_cast<unsigned>(sett.sound.msgCalls),
-                 static_cast<unsigned>(sett.sound.alerts));
+                 static_cast<unsigned>(persisted.sound.buttons),
+                 static_cast<unsigned>(persisted.sound.msgCalls),
+                 static_cast<unsigned>(persisted.sound.alerts));
     }
     return true;
 }

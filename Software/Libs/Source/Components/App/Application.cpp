@@ -21,6 +21,7 @@
 #include "Vibro.hpp"
 #include "Components/Settings/SettingsManager.hpp"
 #include "Components/Settings/SettingsLocalManager.hpp"
+#include "Components/Settings/CustomBuzzerConfig.hpp"
 #include "Backend.hpp"
 
 #include "PathUtils.hpp"
@@ -437,8 +438,7 @@ bool Application::sendToService(SDK::MessageBase* msg)
 
 void Application::onFileAppeared(const char *relativePath)
 {
-    if (relativePath != nullptr &&
-        std::strcmp(relativePath, "../SharedData/chimelab.json") == 0) {
+    if (Settings::isCustomBuzzerSharedPath(relativePath)) {
         Backend::GetInstance().onCustomBuzzerSaved();
     }
 
@@ -456,6 +456,10 @@ void Application::onFileAppeared(const char *relativePath)
 
 void Application::onFileDisappeared(const char *relativePath)
 {
+    if (Settings::isCustomBuzzerSharedPath(relativePath)) {
+        Backend::GetInstance().onCustomBuzzerSaved();
+    }
+
     if (!IsTrackedFile(relativePath)) {
         return;
     }

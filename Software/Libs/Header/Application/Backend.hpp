@@ -407,6 +407,19 @@ private:
     /// thread posts it, cleared by the Backend thread as it starts the sweep.
     std::atomic<bool> mAppsIdlePending {false};
 
+    /// Set when a persisted custom-buzzer local_settings sync could not be
+    /// pushed to the GUI TX queue, so the next profile save retries it even if
+    /// the profile content is unchanged.
+    std::atomic<bool> mCustomBuzzerGuiSyncPending {false};
+
+    /// Playback ownership state for guiHandler(BuzzerCtrl) (Backend thread only):
+    /// tracks whether GUI notification playback actually started (so closing a
+    /// muted notification cannot stop another app's buzzer) and whether a long
+    /// incoming-call melody is still playing across the 2 s repeat tick.
+    bool     mGuiBuzzerActive    = false;
+    bool     mCallBuzzerActive   = false;
+    uint32_t mCallBuzzerEndTicks = 0;
+
     /// When a new glance list is built, see App::GlanceListSignal. Glance
     /// apps report on their own threads, the Backend builds, and the GUI
     /// thread says when it has taken a list (receiveGuiEvent()).
