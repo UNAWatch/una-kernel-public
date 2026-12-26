@@ -21,6 +21,7 @@
 #include "Vibro.hpp"
 #include "Components/Settings/SettingsManager.hpp"
 #include "Components/Settings/SettingsLocalManager.hpp"
+#include "Backend.hpp"
 
 #include "PathUtils.hpp"
 
@@ -436,6 +437,11 @@ bool Application::sendToService(SDK::MessageBase* msg)
 
 void Application::onFileAppeared(const char *relativePath)
 {
+    if (relativePath != nullptr &&
+        std::strcmp(relativePath, "../SharedData/chimelab.json") == 0) {
+        Backend::GetInstance().onCustomBuzzerSaved();
+    }
+
     if (!IsTrackedFile(relativePath)) {
         return;
     }
@@ -1846,15 +1852,19 @@ void AppInstance::appMsgHandler(SDK::MessageBase* msg)
                 count = SDK::Message::RequestBuzzerPlay::skMaxNotes;
             }
 
-            Interface::IBuzzer::Note melody[count];
-            for (uint8_t i = 0; i < count; i++) {
-                melody[i].level     = (buzzMsg->notes[i].volume / 33);
-                melody[i].time      = buzzMsg->notes[i].time;
-                // An app built before notes had a frequency sends 0, the
-                // default: the kernel zeroes every message it allocates.
-                melody[i].frequency = buzzMsg->notes[i].frequency;
+            if (count == 0) {
+                buzz.stop();
+            } else {
+                Interface::IBuzzer::Note melody[count];
+                for (uint8_t i = 0; i < count; i++) {
+                    melody[i].level     = (buzzMsg->notes[i].volume / 33);
+                    melody[i].time      = buzzMsg->notes[i].time;
+                    // An app built before notes had a frequency sends 0, the
+                    // default: the kernel zeroes every message it allocates.
+                    melody[i].frequency = buzzMsg->notes[i].frequency;
+                }
+                buzz.play(melody, count);
             }
-            buzz.play(melody, count);
 
             mMessageMgr.signalCompletion(msg, SDK::MessageResult::SUCCESS);
         } break;

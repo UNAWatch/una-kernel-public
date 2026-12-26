@@ -27,6 +27,7 @@
 #include "SettingsManager.hpp"
 #include "SettingsLocalManager.hpp"
 #include "SettingsDebugManager.hpp"
+#include "Components/Settings/CustomBuzzerManager.hpp"
 #include "Pmic.hpp"
 #include "SettingsAccessories.hpp"
 #include "SDK/Messages/AccessoryMessages.hpp"
@@ -686,13 +687,23 @@ void Backend::guiHandler(const G2BEvent::BacklightCtrl &evt)
     }
 }
 
+void Backend::onCustomBuzzerSaved()
+{
+    WatchSettingsLocal updated{};
+    bool changed = false;
+    Settings::CustomBuzzerManager::GetInstance().reloadAndSyncLocalSettings(updated, changed);
+    if (changed) {
+        sendEventToGui(B2GEvent::SettingsLocal { updated });
+    }
+}
+
 void Backend::guiHandler(const G2BEvent::BuzzerCtrl &evt)
 {
     // A stop is not an alert, so it must pass even while muted: the flag can
     // already be set by the time a stop arrives -- the notification screen
     // emits one when it closes -- and dropping it would leave the hardware
     // running. Muting does not itself emit a stop.
-    if (evt.num == 0) {
+    if (evt.num == 0 && evt.profile == G2BEvent::BuzzerProfile::None) {
         Buzzer::GetInstance().stop();
         return;
     }
@@ -700,7 +711,29 @@ void Backend::guiHandler(const G2BEvent::BuzzerCtrl &evt)
     WatchSettingsLocal settings = Settings::LocalManager::GetInstance().getSettings();
 
     if (!settings.alertMutedFlag) { // Alerts from GUI
-        Buzzer::GetInstance().play(evt.notes, evt.num);
+        if (evt.profile != G2BEvent::BuzzerProfile::None) {
+            Settings::CustomBuzzerProfile prof = Settings::CustomBuzzerProfile::Alerts;
+            switch (evt.profile) {
+                case G2BEvent::BuzzerProfile::Buttons:  prof = Settings::CustomBuzzerProfile::Buttons;  break;
+                case G2BEvent::BuzzerProfile::Alerts:   prof = Settings::CustomBuzzerProfile::Alerts;   break;
+                case G2BEvent::BuzzerProfile::Messages: prof = Settings::CustomBuzzerProfile::Messages; break;
+                case G2BEvent::BuzzerProfile::Calls:    prof = Settings::CustomBuzzerProfile::Calls;    break;
+                default: break;
+            }
+            Interface::IBuzzer::Note customNotes[Interface::IBuzzer::skMaxNotes] {};
+            uint8_t customCount = 0;
+            auto res = Settings::CustomBuzzerManager::GetInstance().resolve(prof, customNotes, customCount);
+            if (res == Settings::CustomBuzzerResolve::PlayCustom) {
+                Buzzer::GetInstance().play(customNotes, customCount);
+                return;
+            }
+            if (res == Settings::CustomBuzzerResolve::Muted) {
+                return;
+            }
+        }
+        if (evt.num > 0) {
+            Buzzer::GetInstance().play(evt.notes, evt.num);
+        }
     }
 }
 
@@ -1947,16 +1980,24 @@ void Backend::guiHandler(const G2BEvent::PlayError &evt)
         vnotes[0].effect = Interface::IVibro::ALERT_750MS_100;   // loop/pause: none
         Vibro::GetInstance().play(vnotes, 1);
 
-        Interface::IBuzzer::Note bnotes[7];
+        Interface::IBuzzer::Note customNotes[Interface::IBuzzer::skMaxNotes] {};
+        uint8_t customCount = 0;
+        auto res = Settings::CustomBuzzerManager::GetInstance().resolve(
+            Settings::CustomBuzzerProfile::Alerts, customNotes, customCount);
+        if (res == Settings::CustomBuzzerResolve::PlayCustom) {
+            Buzzer::GetInstance().play(customNotes, customCount);
+        } else if (res == Settings::CustomBuzzerResolve::UseDefault) {
+            Interface::IBuzzer::Note bnotes[7];
 
-        bnotes[0] = { 100, 3 };
-        bnotes[1] = { 100, 1 };
-        bnotes[2] = { 100, 3 };
-        bnotes[3] = { 100, 1 };
-        bnotes[4] = { 100, 3 };
-        bnotes[5] = { 100, 1 };
-        bnotes[6] = { 100, 3 };
-        Buzzer::GetInstance().play(bnotes, 7);
+            bnotes[0] = { 100, 3 };
+            bnotes[1] = { 100, 1 };
+            bnotes[2] = { 100, 3 };
+            bnotes[3] = { 100, 1 };
+            bnotes[4] = { 100, 3 };
+            bnotes[5] = { 100, 1 };
+            bnotes[6] = { 100, 3 };
+            Buzzer::GetInstance().play(bnotes, 7);
+        }
     } else {
         Vibro::GetInstance().stop();
         Buzzer::GetInstance().stop();
@@ -2506,7 +2547,15 @@ void Backend::onPress(Interface::IButtons::Id id)
 
     if (!settings.alertMutedFlag) {
         if (settings.sound.buttons) {
-            Buzzer::GetInstance().play();
+            Interface::IBuzzer::Note customNotes[Interface::IBuzzer::skMaxNotes] {};
+            uint8_t customCount = 0;
+            auto res = Settings::CustomBuzzerManager::GetInstance().resolve(
+                Settings::CustomBuzzerProfile::Buttons, customNotes, customCount);
+            if (res == Settings::CustomBuzzerResolve::PlayCustom) {
+                Buzzer::GetInstance().play(customNotes, customCount);
+            } else if (res == Settings::CustomBuzzerResolve::UseDefault) {
+                Buzzer::GetInstance().play();
+            }
         }
     }
 

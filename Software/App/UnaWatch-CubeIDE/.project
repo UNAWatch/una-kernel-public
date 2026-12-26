@@ -2214,6 +2214,16 @@
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/Settings/SettingsAccessories.hpp</locationURI>
 		</link>
 		<link>
+			<name>Libs/Header/Components/Settings/CustomBuzzerConfig.hpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/Settings/CustomBuzzerConfig.hpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Header/Components/Settings/CustomBuzzerManager.hpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/Settings/CustomBuzzerManager.hpp</locationURI>
+		</link>
+		<link>
 			<name>Libs/Header/Components/Settings/SettingsDebugManager.hpp</name>
 			<type>1</type>
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/Settings/SettingsDebugManager.hpp</locationURI>
@@ -3192,6 +3202,16 @@
 			<name>Libs/Source/Components/Settings/SettingsAccessories.cpp</name>
 			<type>1</type>
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/Settings/SettingsAccessories.cpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Source/Components/Settings/CustomBuzzerConfig.cpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/Settings/CustomBuzzerConfig.cpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Source/Components/Settings/CustomBuzzerManager.cpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/Settings/CustomBuzzerManager.cpp</locationURI>
 		</link>
 		<link>
 			<name>Libs/Source/Components/Settings/SettingsDebugManager.cpp</name>

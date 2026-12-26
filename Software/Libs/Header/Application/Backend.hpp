@@ -101,6 +101,9 @@ public:
     /// The USB drive is open to a computer. Any thread; a snapshot.
     bool isMsdOpen() const { return mMsdOpen; }
 
+    /// Reload custom buzzer profiles after chimelab.json is written and sync sound flags to GUI.
+    void onCustomBuzzerSaved();
+
     /**
      * @brief  Put a firmware update in place for the bootloader, without the
      *         restart that installs it: what the phone app's update command does

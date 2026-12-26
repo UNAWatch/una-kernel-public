@@ -721,6 +721,12 @@ void Model::phoneNotificationPlay()
     }
 
     if (mSettings.local.sound.msgCalls) {
+        bool isCall = false;
+        if (auto active = phoneNotificationGetNextActive()) {
+            const auto cat = active->getCategory();
+            isCall = (cat == PhoneNotification::Category::INCOMING_CALL ||
+                      cat == PhoneNotification::Category::ACTIVE_CALL);
+        }
         G2BEvent::BuzzerCtrl bdata{};
         bdata.notes[0] = { 100, 3 };
         bdata.notes[1] = { 100, 1 };
@@ -730,6 +736,8 @@ void Model::phoneNotificationPlay()
         bdata.notes[5] = { 100, 1 };
         bdata.notes[6] = { 100, 3 };
         bdata.num = 7;
+        bdata.profile = isCall ? G2BEvent::BuzzerProfile::Calls
+                               : G2BEvent::BuzzerProfile::Messages;
 
         mBackend.sendEventToBackend(bdata);
         mNotificationBuzzerStarted = true;

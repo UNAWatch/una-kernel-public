@@ -216,6 +216,7 @@ add_executable(una-host-tests
     kernel/TimeZoneTable_test.cpp
     kernel/VariantAlias_test.cpp
     kernel/WordMove_test.cpp
+    kernel/CustomBuzzerConfig_test.cpp
 )
 
 # The settings tests write settings to an in-memory volume: their File.hpp is a
@@ -235,6 +236,7 @@ set_source_files_properties(
 # The SDK's JSON reader and writer, over the third-party coreJSON.
 set(COREJSON_DIR "${UNA_KERNEL_ROOT}/SDK/ThirdParty/coreJSON/source")
 target_sources(una-host-tests PRIVATE
+    "${UNA_KERNEL_ROOT}/Software/Libs/Source/Components/Settings/CustomBuzzerConfig.cpp"
     "${UNA_KERNEL_ROOT}/SDK/Libs/Source/JSON/JsonStreamReader.cpp"
     "${UNA_KERNEL_ROOT}/SDK/Libs/Source/JSON/JsonStreamWriter.cpp"
     "${COREJSON_DIR}/core_json.c"
