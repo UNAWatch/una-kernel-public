@@ -412,13 +412,12 @@ private:
     /// the profile content is unchanged.
     std::atomic<bool> mCustomBuzzerGuiSyncPending {false};
 
-    /// Playback ownership state for guiHandler(BuzzerCtrl) (Backend thread only):
-    /// tracks whether GUI notification playback actually started (so closing a
-    /// muted notification cannot stop another app's buzzer) and whether a long
-    /// incoming-call melody is still playing across the 2 s repeat tick.
-    bool     mGuiBuzzerActive    = false;
-    bool     mCallBuzzerActive   = false;
-    uint32_t mCallBuzzerEndTicks = 0;
+    /// Active Buzzer playback sessions started by guiHandler(BuzzerCtrl)
+    /// (Backend thread only): tracks the hardware playback session so a
+    /// zero-note stop only cancels a melody this handler started and still
+    /// owns, and incoming-call repeats skip while a long call melody plays.
+    uint32_t mGuiBuzzerSession  = 0;
+    uint32_t mCallBuzzerSession = 0;
 
     /// When a new glance list is built, see App::GlanceListSignal. Glance
     /// apps report on their own threads, the Backend builds, and the GUI

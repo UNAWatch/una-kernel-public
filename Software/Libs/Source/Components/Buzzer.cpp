@@ -135,6 +135,13 @@ bool Buzzer::play(Note note)
 
 bool Buzzer::play(const Note melody[], uint8_t len)
 {
+    uint32_t ignoredSession = 0;
+    return playTracked(melody, len, ignoredSession);
+}
+
+bool Buzzer::playTracked(const Note melody[], uint8_t len, uint32_t& outSession)
+{
+    outSession = 0;
     if (!mIsEnabled) {
         return false;
     }
@@ -152,18 +159,55 @@ bool Buzzer::play(const Note melody[], uint8_t len)
         }
     }
 
-    if (mMutex.lock()) {
-        if (mIsOn == false) {
-            mIsOn = true;
-            Pause();
-            LOG_DEBUG("Start\n");
-        }
-        mMutex.release();
+    if (!mMutex.lock()) {
+        return false;
     }
+
+    if (mIsOn == false) {
+        if (++mNextSessionId == 0) {
+            mNextSessionId = 1;
+        }
+        mActiveSessionId = mNextSessionId;
+        mIsOn = true;
+        Pause();
+        LOG_DEBUG("Start\n");
+    }
+    outSession = mActiveSessionId;
+    mMutex.release();
 
     nextNote(nullptr);
 
     return true;
+}
+
+bool Buzzer::isSessionActive(uint32_t session)
+{
+    if (session == 0 || !mIsEnabled) {
+        return false;
+    }
+
+    bool active = false;
+    if (mMutex.lock()) {
+        active = mIsOn && (mActiveSessionId == session);
+        mMutex.release();
+    }
+    return active;
+}
+
+void Buzzer::stopIfSession(uint32_t session)
+{
+    if (session == 0 || !mIsEnabled) {
+        return;
+    }
+
+    if (mMutex.lock()) {
+        if (mIsOn && mActiveSessionId == session) {
+            mTimer.stop();
+            mQueue.clear();
+            stopPrv();
+        }
+        mMutex.release();
+    }
 }
 
 bool Buzzer::isPlaying()
@@ -208,6 +252,7 @@ void Buzzer::nextNote(void *arg)
 
 void Buzzer::stopPrv()
 {
+    mActiveSessionId = 0;
     if (mIsOn == true) {
         mIsOn = false;
         setPwm(0);

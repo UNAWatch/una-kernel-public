@@ -105,6 +105,22 @@ public:
     virtual bool play(const Note melody[], uint8_t len) override;
 
     /**
+     * @brief   Play melody and return a monotonic non-zero session token that
+     *          stays active until this playback ends or another play() starts.
+     */
+    bool playTracked(const Note melody[], uint8_t len, uint32_t& outSession);
+
+    /**
+     * @brief   Check whether @p session is still the currently active playback.
+     */
+    bool isSessionActive(uint32_t session);
+
+    /**
+     * @brief   Stop playback only if @p session is still the active playback.
+     */
+    void stopIfSession(uint32_t session);
+
+    /**
      * @brief   Check whether the buzzer is playing.
      * @retval  'true' if playing, 'false' otherwise.
      */
@@ -133,6 +149,10 @@ private:
 
     // Buzzer is active
     bool mIsOn = false;
+
+    // Monotonic playback session tracking (protected by mMutex)
+    uint32_t mNextSessionId   = 0;
+    uint32_t mActiveSessionId = 0;
 
     /**
      * @brief   Constructor.
