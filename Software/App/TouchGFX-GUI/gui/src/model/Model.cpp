@@ -1689,12 +1689,23 @@ void Model::onDataEvent(const B2GEvent::Settings &evt)
 void Model::onDataEvent(const B2GEvent::SettingsLocal &evt)
 {
     LOG_DEBUG("SettingsLocal\n");
-    if (evt.soundSyncGen != mSettings.localSoundSyncGen) {
+    WatchSettingsLocal incoming = evt.settings;
+    if (evt.soundSyncGen != mSettings.localSoundSyncGen || mUsb.msdOpen) {
         mSettings.pendingSoundChangedMask = 0;
+    } else if (mSettings.pendingSoundChangedMask != 0) {
+        if (mSettings.pendingSoundChangedMask & G2BEvent::SettingsLocal::kSoundButtons) {
+            incoming.sound.buttons = mSettings.local.sound.buttons;
+        }
+        if (mSettings.pendingSoundChangedMask & G2BEvent::SettingsLocal::kSoundMsgCalls) {
+            incoming.sound.msgCalls = mSettings.local.sound.msgCalls;
+        }
+        if (mSettings.pendingSoundChangedMask & G2BEvent::SettingsLocal::kSoundAlerts) {
+            incoming.sound.alerts = mSettings.local.sound.alerts;
+        }
     }
     mSettings.localSoundSyncGen = evt.soundSyncGen;
-    if (mSettings.local != evt.settings) {
-        mSettings.local = evt.settings;
+    if (mSettings.local != incoming) {
+        mSettings.local = incoming;
         modelListener->onLocalSettings(mSettings.local);
     }
 }
