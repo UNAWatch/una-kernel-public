@@ -423,6 +423,13 @@ bool PCA9420::getVBAT(uint16_t& value)
 
 bool PCA9420::isVinDetected()
 {
+    bool detected = false;
+    (void)readVinDetected(detected);
+    return detected;
+}
+
+bool PCA9420::readVinDetected(bool& detected)
+{
     Reg::ChgStatus0 reg { };
     uint8_t regNum = Reg::CHG_STATUS_0;
 
@@ -430,7 +437,8 @@ bool PCA9420::isVinDetected()
         return false;
     }
 
-    return reg.vinOk != 0;
+    detected = (reg.vinOk != 0);
+    return true;
 }
 
 

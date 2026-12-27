@@ -258,6 +258,15 @@ bool Pmic::isUsbDetected()
     return mPCA9420.isVinDetected();
 }
 
+bool Pmic::readUsbDetected(bool& detected)
+{
+    if (mIsPresent == false) {
+        return false;
+    }
+
+    return mPCA9420.readVinDetected(detected);
+}
+
 bool Pmic::isBatteryDetected()
 {
     if (mIsPresent == false) {
