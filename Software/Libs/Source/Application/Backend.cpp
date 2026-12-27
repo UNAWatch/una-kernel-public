@@ -195,6 +195,8 @@ void Backend::thread()
     if (Ble::AccessoryCentral *c = Ble::AccessoryCentral::instance()) {
         c->attachStatusCallback(this);
     }
+    // Connect the e-bike if its switch was left on.
+    App::AccessoryManager::getInstance().applyEbike();
 
     // Power
     Power::GetInstance().attachStatusCallback(this);
@@ -556,6 +558,11 @@ void Backend::sendFaceReadings()
     }
 
     mDaylight = FaceMath::isDaylight(face.sunriseMin, face.sunsetMin, local.tm_hour * 60 + local.tm_min);
+
+    // Once a minute is also when a stalled e-bike search is restarted.
+    App::AccessoryManager &accessories = App::AccessoryManager::getInstance();
+    accessories.applyEbike();
+    face.ebikePct = accessories.ebikePercent();
 
     sendEventToGui(B2GEvent::FaceReadings {face});
 
@@ -2174,11 +2181,14 @@ void Backend::guiHandler(const G2BEvent::AccessorySetMode &evt)
     App::AccessoryManager::getInstance().applyModeChange(mode);
 }
 
+static_assert(G2BEvent::kAccessoryKindEbike == App::AccessoryManager::kKindEbike,
+        "the GUI and the accessory manager must agree on the e-bike's kind");
+static_assert(G2BEvent::kAccessoryKindHrm == SDK::Accessory::Kind::HRM,
+        "the GUI's strap kind is the SDK's");
+
 void Backend::guiHandler(const G2BEvent::AccessoryScanStart &evt)
 {
-    if (Ble::AccessoryCentral *c = Ble::AccessoryCentral::instance()) {
-        c->startDiscoveryScan(this);
-    }
+    App::AccessoryManager::getInstance().startDiscovery(evt.kind, this);
 }
 
 void Backend::guiHandler(const G2BEvent::MagFeedStart &evt)
@@ -2246,9 +2256,8 @@ void Backend::onMagCalDone(const Instance::MagCalRunner::Result &result)
 
 void Backend::guiHandler(const G2BEvent::AccessoryScanStop &evt)
 {
-    if (Ble::AccessoryCentral *c = Ble::AccessoryCentral::instance()) {
-        c->stopDiscoveryScan();
-    }
+    (void) evt;
+    App::AccessoryManager::getInstance().stopDiscovery();
 }
 
 void Backend::guiHandler(const G2BEvent::AccessoryForget &evt)
@@ -2260,29 +2269,51 @@ void Backend::guiHandler(const G2BEvent::AccessoryForget &evt)
         LOG_INFO("forgot accessory %u\n", evt.index);
     }
     sendAccessoryConfig();
+    // Forgetting the e-bike lets go of it.
+    App::AccessoryManager::getInstance().applyEbike();
+}
+
+void Backend::guiHandler(const G2BEvent::AccessoryEbikeSet &evt)
+{
+    WatchSettingsAccessories cfg = Settings::Accessories::GetInstance().getSettings();
+    cfg.ebike = evt.on;
+    Settings::Accessories::GetInstance().saveSettings(cfg);
+    LOG_INFO("e-bike -> %s\n", evt.on ? "on" : "off");
+    sendAccessoryConfig();
+    App::AccessoryManager::getInstance().applyEbike();
 }
 
 void Backend::guiHandler(const G2BEvent::AccessoryRemember &evt)
 {
     WatchSettingsAccessories cfg = Settings::Accessories::GetInstance().getSettings();
-    if (cfg.accessories.size() >= WatchSettingsAccessories::kMaxAccessories) {
-        LOG_WARNING("remembered-accessory list full\n");
-        return;
-    }
+    const bool ebike = (evt.kind == App::AccessoryManager::kKindEbike);
 
     char addrStr[18];
     snprintf(addrStr, sizeof(addrStr), "%02X:%02X:%02X:%02X:%02X:%02X",
             evt.addr[5], evt.addr[4], evt.addr[3], evt.addr[2], evt.addr[1],
             evt.addr[0]);
 
+    // One e-bike at a time: a new one replaces the old, and choosing one is
+    // asking to see its battery, so the switch goes on too.
+    if (ebike) {
+        for (auto it = cfg.accessories.begin(); it != cfg.accessories.end();) {
+            it = it->isEbike() ? cfg.accessories.erase(it) : it + 1;
+        }
+        cfg.ebike = true;
+    }
+
     for (const RememberedAccessory &x : cfg.accessories) {
         if (x.addr == addrStr) {
             return;  // already remembered
         }
     }
+    if (cfg.accessories.size() >= WatchSettingsAccessories::kMaxAccessories) {
+        LOG_WARNING("remembered-accessory list full\n");
+        return;
+    }
 
     RememberedAccessory a {};
-    a.kind = "hrm";  // v1 ships HRM only
+    a.kind = ebike ? RememberedAccessory::kKindEbike : RememberedAccessory::kKindHrm;
     a.addrType = evt.addrType;
     a.addr = addrStr;
     a.name = evt.name;
@@ -2293,6 +2324,8 @@ void Backend::guiHandler(const G2BEvent::AccessoryRemember &evt)
     cfg.accessories.push_back(std::move(a));
     Settings::Accessories::GetInstance().saveSettings(cfg);
     sendAccessoryConfig();
+    // Waits for the settings scan to stop, which follows this.
+    App::AccessoryManager::getInstance().applyEbike();
 }
 
 void Backend::onScanResult(const Ble::AccessoryCentral::ScanResult &result)
@@ -2305,7 +2338,7 @@ void Backend::onScanResult(const Ble::AccessoryCentral::ScanResult &result)
     memcpy(out.addr, result.addr, sizeof(out.addr));
     out.addrType = result.addrType;
     out.rssi = result.rssi;
-    out.kind = SDK::Accessory::Kind::HRM;
+    out.kind = App::AccessoryManager::getInstance().discoveryKind();
     sendEventToGui(out);
 }
 
@@ -2325,8 +2358,12 @@ void Backend::onAccessoryStatus(Ble::AccessoryCentral::LinkStatus status,
         default:                     state = SDK::Accessory::State::IDLE;        break;
     }
 
+    App::AccessoryManager &accessories = App::AccessoryManager::getInstance();
+    accessories.onLinkStatus(status);
+
     B2GEvent::AccessoryStatus out {};
-    out.kind = SDK::Accessory::Kind::HRM;
+    out.kind = accessories.isEbikeActive() ? App::AccessoryManager::kKindEbike
+                                           : static_cast<uint32_t>(SDK::Accessory::Kind::HRM);
     out.state = static_cast<uint8_t>(state);
     if (name != nullptr) {
         strncpy(out.name, name, sizeof(out.name) - 1);
@@ -2360,6 +2397,8 @@ void Backend::sendAccessoryConfig()
 
     B2GEvent::AccessoryConfig out {};
     out.mode = static_cast<uint8_t>(cfg.mode);
+    out.ebikeOn = cfg.ebike;
+    out.ebikeSaved = (cfg.findEbike() != nullptr);
     out.count = 0;
     for (const RememberedAccessory &a : cfg.accessories) {
         if (out.count >= B2GEvent::AccessoryConfig::kMaxNames) {

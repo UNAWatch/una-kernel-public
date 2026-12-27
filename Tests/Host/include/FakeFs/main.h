@@ -5,5 +5,6 @@
 #define HOST_TEST_FAKEFS_MAIN_H
 
 #define SETTINGS_LOCAL_FILE_FULL_PATH "2:/local_settings.json"
+#define SETTINGS_ACCESSORIES_FILE_FULL_PATH "2:/accessories.json"
 
 #endif /* HOST_TEST_FAKEFS_MAIN_H */

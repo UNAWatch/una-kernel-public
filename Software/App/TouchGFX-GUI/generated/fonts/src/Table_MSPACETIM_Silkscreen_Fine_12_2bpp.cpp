@@ -6,18 +6,20 @@ FONT_TABLE_LOCATION_FLASH_PRAGMA
 KEEP extern const touchgfx::GlyphNode glyphs_MSPACETIM_Silkscreen_Fine_12_2bpp[] FONT_TABLE_LOCATION_FLASH_ATTRIBUTE = {
     {     0, 0x003F,   5,   8,   8,   2,   8,   0,   0, 0x00 }, // u003F
     {    10, 0x0041,   7,   8,   8,   2,   9,   0,   0, 0x00 }, // u0041
-    {    24, 0x0043,   7,   8,   8,   2,   9,   0,   0, 0x00 }, // u0043
-    {    38, 0x0045,   7,   8,   8,   2,   9,   0,   0, 0x00 }, // u0045
-    {    52, 0x0048,   7,   8,   8,   2,   9,   0,   0, 0x00 }, // u0048
-    {    66, 0x004B,   7,   8,   8,   2,   9,   0,   0, 0x00 }, // u004B
-    {    80, 0x004C,   7,   8,   8,   2,   9,   0,   0, 0x00 }, // u004C
-    {    94, 0x004D,   7,   8,   8,   2,   9,   0,   0, 0x00 }, // u004D
-    {   108, 0x0050,   7,   8,   8,   2,   9,   0,   0, 0x00 }, // u0050
-    {   122, 0x0052,   7,   8,   8,   2,   9,   0,   0, 0x00 }, // u0052
-    {   136, 0x0053,   7,   8,   8,   2,   9,   0,   0, 0x00 }, // u0053
-    {   150, 0x0054,   7,   8,   8,   2,   9,   0,   0, 0x00 }, // u0054
-    {   164, 0x0055,   7,   8,   8,   2,   9,   0,   0, 0x00 }, // u0055
-    {   178, 0x00D6,   7,  10,  10,   2,   9,   0,   0, 0x00 }  // u00D6
+    {    24, 0x0042,   7,   8,   8,   2,   9,   0,   0, 0x00 }, // u0042
+    {    38, 0x0043,   7,   8,   8,   2,   9,   0,   0, 0x00 }, // u0043
+    {    52, 0x0045,   7,   8,   8,   2,   9,   0,   0, 0x00 }, // u0045
+    {    66, 0x0048,   7,   8,   8,   2,   9,   0,   0, 0x00 }, // u0048
+    {    80, 0x0049,   7,   8,   8,   2,   9,   0,   0, 0x00 }, // u0049
+    {    94, 0x004B,   7,   8,   8,   2,   9,   0,   0, 0x00 }, // u004B
+    {   108, 0x004C,   7,   8,   8,   2,   9,   0,   0, 0x00 }, // u004C
+    {   122, 0x004D,   7,   8,   8,   2,   9,   0,   0, 0x00 }, // u004D
+    {   136, 0x0050,   7,   8,   8,   2,   9,   0,   0, 0x00 }, // u0050
+    {   150, 0x0052,   7,   8,   8,   2,   9,   0,   0, 0x00 }, // u0052
+    {   164, 0x0053,   7,   8,   8,   2,   9,   0,   0, 0x00 }, // u0053
+    {   178, 0x0054,   7,   8,   8,   2,   9,   0,   0, 0x00 }, // u0054
+    {   192, 0x0055,   7,   8,   8,   2,   9,   0,   0, 0x00 }, // u0055
+    {   206, 0x00D6,   7,  10,  10,   2,   9,   0,   0, 0x00 }  // u00D6
 };
 
 // MSPACETIM_Silkscreen_Fine_12_2bpp
@@ -35,6 +37,6 @@ touchgfx::GeneratedFont& getFont_MSPACETIM_Silkscreen_Fine_12_2bpp();
 
 touchgfx::GeneratedFont& getFont_MSPACETIM_Silkscreen_Fine_12_2bpp()
 {
-    static touchgfx::GeneratedFont MSPACETIM_Silkscreen_Fine_12_2bpp(glyphs_MSPACETIM_Silkscreen_Fine_12_2bpp, 14, 12, 12, 0, 0, 2, 0, 0, 0, unicodes_MSPACETIM_Silkscreen_Fine_12_2bpp, kerning_MSPACETIM_Silkscreen_Fine_12_2bpp, 63, 0, 0, 0);
+    static touchgfx::GeneratedFont MSPACETIM_Silkscreen_Fine_12_2bpp(glyphs_MSPACETIM_Silkscreen_Fine_12_2bpp, 16, 12, 12, 0, 0, 2, 0, 0, 0, unicodes_MSPACETIM_Silkscreen_Fine_12_2bpp, kerning_MSPACETIM_Silkscreen_Fine_12_2bpp, 63, 0, 0, 0);
     return MSPACETIM_Silkscreen_Fine_12_2bpp;
 }

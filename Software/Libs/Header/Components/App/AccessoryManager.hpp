@@ -11,6 +11,11 @@
  * the HR source arbiter decides whether they or the optical sensor feed apps.
  * AccessoryCentral stays pure BLE; all policy lives here.
  *
+ * It also keeps the e-bike connected while Settings ▸ Sensors ▸ E-Bike is on.
+ * Strap and e-bike share the one accessory link: a strap request is refused
+ * while the e-bike holds it, and the e-bike waits while a strap or a settings
+ * scan does.
+ *
  * A singleton (reached from the app message handler, mirroring Sensor::Manager)
  * so it needs no construction-time wiring; it reaches AccessoryCentral and the
  * sensor Body through their own accessors on first use.
@@ -21,8 +26,11 @@
 #ifndef __COMPONENT_APP_ACCESSORY_MANAGER_HPP
 #define __COMPONENT_APP_ACCESSORY_MANAGER_HPP
 
+#include <atomic>
 #include <cstdint>
+#include <string>
 
+#include "OS.hpp"
 #include "Accessory/AccessoryCentral.hpp"
 
 namespace App
@@ -30,6 +38,15 @@ namespace App
 
 class AccessoryManager : public Ble::AccessoryCentral::SampleCallback {
 public:
+
+    /// Accessory kind of the e-bike in the GUI events, beside
+    /// SDK::Accessory::Kind::HRM. Kernel-only: apps never see it, so it takes
+    /// the top bit, far from the bits the SDK reserves.
+    static constexpr uint32_t kKindEbike = 1u << 31;
+
+    /// ebikePercent() while the e-bike is connected but has sent no level yet;
+    /// the same value as FaceData::kEbikeNoReading.
+    static constexpr int kEbikeNoReading = -1;
 
     static AccessoryManager& getInstance()
     {
@@ -84,19 +101,74 @@ public:
      */
     void forwardStatusToOwner(uint8_t sdkState, const char *name);
 
+    /**
+     * @brief   Connect to or let go of the e-bike to match the settings: its
+     *          switch, the remembered e-bike, and whether the link is free.
+     *          Call after any change to them. Runs on the Backend thread.
+     */
+    void applyEbike();
+
+    /**
+     * @brief   Start a settings scan for one kind of accessory. Lets go of the
+     *          e-bike for the duration, so a strap can be added while it is on.
+     * @param   kind: SDK::Accessory::Kind::HRM or kKindEbike.
+     * @retval  'false' if the link is busy (a strap in use).
+     */
+    bool startDiscovery(uint32_t kind, Ble::AccessoryCentral::ScanCallback *cb);
+
+    /// End the settings scan and reconnect the e-bike if it is wanted.
+    void stopDiscovery();
+
+    /// Kind the running (or last) settings scan looks for.
+    uint32_t discoveryKind() const { return mDiscoveryKind; }
+
+    /// Whether the link currently serves the e-bike rather than a strap.
+    bool isEbikeActive() const { return mEbikeActive.load(); }
+
+    /**
+     * @brief   Note the link's coarse status. Called from the BLE thread.
+     */
+    void onLinkStatus(Ble::AccessoryCentral::LinkStatus status);
+
+    /**
+     * @brief   The e-bike's battery for the watch face.
+     * @retval  0..100, kEbikeNoReading while connected without a level yet, or
+     *          FaceData::kNone when no e-bike is connected.
+     */
+    int ebikePercent() const;
+
     // Ble::AccessoryCentral::SampleCallback
     void onAccessorySample(const Ble::AccessorySample &sample) override;
 
 private:
-    AccessoryManager() = default;
+    AccessoryManager();
+
+    void attachSampleCallback(Ble::AccessoryCentral &central);
+    void stopEbike();
 
     // Unconditional teardown (owner check already done / not required, e.g. a
     // settings-driven disable).
     void releaseActive();
 
-    bool     mActive { false };
+    // Strap requests come on the app's thread, the e-bike and settings scans on
+    // the Backend thread: one of them must not swap the profile under the
+    // other. Recursive, since releaseActive() goes on into applyEbike(). Never
+    // taken on the BLE thread (samples, status), so it nests outside the BLE
+    // core mutex only.
+    OS::Mutex mMutex;
+
+    bool     mActive { false };   // a strap acquisition owned by an app
     bool     mCallbackAttached { false };
     uint32_t mOwnerPid { 0 };
+
+    bool        mDiscovering { false };
+    uint32_t    mDiscoveryKind { 0 };
+
+    // Read from the BLE thread (samples, status) and the Backend thread.
+    std::atomic<bool> mEbikeActive { false };
+    std::atomic<bool> mEbikeConnected { false };
+    std::atomic<int>  mEbikePercent { kEbikeNoReading };
+    std::string       mEbikeAddr;   // the bike being acquired, for re-pair detection
 };
 
 } /* namespace App */

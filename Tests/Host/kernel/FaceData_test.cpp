@@ -65,3 +65,27 @@ TEST(FaceData, DistanceAndEnergyNeedBodyData)
 }
 
 } // namespace
+
+TEST(FaceData, EbikeHiddenUntilConnected)
+{
+    FaceData face;
+    EXPECT_FALSE(face.hasEbike());
+    face.ebikePct = FaceData::kEbikeNoReading;
+    EXPECT_TRUE(face.hasEbike());
+    face.ebikePct = 0;
+    EXPECT_TRUE(face.hasEbike());
+}
+
+TEST(FaceData, EbikeChangeIsAChange)
+{
+    // The GUI redraws only when the readings differ, so a new battery level
+    // must make them differ.
+    FaceData a, b;
+    EXPECT_TRUE(a == b);
+    b.ebikePct = 75;
+    EXPECT_FALSE(a == b);
+    a.ebikePct = 75;
+    EXPECT_TRUE(a == b);
+    b.ebikePct = 74;
+    EXPECT_FALSE(a == b);
+}

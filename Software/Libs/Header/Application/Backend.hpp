@@ -571,6 +571,7 @@ private:
     void guiHandler(const G2BEvent::AccessoryScanStop &evt);
     void guiHandler(const G2BEvent::AccessoryForget &evt);
     void guiHandler(const G2BEvent::AccessoryRemember &evt);
+    void guiHandler(const G2BEvent::AccessoryEbikeSet &evt);
 
     // Ble::AccessoryCentral::ScanCallback - forwards discovery results to GUI.
     void onScanResult(const Ble::AccessoryCentral::ScanResult &result) override;

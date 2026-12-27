@@ -52,6 +52,18 @@ Neuer Schalter unter **Optionen → Sensoren**, ab Werk aus. Die Uhr schätzt au
 - Eine Nacht beginnt zwischen 19 und 7 Uhr und braucht mindestens drei Stunden Schlaf. Wer tagsüber schläft, bekommt keine Karte.
 - Mittags schreibt die Uhr ein Protokoll nach `Log/Sleep/` auf ihren eigenen Speicher: pro Minute Bewegung, Schritte, Puls und Trageerkennung. Die letzten 30 Tage bleiben erhalten.
 
+### E-Bike-Akku
+
+Neuer Schalter unter **Optionen → Sensoren → E-Bike**, ab Werk aus. Ist er an, verbindet sich die Uhr mit deinem Shimano-E-Bike und zeigt dessen Akkustand auf dem Watchface unter **BIKE**, an der Stelle des Sonnenuntergangs. Ohne Verbindung steht dort wieder der Sonnenuntergang.
+
+- Beim ersten Einschalten sucht die Uhr nach dem Rad: Rad einschalten und es in der Liste auswählen. Gelöscht wird es unter **Geräte**.
+- Getestet ist das Protokoll mit einem Shimano EP801. Andere Shimano-Antriebe, die den Bluetooth-Akkudienst anbieten, sollten auch gehen.
+- Die Uhr kann den Akkustand nicht abfragen, nur mitlesen, wenn das Rad ihn meldet. Das Rad meldet ihn, wenn er sich ändert. Bis dahin steht dort `--`.
+- Das Rad nimmt nur eine Verbindung an: Ist E-Tube Ride oder ein Fahrradcomputer verbunden, findet die Uhr es nicht.
+- Ein in E-Tube Project gesetztes Bluetooth-Passwort verhindert vermutlich die Verbindung.
+- Die Uhr hat nur eine Verbindung für Zubehör. Solange der Schalter an ist, verbindet sie keinen Brustgurt, und Trainings bekommen den Puls vom Handgelenk.
+- Ist der Schalter an und das Rad aus, sucht die Uhr alle 30 Sekunden kurz nach ihm. Das kostet etwas Akku: Schalte ihn nach der Fahrt aus.
+
 ### Außerdem
 
 - Deutsche Menüs, umschaltbar unter **Settings → Language**
@@ -110,6 +122,18 @@ A new switch under **Settings → Sensors**, off by default. The watch estimates
 - The thresholds are first guesses and have not been checked against real nights yet.
 - A night starts between 7 pm and 7 am and needs at least three hours of sleep. If you sleep during the day, you get no card.
 - At noon the watch writes a log to `Log/Sleep/` on its own storage: motion, steps, heart rate and wear detection for each minute. The last 30 days are kept.
+
+### E-bike battery
+
+New switch under **Settings → Sensors → E-Bike**, off by default. When it is on, the watch connects to your Shimano e-bike and shows its battery on the watch face under **BIKE**, where the sunset is. Without a connection the sunset comes back.
+
+- The first time you turn it on, the watch searches for the bike: switch the bike on and pick it from the list. Remove it under **Devices**.
+- The protocol was checked on a Shimano EP801. Other Shimano drive units that offer the Bluetooth Battery Service should work too.
+- The watch can't ask for the battery level, only listen when the bike sends it. The bike sends it when it changes; until then it shows `--`.
+- The bike accepts one connection: while E-Tube Ride or a bike computer is connected, the watch won't find it.
+- A Bluetooth passkey set in E-Tube Project probably prevents the connection.
+- The watch has one connection for accessories. While the switch is on it connects no heart-rate strap, and workouts get heart rate from the wrist.
+- With the switch on and the bike off, the watch looks for it briefly every 30 seconds. That costs some battery: turn it off after the ride.
 
 ### Also included
 

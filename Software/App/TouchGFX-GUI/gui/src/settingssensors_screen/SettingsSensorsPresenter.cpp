@@ -61,9 +61,14 @@ void SettingsSensorsPresenter::saveSleepTime(bool on)
     model->saveLocalSettings(sett);
 }
 
-void SettingsSensorsPresenter::accessoryScanStart()
+void SettingsSensorsPresenter::accessoryScanStart(uint32_t kind)
 {
-    model->accessoryScanStart();
+    model->accessoryScanStart(kind);
+}
+
+void SettingsSensorsPresenter::accessorySetEbike(bool on)
+{
+    model->accessorySetEbike(on);
 }
 
 void SettingsSensorsPresenter::accessoryScanStop()

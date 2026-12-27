@@ -39,7 +39,8 @@ public:
     void accessorySetMode(uint8_t mode);
     void saveStormAlert(bool on);
     void saveSleepTime(bool on);
-    void accessoryScanStart();
+    void accessoryScanStart(uint32_t kind);
+    void accessorySetEbike(bool on);
     void accessoryScanStop();
     void accessoryForget(uint8_t index);
     void accessoryRemember(const B2GEvent::AccessoryScanResult& dev);

@@ -28,6 +28,16 @@ public:
     void setHeartRate(uint32_t bpm);   ///< 0: never measured
     void setFaceData(const FaceData &data);
 
+private:
+    // The e-bike's battery takes the sunset's place at the bottom while an
+    // e-bike is connected. Added here rather than in the Designer layout, at
+    // the sunset's position and in the same style as the other readings.
+    static const uint16_t BIKETEXT_SIZE = 4;    // "100" or "--"
+    touchgfx::TextArea bikeLabel;
+    touchgfx::TextAreaWithOneWildcard bikeText;
+    touchgfx::Unicode::UnicodeChar bikeTextBuffer[BIKETEXT_SIZE];
+
+    void showEbike(bool show);
 };
 
 #endif // WATCHFACE2_HPP

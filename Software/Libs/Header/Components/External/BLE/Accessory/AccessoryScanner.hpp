@@ -86,9 +86,28 @@ public:
      * @brief   Replace the set of service UUIDs to match. Silently ignores
      *          entries beyond kMaxWantedUuids and duplicates.
      */
-    void clearWantedUuids() { mWantedCount = 0; }
+    void clearWantedUuids()
+    {
+        mWantedCount = 0;
+        mWantedCompanyId = 0;
+        mCompanyReportAs = 0;
+    }
     bool addWantedUuid(uint16_t uuid);
     uint8_t wantedCount() const { return mWantedCount; }
+
+    /**
+     * @brief   Also match advertisers by the company ID in their Manufacturer
+     *          Specific Data, for peers that do not advertise the service they
+     *          offer. Cleared by clearWantedUuids().
+     * @param   companyId: Bluetooth SIG company identifier; 0 turns it off.
+     * @param   reportAs: service UUID to report in Match::matchedUuid, so the
+     *          caller routes the peer as if it had listed that service.
+     */
+    void setWantedCompanyId(uint16_t companyId, uint16_t reportAs)
+    {
+        mWantedCompanyId = companyId;
+        mCompanyReportAs = reportAs;
+    }
 
     /**
      * @brief   Start a scan burst.
@@ -192,6 +211,8 @@ private:
 
     uint16_t mWanted[kMaxWantedUuids] {};
     uint8_t  mWantedCount { 0 };
+    uint16_t mWantedCompanyId { 0 };
+    uint16_t mCompanyReportAs { 0 };
 
     Match   mPending[kMaxPending] {};
     uint8_t mPendingCount { 0 };

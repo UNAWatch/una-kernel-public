@@ -23,12 +23,20 @@ struct FaceData {
     int kcal        = kNone;    ///< Today, estimated from the walked distance
     int sunriseMin  = kNone;    ///< Local time, minutes after midnight
     int sunsetMin   = kNone;
+    /// E-bike battery, 0..100 %. kNone while no e-bike is connected, which
+    /// shows the sunset instead; kEbikeNoReading, shown as "--", while one is
+    /// connected but has not reported its level yet.
+    int ebikePct    = kNone;
+    static constexpr int kEbikeNoReading = -1;
+
+    bool hasEbike() const { return ebikePct != kNone; }
 
     bool operator==(const FaceData &o) const
     {
         return degC == o.degC && hPa == o.hPa && altitudeM == o.altitudeM &&
                restingHr == o.restingHr && walkedM == o.walkedM && kcal == o.kcal &&
-               sunriseMin == o.sunriseMin && sunsetMin == o.sunsetMin;
+               sunriseMin == o.sunriseMin && sunsetMin == o.sunsetMin &&
+               ebikePct == o.ebikePct;
     }
 };
 

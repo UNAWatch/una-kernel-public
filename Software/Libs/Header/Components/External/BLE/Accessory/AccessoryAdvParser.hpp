@@ -61,6 +61,17 @@ bool advertisesAnyService(const uint8_t *data, uint8_t len,
 bool advertisesService(const uint8_t *data, uint8_t len, uint16_t serviceUuid);
 
 /**
+ * @brief   Does this advertising payload carry Manufacturer Specific Data from
+ *          the given company?
+ * @param   data: advertising (or scan-response) AD structures.
+ * @param   len: length of data in bytes.
+ * @param   companyId: Bluetooth SIG company identifier, e.g. 0x044A (Shimano).
+ * @retval  'true' if an AD structure of type 0xFF starts with companyId.
+ *          Always 'false' for companyId 0, which means "none wanted".
+ */
+bool advertisesCompanyId(const uint8_t *data, uint8_t len, uint16_t companyId);
+
+/**
  * @brief   Copy the advertised local name into out, NUL-terminated.
  *
  * Leaves out empty when no name is advertised. Truncates to outSize - 1 rather

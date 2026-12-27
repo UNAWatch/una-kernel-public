@@ -2172,10 +2172,16 @@ void Model::magCalCancel()
     mBackend.sendEventToBackend(G2BEvent::MagCalCancel{});
 }
 
-void Model::accessoryScanStart()
+void Model::accessoryScanStart(uint32_t kind)
 {
     clearAccessoryScanResults();
-    mBackend.sendEventToBackend(G2BEvent::AccessoryScanStart{});
+    mBackend.sendEventToBackend(G2BEvent::AccessoryScanStart{kind});
+}
+
+void Model::accessorySetEbike(bool on)
+{
+    mAccessoryConfig.ebikeOn = on;   // shown at once; the backend confirms
+    mBackend.sendEventToBackend(G2BEvent::AccessoryEbikeSet{on});
 }
 
 void Model::accessoryScanStop()

@@ -481,3 +481,101 @@ TEST(AccessoryScanner, MoreNamelessAdvertisersThanSlotsAreStillReported)
 
     EXPECT_EQ(sink.matches.size(), 12u);
 }
+
+// --- Matching by company ID -------------------------------------------------
+
+namespace {
+
+constexpr uint16_t kBas = 0x180F;
+constexpr uint16_t kShimano = 0x044A;
+
+std::vector<uint8_t> advWithCompany(uint16_t company)
+{
+    return { 2, 0x01, 0x05,
+             5, 0xFF, static_cast<uint8_t>(company & 0xFF),
+             static_cast<uint8_t>(company >> 8), 0x01, 0x00 };
+}
+
+} // namespace
+
+TEST(AccessoryScanner, StartsWithOnlyACompanyIdWanted)
+{
+    MockScanOps ops;
+    AccessoryScanner s(ops);
+    s.setWantedCompanyId(kShimano, kBas);
+    RecordingSink sink;
+
+    EXPECT_TRUE(s.start(&sink));
+}
+
+TEST(AccessoryScanner, CompanyIdMatchIsReportedAsTheService)
+{
+    MockScanOps ops;
+    AccessoryScanner s(ops);
+    ASSERT_TRUE(s.addWantedUuid(kBas));
+    s.setWantedCompanyId(kShimano, kBas);
+    RecordingSink sink;
+    ASSERT_TRUE(s.start(&sink));
+
+    const auto adv = advWithCompany(kShimano);
+    EXPECT_TRUE(s.onAdvReport(0, kAddr, adv.data(), static_cast<uint8_t>(adv.size()), -60));
+    ASSERT_EQ(sink.matches.size(), 1u);
+    EXPECT_EQ(sink.matches[0].matchedUuid, kBas);
+    EXPECT_EQ(std::memcmp(sink.matches[0].addr, kAddr, 6), 0);
+}
+
+TEST(AccessoryScanner, OtherCompanyIsIgnored)
+{
+    MockScanOps ops;
+    AccessoryScanner s(ops);
+    ASSERT_TRUE(s.addWantedUuid(kBas));
+    s.setWantedCompanyId(kShimano, kBas);
+    RecordingSink sink;
+    ASSERT_TRUE(s.start(&sink));
+
+    const auto adv = advWithCompany(0x004C);
+    EXPECT_FALSE(s.onAdvReport(0, kAddr, adv.data(), static_cast<uint8_t>(adv.size()), -60));
+    EXPECT_TRUE(sink.matches.empty());
+}
+
+TEST(AccessoryScanner, ClearWantedUuidsAlsoClearsTheCompanyId)
+{
+    // A heart-rate scan after an e-bike scan must not keep picking up Shimano
+    // devices.
+    MockScanOps ops;
+    AccessoryScanner s(ops);
+    s.setWantedCompanyId(kShimano, kBas);
+    s.clearWantedUuids();
+    ASSERT_TRUE(s.addWantedUuid(kHrs));
+    RecordingSink sink;
+    ASSERT_TRUE(s.start(&sink));
+
+    const auto adv = advWithCompany(kShimano);
+    EXPECT_FALSE(s.onAdvReport(0, kAddr, adv.data(), static_cast<uint8_t>(adv.size()), -60));
+    EXPECT_TRUE(sink.matches.empty());
+}
+
+TEST(AccessoryScanner, CompanyIdMatchWaitsForNameFromScanResponse)
+{
+    // The bike advertises no name; its scan response carries one. The settings
+    // list should show the name rather than "Unknown".
+    MockScanOps ops;
+    AccessoryScanner s(ops);
+    s.setWantedCompanyId(kShimano, kBas);
+    s.setAwaitNames(true);
+    RecordingSink sink;
+    ASSERT_TRUE(s.start(&sink));
+
+    const auto adv = advWithCompany(kShimano);
+    EXPECT_TRUE(s.onAdvReport(0, kAddr, adv.data(), static_cast<uint8_t>(adv.size()), -60));
+    EXPECT_TRUE(sink.matches.empty());
+
+    const char name[] = "EkanoAL 4DB";
+    std::vector<uint8_t> rsp { static_cast<uint8_t>(sizeof(name)), 0x09 };
+    rsp.insert(rsp.end(), name, name + sizeof(name) - 1);
+    EXPECT_TRUE(s.onAdvReport(0, kAddr, rsp.data(), static_cast<uint8_t>(rsp.size()), -60,
+            AccessoryScanner::kEvtScanRsp));
+    ASSERT_EQ(sink.matches.size(), 1u);
+    EXPECT_STREQ(sink.matches[0].name, name);
+    EXPECT_EQ(sink.matches[0].matchedUuid, kBas);
+}

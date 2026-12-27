@@ -85,6 +85,7 @@ void SettingsSensorsView::setupScreen()
     resultSub.setHeight(56);
     // Always (re)enter at the top of the flow, list visible, no result panel.
     mMode = Mode::Sensors;
+    mScanKind = G2BEvent::kAccessoryKindHrm;
     menu.setTitle(T_TEXT_SENSORS_UC);
     hideResult();
     rebuild();
@@ -128,6 +129,15 @@ void SettingsSensorsView::setSleepTime(bool on)
     menu.getSelectedItem(4)->configTip(T_TEXT_SLEEP_TIME, tip);
     menu.getSelectedItem(4)->setMsgTypedTextId(T_TMP_SEMIBOLD_25);
     menu.getNotSelectedItem(4)->configTip(T_TEXT_SLEEP_TIME, tip);
+    menu.invalidate();
+}
+
+void SettingsSensorsView::setEbikeRow()
+{
+    // Off until an e-bike is chosen: the first press opens the search for one.
+    const TypedTextId tip = (mConfig.ebikeOn && mConfig.ebikeSaved) ? T_TEXT_ON : T_TEXT_OFF;
+    menu.getSelectedItem(5)->configTip(T_TEXT_EBIKE, tip);
+    menu.getNotSelectedItem(5)->configTip(T_TEXT_EBIKE, tip);
     menu.invalidate();
 }
 
@@ -296,9 +306,9 @@ void SettingsSensorsView::rebuild()
     case Mode::Sensors: {
         // [0] External HR mode (Off / External & Wrist / External Only),
         // [1] Devices (saved-strap count), [2] Compass, [3] Storm Alert,
-        // [4] Sleep Time.
+        // [4] Sleep Time, [5] E-Bike.
         // The compass row is not gated: a unit without one is a fault.
-        menu.setNumberOfItems(5);
+        menu.setNumberOfItems(6);
 
         touchgfx::Unicode::UnicodeChar modeTip[24];
         touchgfx::Unicode::strncpy(modeTip, touchgfx::TypedText(modeLabel(mConfig.mode)).getText(), 24);
@@ -316,6 +326,7 @@ void SettingsSensorsView::rebuild()
 
         setStormAlert(mStormAlert);
         setSleepTime(mSleepTime);
+        setEbikeRow();
         break;
     }
     case Mode::Devices: {
@@ -357,20 +368,32 @@ void SettingsSensorsView::updateScan()
     }
 }
 
-void SettingsSensorsView::enterScan()
+void SettingsSensorsView::enterScan(uint32_t kind)
 {
     mScan.clear();
+    mScanKind = kind;
     // Start a fresh scan at the top: drop the stale Devices selection so the
     // first results list highlights row 0 rather than the previous index.
     menu.selectItem(0);
-    presenter->accessoryScanStart();
+    presenter->accessoryScanStart(kind);
     setMode(Mode::Scan);
 }
 
 void SettingsSensorsView::exitScan()
 {
     presenter->accessoryScanStop();
-    setMode(Mode::Devices);
+    leaveResult();
+}
+
+void SettingsSensorsView::leaveResult()
+{
+    if (scanningEbike()) {
+        mScanKind = G2BEvent::kAccessoryKindHrm;
+        setMode(Mode::Sensors);
+        menu.snapToItem(5);   // back on the E-Bike row
+    } else {
+        setMode(Mode::Devices);
+    }
 }
 
 void SettingsSensorsView::handleKeyEvent(uint8_t key)
@@ -406,6 +429,14 @@ void SettingsSensorsView::handleKeyEvent(uint8_t key)
             } else if (id == 4) {
                 setSleepTime(!mSleepTime);
                 presenter->saveSleepTime(mSleepTime);
+            } else if (id == 5) {
+                if (!mConfig.ebikeSaved) {
+                    enterScan(G2BEvent::kAccessoryKindEbike);
+                } else {
+                    mConfig.ebikeOn = !mConfig.ebikeOn;
+                    presenter->accessorySetEbike(mConfig.ebikeOn);
+                    setEbikeRow();
+                }
             } else {
                 application().gotoSettingsCompassScreenNoTransition();
             }
@@ -415,7 +446,7 @@ void SettingsSensorsView::handleKeyEvent(uint8_t key)
                 mDeleteIndex = static_cast<uint8_t>(id);
                 setMode(Mode::ConfirmDelete);
             } else {
-                enterScan();
+                enterScan(G2BEvent::kAccessoryKindHrm);
             }
             break;
         case Mode::Scan:
@@ -433,8 +464,10 @@ void SettingsSensorsView::handleKeyEvent(uint8_t key)
             setMode(Mode::Deleted);
             break;
         case Mode::Deleted:
-        case Mode::Saved:
             setMode(Mode::Devices);
+            break;
+        case Mode::Saved:
+            leaveResult();
             break;
         }
         return;
@@ -446,8 +479,8 @@ void SettingsSensorsView::handleKeyEvent(uint8_t key)
         case Mode::Devices:        setMode(Mode::Sensors); break;
         case Mode::Scan:           exitScan();             break;
         case Mode::ConfirmDelete:  setMode(Mode::Devices); break;
-        case Mode::Deleted:
-        case Mode::Saved:          setMode(Mode::Devices); break;
+        case Mode::Deleted:        setMode(Mode::Devices); break;
+        case Mode::Saved:          leaveResult();          break;
         }
         return;
     }
@@ -465,10 +498,14 @@ void SettingsSensorsView::handleTickEvent()
         }
     }
 
-    // Auto-dismiss the Deleted/Saved confirmation back to the Devices list.
+    // Auto-dismiss the Deleted/Saved confirmation back to its list.
     if (mMode == Mode::Deleted || mMode == Mode::Saved) {
         if (mResultTicks > 0 && --mResultTicks == 0) {
-            setMode(Mode::Devices);
+            if (mMode == Mode::Saved) {
+                leaveResult();
+            } else {
+                setMode(Mode::Devices);
+            }
         }
     }
 }

@@ -1,5 +1,7 @@
 #include <gui/containers/WatchFace2.hpp>
 #include <gui/model/Model.hpp>
+#include <texts/TextKeysAndLanguages.hpp>
+#include <touchgfx/Color.hpp>
 
 namespace
 {
@@ -27,12 +29,44 @@ void printTime(touchgfx::Unicode::UnicodeChar *buffer, uint16_t size, int minute
 
 WatchFace2::WatchFace2()
 {
+    // Grey label above a white value, 9 px apart, like KM over its value; the
+    // value sits exactly where the sunset time does, the label where its icon
+    // is.
+    bikeLabel.setPosition(87, 199, 64, 15);
+    bikeLabel.setColor(touchgfx::Color::getColorFromRGB(145, 145, 145));
+    bikeLabel.setLinespacing(0);
+    bikeLabel.setTypedText(touchgfx::TypedText(T_TEXT_WF_BIKE));
+    bikeLabel.setVisible(false);
+    add(bikeLabel);
 
+    bikeText.setPosition(79, 208, 80, 28);
+    bikeText.setColor(touchgfx::Color::getColorFromRGB(255, 255, 255));
+    bikeText.setLinespacing(0);
+    Unicode::snprintf(bikeTextBuffer, BIKETEXT_SIZE, "--");
+    bikeText.setWildcard(bikeTextBuffer);
+    bikeText.setTypedText(touchgfx::TypedText(T_TMP_MSPACE_24));
+    bikeText.setVisible(false);
+    add(bikeText);
 }
 
 void WatchFace2::initialize()
 {
     WatchFace2Base::initialize();
+}
+
+void WatchFace2::showEbike(bool show)
+{
+    if (bikeText.isVisible() == show) {
+        return;
+    }
+    setIcon.setVisible(!show);
+    setText.setVisible(!show);
+    bikeLabel.setVisible(show);
+    bikeText.setVisible(show);
+    // A hidden widget does not invalidate itself, so redraw the whole slot
+    // the two pairs share: the sunset icon and the label sit at its top.
+    touchgfx::Rect slot(79, 199, 80, 37);
+    invalidateRect(slot);
 }
 
 // HomeView calls the next four on every face. This one has no activity bars,
@@ -109,8 +143,18 @@ void WatchFace2::setFaceData(const FaceData &data)
         Unicode::snprintf(kmTextBuffer, KMTEXT_SIZE, "%d,%d", data.walkedM / 1000, data.walkedM % 1000 / 100);
     }
 
+    if (data.hasEbike()) {
+        if (data.ebikePct == FaceData::kEbikeNoReading) {
+            Unicode::snprintf(bikeTextBuffer, BIKETEXT_SIZE, "--");
+        } else {
+            Unicode::snprintf(bikeTextBuffer, BIKETEXT_SIZE, "%d", data.ebikePct);
+        }
+    }
+    showEbike(data.hasEbike());
+
     riseText.invalidate();
     setText.invalidate();
+    bikeText.invalidate();
     restText.invalidate();
     hpaText.invalidate();
     altText.invalidate();

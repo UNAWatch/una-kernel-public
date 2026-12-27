@@ -682,7 +682,8 @@ public:
 
     // Commands to the backend.
     void accessorySetMode(uint8_t mode);   // WatchSettingsAccessories::Mode
-    void accessoryScanStart();
+    void accessoryScanStart(uint32_t kind);   // G2BEvent::kAccessoryKind...
+    void accessorySetEbike(bool on);
     void accessoryScanStop();
     void accessoryForget(uint8_t index);
     void accessoryRemember(const B2GEvent::AccessoryScanResult &dev);

@@ -41,7 +41,7 @@ bool AccessoryScanner::start(MatchCallback *cb)
         return false;
     }
     // Scanning for nothing would burn radio time and report nothing.
-    if (mWantedCount == 0) {
+    if (mWantedCount == 0 && mWantedCompanyId == 0) {
         return false;
     }
 
@@ -136,7 +136,10 @@ bool AccessoryScanner::onAdvReport(uint8_t addrType, const uint8_t addr[6],
 
     uint16_t matched = 0;
     if (!advertisesAnyService(data, dataLen, mWanted, mWantedCount, &matched)) {
-        return false;
+        if (!advertisesCompanyId(data, dataLen, mWantedCompanyId)) {
+            return false;
+        }
+        matched = mCompanyReportAs;
     }
 
     Match m {};

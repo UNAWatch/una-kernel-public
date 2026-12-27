@@ -988,6 +988,14 @@
         <Translation Language="GB">Sleep Time</Translation>
         <Translation Language="DE">Schlafdauer</Translation>
       </Text>
+      <Text Id="TEXT_EBIKE" Alignment="Left" TypographyId="Poppins_Medium_18">
+        <Translation Language="GB">E-Bike</Translation>
+        <Translation Language="DE">E-Bike</Translation>
+      </Text>
+      <Text Id="TEXT_WF_BIKE" Alignment="Center" TypographyId="MSPACE12">
+        <Translation Language="GB">BIKE</Translation>
+        <Translation Language="DE">BIKE</Translation>
+      </Text>
       <Text Id="TEXT_GOOD_MORNING" Alignment="Center" TypographyId="Poppins_SemiBold_20">
         <Translation Language="GB">Good Morning</Translation>
         <Translation Language="DE">Guten Morgen</Translation>
