@@ -99,6 +99,13 @@ KEEP extern const touchgfx::GlyphNode glyphs_Poppins_Italic_18_2bpp[] FONT_TABLE
     {  2803, 0x007C,   5,  16,  14,   0,   5,   0,   0, 0x00 }, // bar
     {  2823, 0x007D,   7,  21,  17,   0,   8,   0,   0, 0x00 }, // braceright
     {  2860, 0x007E,   8,   3,   7,   1,   9,   0,   0, 0x00 }, // asciitilde
+    {  2866, 0x00C4,  11,  16,  16,   0,  12,   0,   0, 0x00 }, // Adieresis
+    {  2910, 0x00D6,  13,  16,  16,   1,  14,   0,   0, 0x00 }, // Odieresis
+    {  2962, 0x00DC,  11,  16,  16,   1,  12,   0,   0, 0x00 }, // Udieresis
+    {  3006, 0x00DF,  11,  13,  13,   0,  12,   0,   0, 0x00 }, // germandbls
+    {  3042, 0x00E4,  12,  13,  13,   0,  12,   0,   0, 0x00 }, // adieresis
+    {  3081, 0x00F6,  11,  13,  13,   0,  12,   0,   0, 0x00 }, // odieresis
+    {  3117, 0x00FC,  10,  13,  13,   1,  12,   0,   0, 0x00 }, // udieresis
     {     0, 0x2026,   9,   3,   3,   0,  10,   0,   0, 0x00 }  // ellipsis
 };
 
@@ -125,6 +132,6 @@ touchgfx::GeneratedFont& getFont_Poppins_Italic_18_2bpp();
 
 touchgfx::GeneratedFont& getFont_Poppins_Italic_18_2bpp()
 {
-    static touchgfx::GeneratedFont Poppins_Italic_18_2bpp(glyphs_Poppins_Italic_18_2bpp, 96, 23, 18, 0, 0, 2, 0, 2, 2, unicodes_Poppins_Italic_18_2bpp, kerning_Poppins_Italic_18_2bpp, 63, 8230, 0, 0);
+    static touchgfx::GeneratedFont Poppins_Italic_18_2bpp(glyphs_Poppins_Italic_18_2bpp, 103, 23, 18, 0, 0, 2, 0, 2, 2, unicodes_Poppins_Italic_18_2bpp, kerning_Poppins_Italic_18_2bpp, 63, 8230, 0, 0);
     return Poppins_Italic_18_2bpp;
 }

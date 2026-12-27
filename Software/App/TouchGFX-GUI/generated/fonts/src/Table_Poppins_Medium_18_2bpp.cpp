@@ -98,7 +98,14 @@ KEEP extern const touchgfx::GlyphNode glyphs_Poppins_Medium_18_2bpp[] FONT_TABLE
     {  2473, 0x007B,   6,  20,  17,   2,   9,   0,   0, 0x00 }, // braceleft
     {  2503, 0x007C,   2,  17,  15,   2,   6,   0,   0, 0x00 }, // bar
     {  2512, 0x007D,   6,  20,  17,   1,   9,   0,   0, 0x00 }, // braceright
-    {  2542, 0x007E,   9,   3,   7,   0,  10,   0,   0, 0x00 }  // asciitilde
+    {  2542, 0x007E,   9,   3,   7,   0,  10,   0,   0, 0x00 }, // asciitilde
+    {  2549, 0x00C4,  12,  16,  16,   0,  13,   0,   0, 0x00 }, // Adieresis
+    {  2597, 0x00D6,  14,  16,  16,   0,  14,   0,   0, 0x00 }, // Odieresis
+    {  2653, 0x00DC,  10,  16,  16,   1,  12,   0,   0, 0x00 }, // Udieresis
+    {  2693, 0x00DF,  11,  14,  14,   1,  13,   0,   0, 0x00 }, // germandbls
+    {  2732, 0x00E4,  11,  13,  13,   0,  12,   0,   0, 0x00 }, // adieresis
+    {  2768, 0x00F6,  11,  13,  13,   0,  11,   0,   0, 0x00 }, // odieresis
+    {  2804, 0x00FC,  10,  13,  13,   1,  12,   0,   0, 0x00 }  // udieresis
 };
 
 // GSUB tables:
@@ -118,6 +125,6 @@ touchgfx::GeneratedFont& getFont_Poppins_Medium_18_2bpp();
 
 touchgfx::GeneratedFont& getFont_Poppins_Medium_18_2bpp()
 {
-    static touchgfx::GeneratedFont Poppins_Medium_18_2bpp(glyphs_Poppins_Medium_18_2bpp, 95, 23, 18, 0, 0, 2, 0, 1, 0, unicodes_Poppins_Medium_18_2bpp, kerning_Poppins_Medium_18_2bpp, 63, 0, 0, 0);
+    static touchgfx::GeneratedFont Poppins_Medium_18_2bpp(glyphs_Poppins_Medium_18_2bpp, 102, 23, 18, 0, 0, 2, 0, 1, 0, unicodes_Poppins_Medium_18_2bpp, kerning_Poppins_Medium_18_2bpp, 63, 0, 0, 0);
     return Poppins_Medium_18_2bpp;
 }

@@ -42,6 +42,22 @@ TEST(MotionTracker, SigMotionHeartbeatDoesNotResetDwellClock)
     EXPECT_TRUE(m.raw());
 }
 
+// --- motionMs() adds up the time in motion -----------------------------------
+
+TEST(MotionTracker, AddsUpTheTimeInMotion)
+{
+    MotionTracker m;
+
+    EXPECT_EQ(m.motionMs(5000), 0u);
+    m.onUpdate(false, 5000);
+    m.onUpdate(true,  10000);
+    m.onUpdate(true,  12000);       // heartbeat
+    EXPECT_EQ(m.motionMs(13000), 3000u);
+    m.onUpdate(false, 15000);
+    m.onUpdate(true,  20000);
+    EXPECT_EQ(m.motionMs(21000), 6000u);
+}
+
 // --- isMotion() honours the "sustained for >= N s" boundary -----------------
 
 TEST(MotionTracker, IsMotionRequiresSustainedDuration)

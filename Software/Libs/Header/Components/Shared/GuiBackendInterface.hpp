@@ -30,6 +30,9 @@
 #include "SystemError.hpp"
 #include "AppLaunchFailure.hpp"
 #include "HomeWidget.hpp"
+#include "FaceData.hpp"
+#include "StormWatch.hpp"
+#include "SleepWatch.hpp"
 #include "AppSurfaceInfo.hpp"
 #else // defined(SIMULATOR)
 #include "../../../../Libs/Header/Components/Shared/PhoneNotification.hpp"
@@ -45,6 +48,9 @@
 #include "../../../../Libs/Header/Components/Shared/SystemError.hpp"
 #include "../../../../Libs/Header/Components/Shared/AppLaunchFailure.hpp"
 #include "../../../../Libs/Header/Components/Shared/HomeWidget.hpp"
+#include "../../../../Libs/Header/Components/Shared/FaceData.hpp"
+#include "../../../../Libs/Header/Components/Shared/StormWatch.hpp"
+#include "../../../../Libs/Header/Components/Shared/SleepWatch.hpp"
 #include "../../../../Libs/Header/Components/Shared/AppSurfaceInfo.hpp"
 #include "../../../../Libs/Header/Interfaces/Components/IBuzzer.hpp"
 #include "../../../../Libs/Header/Interfaces/Components/IVibro.hpp"
@@ -246,8 +252,14 @@ struct AcknowledgeError {};   // user dismissed the current error screen
 
 // External accessories (Settings -> Sensors)
 struct AccessorySetMode { uint8_t mode; };  // WatchSettingsAccessories::Mode
-struct AccessoryScanStart {};
+// Accessory kinds in these events: SDK::Accessory::Kind::HRM for straps, and
+// the e-bike, which apps never see (App::AccessoryManager::kKindEbike).
+constexpr uint32_t kAccessoryKindHrm   = 1u << 0;
+constexpr uint32_t kAccessoryKindEbike = 1u << 31;
+struct AccessoryScanStart { uint32_t kind; };
 struct AccessoryScanStop {};
+// Settings -> Sensors -> E-Bike: show the remembered e-bike's battery.
+struct AccessoryEbikeSet { bool on; };
 
 // Compass (Settings > Sensors > Compass)
 //
@@ -369,6 +381,7 @@ using Data = std::variant<
         AccessoryForget,
         AccessoryRemember,
         AccessoryStatusForward,
+        AccessoryEbikeSet,
 
         MagFeedStart,
         MagFeedStop,
@@ -576,6 +589,19 @@ struct HeartRate {
     float heartRate;
 };
 
+struct FaceReadings {
+    FaceData data;
+};
+
+/// The air pressure falls fast enough for a storm.
+struct StormAlert {};
+
+/// The morning card: the night to show, or show = false to take it away.
+struct SleepCard {
+    bool       show;
+    SleepNight night;
+};
+
 struct Error {
     SystemError error;
 };
@@ -619,6 +645,8 @@ struct AccessoryConfig {
     uint8_t mode;   // WatchSettingsAccessories::Mode (0=Off,1=Ext&Wrist,2=ExtOnly)
     uint8_t count;
     char    names[kMaxNames][24];
+    bool    ebikeOn;      // the E-Bike switch
+    bool    ebikeSaved;   // an e-bike is remembered
 };
 
 // Compass bearing of 12 o'clock, while the compass screen has the feed on,
@@ -705,6 +733,9 @@ using Data = std::variant<
         GpsEpoSync,
         DailyHealth,
         HeartRate,
+        FaceReadings,
+        StormAlert,
+        SleepCard,
         AccessoryScanResult,
         AccessoryStatus,
         AccessoryConfig,

@@ -31,6 +31,8 @@ public:
 
     /// Turn lift-to-wake on or off.
     void saveGesture(bool on);
+    /// Pause lift-to-wake in daylight, or not.
+    void saveNightOnly(bool on);
 
 private:
     SettingsBacklightPresenter();

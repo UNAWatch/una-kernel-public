@@ -59,6 +59,21 @@ void SettingsClockFormatView::configureTimeZone(int16_t zone)
     showRegions(picked != nullptr ? picked->region + 1 : 0);
 }
 
+void SettingsClockFormatView::configureLanguage()
+{
+    mMode = Mode::LANGUAGE;
+
+    menu.setTitle(T_TEXT_LANGUAGE_UC);
+    menu.setInfoMsg(TYPED_TEXT_INVALID);
+    menu.setNumberOfItems(WatchSettingsLocal::LANGUAGE_COUNT);
+
+    // Each in its own language, whichever is set.
+    setItemLabel(WatchSettingsLocal::LANGUAGE_ENGLISH, T_TEXT_ENGLISH);
+    setItemLabel(WatchSettingsLocal::LANGUAGE_GERMAN, T_TEXT_GERMAN);
+
+    menu.invalidate();
+}
+
 void SettingsClockFormatView::showRegions(int16_t selected)
 {
     mRegion = kNoRegion;
@@ -141,6 +156,11 @@ void SettingsClockFormatView::handleKeyEvent(uint8_t key)
                 application().gotoSettingsClockScreenNoTransition();
                 break;
 
+            case Mode::LANGUAGE:
+                presenter->saveLanguage(static_cast<WatchSettingsLocal::Language>(id));
+                application().gotoSettingsScreenNoTransition();
+                break;
+
             case Mode::TIME_ZONE:
                 if (mRegion == kNoRegion && id == 0) {
                     presenter->saveTimeZone(TimeZoneTable::kAuto);
@@ -162,9 +182,11 @@ void SettingsClockFormatView::handleKeyEvent(uint8_t key)
 
     if (key == Gui::Config::Button::R2) {
         // Back without saving: from a region's cities to the regions, and
-        // from there to the clock settings.
+        // from there to the clock settings, or to the settings for the language.
         if (mMode == Mode::TIME_ZONE && mRegion != kNoRegion) {
             showRegions(static_cast<int16_t>(mRegion + 1));
+        } else if (mMode == Mode::LANGUAGE) {
+            application().gotoSettingsScreenNoTransition();
         } else {
             application().gotoSettingsClockScreenNoTransition();
         }

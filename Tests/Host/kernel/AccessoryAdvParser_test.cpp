@@ -236,3 +236,76 @@ TEST(AccessoryAdvParser, NameHandlesMalformedAndNullInput)
     parseAdvName(overrun, sizeof(overrun), none, 0);
     EXPECT_EQ(none[0], 'Z');
 }
+
+// --- Manufacturer Specific Data (company ID) --------------------------------
+
+namespace {
+
+using Ble::advertisesCompanyId;
+
+constexpr uint16_t kShimano = 0x044A;
+
+// The advertisement of a Shimano EP801, as the open-source Garmin data field
+// for Shimano STEPS recorded it: appearance, flags, an incomplete list of
+// 128-bit service UUIDs and Shimano's Manufacturer Specific Data. No 16-bit
+// service list, and no name.
+const std::vector<uint8_t> kShimanoAdv = {
+    3, 0x19, 0x80, 0x04,
+    2, 0x01, 0x05,
+    17, 0x06, 0x00, 0x45, 0x4C, 0x42, 0x5F, 0x4F, 0x4E, 0x41, 0x4D, 0x49,
+        0x48, 0x53, 0xFF, 0x18, 0x00, 0x00,
+    5, 0xFF, 0x4A, 0x04, 0x01, 0x00,
+};
+
+} // namespace
+
+TEST(AccessoryAdvParser, FindsCompanyIdInShimanoAdvertisement)
+{
+    EXPECT_TRUE(advertisesCompanyId(kShimanoAdv.data(),
+            static_cast<uint8_t>(kShimanoAdv.size()), kShimano));
+}
+
+TEST(AccessoryAdvParser, ShimanoAdvertisementListsNoBatteryService)
+{
+    // The reason the company-ID match exists at all.
+    EXPECT_FALSE(advertisesService(kShimanoAdv.data(),
+            static_cast<uint8_t>(kShimanoAdv.size()), 0x180F));
+}
+
+TEST(AccessoryAdvParser, RejectsOtherCompanyId)
+{
+    EXPECT_FALSE(advertisesCompanyId(kShimanoAdv.data(),
+            static_cast<uint8_t>(kShimanoAdv.size()), 0x004C));
+}
+
+TEST(AccessoryAdvParser, CompanyIdZeroMatchesNothing)
+{
+    std::vector<uint8_t> v;
+    pushAd(v, 0xFF, { 0x00, 0x00, 0x01 });
+    EXPECT_FALSE(advertisesCompanyId(v.data(), static_cast<uint8_t>(v.size()), 0));
+}
+
+TEST(AccessoryAdvParser, CompanyIdNeedsBothBytes)
+{
+    // A one-byte manufacturer payload cannot hold a company ID; the byte after
+    // it belongs to the next structure and must not be read as its high half.
+    std::vector<uint8_t> v;
+    pushAd(v, 0xFF, { 0x4A });
+    pushAd(v, 0x01, { 0x04 });
+    EXPECT_FALSE(advertisesCompanyId(v.data(), static_cast<uint8_t>(v.size()), kShimano));
+}
+
+TEST(AccessoryAdvParser, CompanyIdIgnoresOtherAdTypes)
+{
+    std::vector<uint8_t> v;
+    pushAd(v, 0x16, { 0x4A, 0x04, 0x00 });   // Service Data, same bytes
+    EXPECT_FALSE(advertisesCompanyId(v.data(), static_cast<uint8_t>(v.size()), kShimano));
+}
+
+TEST(AccessoryAdvParser, CompanyIdHandlesMalformedAndEmptyInput)
+{
+    const uint8_t overrun[] = { 9, 0xFF, 0x4A, 0x04 };   // length past the end
+    EXPECT_FALSE(advertisesCompanyId(overrun, sizeof(overrun), kShimano));
+    EXPECT_FALSE(advertisesCompanyId(nullptr, 10, kShimano));
+    EXPECT_FALSE(advertisesCompanyId(kShimanoAdv.data(), 0, kShimano));
+}

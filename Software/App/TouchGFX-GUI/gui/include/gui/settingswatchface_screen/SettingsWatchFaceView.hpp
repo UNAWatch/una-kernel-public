@@ -27,6 +27,8 @@ public:
     void setDate(uint8_t m, uint8_t d, uint8_t wd);
     void setClockSettings(const WatchSettingsLocal::Clock &clock);
     void setBatteryLevel(uint8_t level);
+    void setHeartRate(uint32_t bpm);
+    void setFaceData(const FaceData &data);
 
     /**
      * @brief Say which app is drawing the face being previewed, 0 for the

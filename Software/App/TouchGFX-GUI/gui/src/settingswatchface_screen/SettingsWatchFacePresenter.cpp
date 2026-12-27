@@ -145,6 +145,8 @@ void SettingsWatchFacePresenter::updateFace()
     view.setClockSettings(model->getLocalSettings().clock);
     view.setMuteAlerts(model->getLocalSettings().alertMutedFlag);
     view.setBatteryLevel(model->batteryGetLevel());
+    view.setHeartRate(model->getHR());
+    view.setFaceData(model->getFaceData());
 
     uint8_t month;
     uint8_t day;
@@ -190,6 +192,16 @@ void SettingsWatchFacePresenter::onTime(uint8_t h, uint8_t m, uint8_t s)
 void SettingsWatchFacePresenter::onDate(uint8_t m, uint8_t d, uint8_t wd)
 {
     view.setDate(m, d, wd);
+}
+
+void SettingsWatchFacePresenter::onHeartRate(uint32_t live, uint32_t avg, uint32_t rhr)
+{
+    view.setHeartRate(live);
+}
+
+void SettingsWatchFacePresenter::onFaceData(const FaceData &data)
+{
+    view.setFaceData(data);
 }
 
 void SettingsWatchFacePresenter::onDailyHealth(uint32_t steps, uint32_t floors, uint32_t activityMinutes)

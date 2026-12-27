@@ -37,7 +37,10 @@ public:
 
     // Commands invoked by the view.
     void accessorySetMode(uint8_t mode);
-    void accessoryScanStart();
+    void saveStormAlert(bool on);
+    void saveSleepTime(bool on);
+    void accessoryScanStart(uint32_t kind);
+    void accessorySetEbike(bool on);
     void accessoryScanStop();
     void accessoryForget(uint8_t index);
     void accessoryRemember(const B2GEvent::AccessoryScanResult& dev);

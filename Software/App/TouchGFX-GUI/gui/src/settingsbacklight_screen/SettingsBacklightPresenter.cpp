@@ -19,6 +19,7 @@ void SettingsBacklightPresenter::activate()
     model->resetIdleTimer();
 
     view.setGesture(model->getLocalSettings().backlight.gesture);
+    view.setNightOnly(model->getLocalSettings().backlight.nightOnly);
     view.setTimeout(model->getLocalSettings().backlight.timeoutS);
     view.setSchedule(model->getLocalSettings().sleep.schedule);
 }
@@ -32,5 +33,12 @@ void SettingsBacklightPresenter::saveGesture(bool on)
 {
     WatchSettingsLocal sett = model->getLocalSettings();
     sett.backlight.gesture = on;
+    model->saveLocalSettings(sett);
+}
+
+void SettingsBacklightPresenter::saveNightOnly(bool on)
+{
+    WatchSettingsLocal sett = model->getLocalSettings();
+    sett.backlight.nightOnly = on;
     model->saveLocalSettings(sett);
 }

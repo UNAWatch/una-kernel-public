@@ -3,6 +3,7 @@
 
 #include <gui_generated/home_screen/HomeViewBase.hpp>
 #include <gui/home_screen/HomePresenter.hpp>
+#include <gui/containers/SleepCard.hpp>
 
 class HomeView : public HomeViewBase
 {
@@ -23,6 +24,9 @@ public:
     void setDate(uint8_t m, uint8_t d, uint8_t wd);
     void setClockSettings(const WatchSettingsLocal::Clock &clock);
     void setBatteryLevel(uint8_t level);
+    void setHeartRate(uint32_t bpm);
+    void setFaceData(const FaceData &data);
+    void setSleepCard(const B2GEvent::SleepCard &card, bool twelveHour);
 
     /**
      * @brief Say which app the watch wears as its face, 0 for the built-in one.
@@ -51,6 +55,8 @@ protected:
     uint32_t mPid = 0;
 
     AppSurfaceInfo mSurfaceInfo {};
+
+    SleepCard mSleepCard;       ///< Over whichever face is up
 };
 
 #endif // HOMEVIEW_HPP

@@ -1,7 +1,11 @@
 #include <gui/model/Model.hpp>
 #include <gui/model/ModelListener.hpp>
 #include <gui/common/FrontendApplication.hpp>
+#include <gui/common/BacklightLabels.hpp>
 #include <gui/topmenu_screen/TopMenuOrder.hpp>
+#include <texts/TextKeysAndLanguages.hpp>
+#include <touchgfx/Texts.hpp>
+#include <touchgfx/TypedText.hpp>
 #include <algorithm>
 
 #if !defined(SIMULATOR)
@@ -16,6 +20,7 @@
 #define LOG_MODULE_LEVEL    LOG_LEVEL_INFO
 #endif
 #include "gui/common/GuiLogger.hpp"
+#include "Components/Shared/GlanceListOrder.hpp"
 
 namespace {
 /**
@@ -30,6 +35,12 @@ namespace {
  * and the icon does not draw -- so leave headroom above the worst case.
  */
 constexpr uint32_t kDynamicBitmaps = 17;
+
+/// Texts already on the screen keep the old language until it is redrawn.
+void applyLanguage(WatchSettingsLocal::Language language)
+{
+    touchgfx::Texts::setLanguage(language == WatchSettingsLocal::LANGUAGE_GERMAN ? DE : GB);
+}
 } // namespace
 
 #if defined(SIMULATOR)
@@ -116,6 +127,7 @@ void Model::tick()
     decIdleTimer();
 
     bool received = false;
+    bool isReading = false;
     B2GEvent::Data data {};
     do {
         received = mBackend.receiveGuiEvent(data);
@@ -124,7 +136,13 @@ void Model::tick()
                 this->onDataEvent(event);
             }, data);
         }
-    } while (received && !mIsBooted); // Receive all events until fully booted
+        // Readings never change the screen, so those waiting together share
+        // one frame. Anything else may, and is the last of its tick.
+        isReading = std::holds_alternative<B2GEvent::Time>(data) ||
+                    std::holds_alternative<B2GEvent::HeartRate>(data) ||
+                    std::holds_alternative<B2GEvent::DailyHealth>(data) ||
+                    std::holds_alternative<B2GEvent::FaceReadings>(data);
+    } while (received && (!mIsBooted || isReading)); // Receive all events until fully booted
 
     // After the pump, so a confirmation arriving on the expiry tick still counts
     decPendingLaunchTimer();
@@ -886,6 +904,7 @@ const WatchSettingsLocal& Model::getLocalSettings()
 void Model::saveLocalSettings(const WatchSettingsLocal &sett)
 {
     mSettings.local = sett;
+    applyLanguage(sett.language);
     mBackend.sendEventToBackend(G2BEvent::SettingsLocal {mSettings.local});
 }
 
@@ -1673,6 +1692,7 @@ void Model::onDataEvent(const B2GEvent::SettingsLocal &evt)
     LOG_DEBUG("SettingsLocal\n");
     if (mSettings.local != evt.settings) {
         mSettings.local = evt.settings;
+        applyLanguage(mSettings.local.language);
         modelListener->onLocalSettings(mSettings.local);
     }
 }
@@ -1914,7 +1934,77 @@ void Model::onDataEvent(const B2GEvent::UserAppGlanceList &evt)
 {
     LOG_DEBUG("UserAppGlanceList [len = %u]\n", static_cast<unsigned>(evt.list ? evt.list->size() : 0));
     mLastGlanceList = evt.list;
-    modelListener->onAppGlanceList(evt.list);
+    modelListener->onAppGlanceList(getLastGlanceList());
+}
+
+App::GlanceListRef Model::getLastGlanceList()
+{
+    if (!getLocalSettings().sleepTime) {
+        return mLastGlanceList;
+    }
+
+    const size_t count = App::GlanceListOrder::Count(mLastGlanceList.get());
+    App::GlanceList::Builder list(static_cast<uint16_t>(count + 1));
+    if (!list.push(makeSleepGlance())) {
+        return mLastGlanceList;     // no memory: the apps' glances alone
+    }
+    for (size_t i = 0; i < count; ++i) {
+        list.push(mLastGlanceList->ref(i));
+    }
+    return list.publish();
+}
+
+App::GlanceEntryRef Model::makeSleepGlance()
+{
+    // Not one the kernel gives to an app.
+    constexpr uint32_t kPid = 0xFFFFFFFE;
+
+    char name[App::kNameLen] {};
+    touchgfx::Unicode::toUTF8(touchgfx::TypedText(T_TEXT_SLEEP_TIME).getText(), reinterpret_cast<uint8_t *>(name), sizeof(name));
+
+    App::GlanceEntry *entry = App::GlanceEntry::create(name, kPid, 3, nullptr);
+    if (entry == nullptr) {
+        return nullptr;
+    }
+
+    const bool known = mLastNight.asleepMin > 0;
+    const SleepNight night = mLastNight.rounded();
+
+    auto text = [entry](uint8_t i, uint16_t x, uint16_t y, uint16_t w, GlanceFont_t font, GlanceAlignH_t align,
+                        GlanceColor_t color, bool visible) -> GlanceText_t & {
+        GlanceControl_t &c = entry->ctrlsForFill()[i];
+        c = {};
+        c.id      = i;
+        c.valid   = true;
+        c.visible = visible;
+        c.type    = GLANCE_TYPE_TEXT;
+        c.payload.text.pos   = {x, y};
+        c.payload.text.size  = {w, 28};
+        c.payload.text.font  = font;
+        c.payload.text.align = align;
+        c.payload.text.color = color;
+        return c.payload.text;
+    };
+
+    snprintf(text(0, 0, 0, 240, GLANCE_FONT_POPPINS_SEMIBOLD_20, GLANCE_ALIGN_H_CENTER, GLANCE_COLOR_TEAL, true).str,
+             GLANCE_TEXT_SIZE, "%s", name);
+
+    GlanceText_t &asleep = text(1, known ? 26 : 0, 30, known ? 80 : 240, GLANCE_FONT_POPPINS_SEMIBOLD_20,
+            known ? GLANCE_ALIGN_H_LEFT : GLANCE_ALIGN_H_CENTER, GLANCE_COLOR_WHITE, true);
+    if (known) {
+        snprintf(asleep.str, GLANCE_TEXT_SIZE, "%u:%02u h", night.asleepMin / 60u, night.asleepMin % 60u);
+    } else {
+        snprintf(asleep.str, GLANCE_TEXT_SIZE, "--");
+    }
+
+    touchgfx::Unicode::UnicodeChar window[GLANCE_TEXT_SIZE] {};
+    Gui::Labels::formatWindow(window, GLANCE_TEXT_SIZE, night.startMin, night.endMin,
+            getLocalSettings().clock.format == WatchSettingsLocal::Clock::FMT_12H);
+    touchgfx::Unicode::toUTF8(window, reinterpret_cast<uint8_t *>(
+            text(2, 96, 31, 120, GLANCE_FONT_POPPINS_REGULAR_18, GLANCE_ALIGN_H_RIGHT, GLANCE_COLOR_GRAY, known).str),
+            GLANCE_TEXT_SIZE);
+
+    return App::GlanceEntryRef::adopt(entry);
 }
 
 
@@ -1967,6 +2057,41 @@ void Model::onDataEvent(const B2GEvent::HeartRate &evt)
         mDailyHealth.liveHeartRate = static_cast<uint32_t>(evt.heartRate);
         modelListener->onHeartRate(mDailyHealth.liveHeartRate, mDailyHealth.averageHeartRate, mDailyHealth.restingHeartRate);
     }
+}
+
+void Model::onDataEvent(const B2GEvent::FaceReadings &evt)
+{
+    if (!(mFaceData == evt.data)) {
+        mFaceData = evt.data;
+        modelListener->onFaceData(mFaceData);
+    }
+}
+
+void Model::onDataEvent(const B2GEvent::SleepCard &evt)
+{
+    mSleepCard = evt;
+    if (evt.show) {
+        mLastNight = evt.night;
+    }
+    modelListener->onSleepCard(mSleepCard);
+}
+
+void Model::onDataEvent(const B2GEvent::StormAlert &evt)
+{
+    (void) evt;
+
+    auto utf8 = [](TypedTextId id) {
+        char text[64] {};
+        touchgfx::Unicode::toUTF8(touchgfx::TypedText(id).getText(), reinterpret_cast<uint8_t *>(text), sizeof(text));
+        return std::string(text);
+    };
+
+    // An earlier warning would swallow this one, being the same notification.
+    onDataEvent(B2GEvent::PhoneNotificationRemove {StormWatch::kNotificationUid, false});
+    onDataEvent(B2GEvent::PhoneNotificationAdd {std::make_shared<PhoneNotification>(
+            getTimeMs(), PhoneNotification::Platform::IOS, StormWatch::kNotificationUid,
+            PhoneNotification::Category::UNSPECIFIED, getDateTime(),
+            utf8(T_TEXT_STORM_ALERT).c_str(), "", utf8(T_TEXT_PRESSURE_FALLING).c_str(), "", "", ""), true});
 }
 
 void Model::onDataEvent(const B2GEvent::Error &evt)
@@ -2047,10 +2172,16 @@ void Model::magCalCancel()
     mBackend.sendEventToBackend(G2BEvent::MagCalCancel{});
 }
 
-void Model::accessoryScanStart()
+void Model::accessoryScanStart(uint32_t kind)
 {
     clearAccessoryScanResults();
-    mBackend.sendEventToBackend(G2BEvent::AccessoryScanStart{});
+    mBackend.sendEventToBackend(G2BEvent::AccessoryScanStart{kind});
+}
+
+void Model::accessorySetEbike(bool on)
+{
+    mAccessoryConfig.ebikeOn = on;   // shown at once; the backend confirms
+    mBackend.sendEventToBackend(G2BEvent::AccessoryEbikeSet{on});
 }
 
 void Model::accessoryScanStop()

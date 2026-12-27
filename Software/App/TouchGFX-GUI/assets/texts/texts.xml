@@ -2,1230 +2,1815 @@
 <TextDatabase xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="texts.xsd" Version="4.26.1">
   <Languages>
     <Language Id="GB" />
+    <Language Id="DE" />
   </Languages>
   <Texts>
     <TextGroup Id="GroupTest">
       <Text Id="ResourceId4" Alignment="Left" TypographyId="Poppins_Medium_60">
         <Translation Language="GB">New Text</Translation>
+        <Translation Language="DE">New Text</Translation>
       </Text>
       <Text Id="Italic" Alignment="Left" TypographyId="Poppins_LightItalic_18">
         <Translation Language="GB">New Text</Translation>
+        <Translation Language="DE">New Text</Translation>
       </Text>
       <Text Id="MENU_BIG" Alignment="Left" TypographyId="Poppins_SemiBold_35">
         <Translation Language="GB">New Text</Translation>
+        <Translation Language="DE">New Text</Translation>
       </Text>
       <Text Id="MENU_TEXT" Alignment="Left" TypographyId="Poppins_SemiBold_40">
         <Translation Language="GB">New Text</Translation>
+        <Translation Language="DE">New Text</Translation>
       </Text>
     </TextGroup>
     <TextGroup Id="MenuTemplate">
       <Text Id="MENU_TITLE_TMP" Alignment="Center" TypographyId="Poppins_Italic_18">
         <Translation Language="GB" Alignment="Center">&lt;&gt;</Translation>
+        <Translation Language="DE" Alignment="Center">&lt;&gt;</Translation>
       </Text>
       <Text Id="MENU_TIP_TMP" Alignment="Center" TypographyId="Poppins_Italic_18">
         <Translation Language="GB" Alignment="Center">&lt;&gt;</Translation>
+        <Translation Language="DE" Alignment="Center">&lt;&gt;</Translation>
       </Text>
       <Text Id="MENU_INFO_TMP" Alignment="Center" TypographyId="Poppins_Italic_18">
         <Translation Language="GB" Alignment="Center">&lt;&gt;</Translation>
+        <Translation Language="DE" Alignment="Center">&lt;&gt;</Translation>
       </Text>
       <Text Id="MENU_ITEM_S_TMP" Alignment="Center" TypographyId="Poppins_SemiBold_30">
         <Translation Language="GB" Alignment="Center">&lt;&gt;</Translation>
+        <Translation Language="DE" Alignment="Center">&lt;&gt;</Translation>
       </Text>
       <Text Id="MENU_ITEM_S_25_TMP" Alignment="Center" TypographyId="Poppins_SemiBold_25">
         <Translation Language="GB" Alignment="Center">&lt;&gt;</Translation>
+        <Translation Language="DE" Alignment="Center">&lt;&gt;</Translation>
       </Text>
       <Text Id="MENU_ITEM_S_35_TMP" Alignment="Center" TypographyId="Poppins_SemiBold_35">
         <Translation Language="GB" Alignment="Center">&lt;&gt;</Translation>
+        <Translation Language="DE" Alignment="Center">&lt;&gt;</Translation>
       </Text>
       <Text Id="MENU_ITEM_N_TMP" Alignment="Center" TypographyId="Poppins_Medium_18">
         <Translation Language="GB" Alignment="Center">&lt;&gt;</Translation>
+        <Translation Language="DE" Alignment="Center">&lt;&gt;</Translation>
       </Text>
       <Text Id="MENU_ITEM_TRACKING_S_TMP" Alignment="Left" TypographyId="Poppins_SemiBold_30">
         <Translation Language="GB" Alignment="Left">&lt;&gt;</Translation>
+        <Translation Language="DE" Alignment="Left">&lt;&gt;</Translation>
       </Text>
       <Text Id="MENU_ITEM_TRACKING_N_TMP" Alignment="Left" TypographyId="Poppins_Medium_18">
         <Translation Language="GB" Alignment="Left">&lt;&gt;</Translation>
+        <Translation Language="DE" Alignment="Left">&lt;&gt;</Translation>
       </Text>
     </TextGroup>
     <TextGroup Id="Template">
+      <Text Id="TMP_MSPACE_64" Alignment="Center" TypographyId="MSPACE64">
+        <Translation Language="GB">&lt;&gt;</Translation>
+        <Translation Language="DE">&lt;&gt;</Translation>
+      </Text>
+      <Text Id="TMP_MSPACE_16" Alignment="Center" TypographyId="MSPACE16">
+        <Translation Language="GB">&lt;&gt;</Translation>
+        <Translation Language="DE">&lt;&gt;</Translation>
+      </Text>
+      <Text Id="TMP_MSPACE_24" Alignment="Center" TypographyId="MSPACE16">
+        <Translation Language="GB">&lt;&gt;</Translation>
+        <Translation Language="DE">&lt;&gt;</Translation>
+      </Text>
       <Text Id="TMP_MONTSERRAT_ITALIC_18" Alignment="Center" TypographyId="Montserrat_Italic_18">
         <Translation Language="GB">&lt;&gt;</Translation>
+        <Translation Language="DE">&lt;&gt;</Translation>
       </Text>
       <Text Id="TMP_MONTSERRAT_ITALIC_18_L" Alignment="Left" TypographyId="Montserrat_Italic_18">
         <Translation Language="GB">&lt;&gt;</Translation>
+        <Translation Language="DE">&lt;&gt;</Translation>
       </Text>
       <Text Id="TMP_MONTSERRAT_ITALIC_18_R" Alignment="Right" TypographyId="Montserrat_Italic_18">
         <Translation Language="GB">&lt;&gt;</Translation>
+        <Translation Language="DE">&lt;&gt;</Translation>
       </Text>
       <Text Id="TMP_MONTSERRAT_SEMIBOLD_18" Alignment="Center" TypographyId="Montserrat_SemiBold_18">
         <Translation Language="GB">&lt;&gt;</Translation>
+        <Translation Language="DE">&lt;&gt;</Translation>
       </Text>
       <Text Id="TMP_MONTSERRAT_SEMIBOLD_18_L" Alignment="Left" TypographyId="Montserrat_SemiBold_18">
         <Translation Language="GB">&lt;&gt;</Translation>
+        <Translation Language="DE">&lt;&gt;</Translation>
       </Text>
       <Text Id="TMP_MONTSERRAT_SEMIBOLD_18_R" Alignment="Right" TypographyId="Montserrat_SemiBold_18">
         <Translation Language="GB">&lt;&gt;</Translation>
+        <Translation Language="DE">&lt;&gt;</Translation>
       </Text>
       <Text Id="TMP_REGULAR_18" Alignment="Center" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">&lt;&gt;</Translation>
+        <Translation Language="DE">&lt;&gt;</Translation>
       </Text>
       <Text Id="TMP_REGULAR_18_L" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">&lt;&gt;</Translation>
+        <Translation Language="DE">&lt;&gt;</Translation>
       </Text>
       <Text Id="TMP_REGULAR_18_R" Alignment="Right" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">&lt;&gt;</Translation>
+        <Translation Language="DE">&lt;&gt;</Translation>
       </Text>
       <Text Id="TMP_ITALIC_18" Alignment="Center" TypographyId="Poppins_Italic_18">
         <Translation Language="GB">&lt;&gt;</Translation>
+        <Translation Language="DE">&lt;&gt;</Translation>
       </Text>
       <Text Id="TMP_ITALIC_18_L" Alignment="Left" TypographyId="Poppins_Italic_18">
         <Translation Language="GB">&lt;&gt;</Translation>
+        <Translation Language="DE">&lt;&gt;</Translation>
       </Text>
       <Text Id="TMP_ITALIC_18_R" Alignment="Right" TypographyId="Poppins_Italic_18">
         <Translation Language="GB">&lt;&gt;</Translation>
+        <Translation Language="DE">&lt;&gt;</Translation>
       </Text>
       <Text Id="TMP_ITALIC_20" Alignment="Center" TypographyId="Poppins_Italic_20">
         <Translation Language="GB">&lt;&gt;</Translation>
+        <Translation Language="DE">&lt;&gt;</Translation>
       </Text>
       <Text Id="TMP_ITALIC_20_L" Alignment="Left" TypographyId="Poppins_Italic_20">
         <Translation Language="GB">&lt;&gt;</Translation>
+        <Translation Language="DE">&lt;&gt;</Translation>
       </Text>
       <Text Id="TMP_ITALIC_20_R" Alignment="Right" TypographyId="Poppins_Italic_20">
         <Translation Language="GB">&lt;&gt;</Translation>
+        <Translation Language="DE">&lt;&gt;</Translation>
       </Text>
       <Text Id="TMP_MEDIUM_10" Alignment="Center" TypographyId="Poppins_Medium_10">
         <Translation Language="GB">&lt;&gt;&#10;</Translation>
+        <Translation Language="DE">&lt;&gt;&#10;</Translation>
       </Text>
       <Text Id="TMP_MEDIUM_10_L" Alignment="Left" TypographyId="Poppins_Medium_10">
         <Translation Language="GB">&lt;&gt;&#10;</Translation>
+        <Translation Language="DE">&lt;&gt;&#10;</Translation>
       </Text>
       <Text Id="TMP_MEDIUM_10_R" Alignment="Right" TypographyId="Poppins_Medium_10">
         <Translation Language="GB">&lt;&gt;&#10;</Translation>
+        <Translation Language="DE">&lt;&gt;&#10;</Translation>
       </Text>
       <Text Id="TMP_MEDIUM_18" Alignment="Center" TypographyId="Poppins_Medium_18">
         <Translation Language="GB">&lt;&gt;&#10;</Translation>
+        <Translation Language="DE">&lt;&gt;&#10;</Translation>
       </Text>
       <Text Id="TMP_MEDIUM_18_L" Alignment="Left" TypographyId="Poppins_Medium_18">
         <Translation Language="GB">&lt;&gt;&#10;</Translation>
+        <Translation Language="DE">&lt;&gt;&#10;</Translation>
       </Text>
       <Text Id="TMP_MEDIUM_18_R" Alignment="Right" TypographyId="Poppins_Medium_18">
         <Translation Language="GB">&lt;&gt;&#10;</Translation>
+        <Translation Language="DE">&lt;&gt;&#10;</Translation>
       </Text>
       <Text Id="TMP_MEDIUM_25" Alignment="Center" TypographyId="Poppins_Medium_25">
         <Translation Language="GB">&lt;&gt;</Translation>
+        <Translation Language="DE">&lt;&gt;</Translation>
       </Text>
       <Text Id="TMP_MEDIUM_25_L" Alignment="Left" TypographyId="Poppins_Medium_25">
         <Translation Language="GB">&lt;&gt;</Translation>
+        <Translation Language="DE">&lt;&gt;</Translation>
       </Text>
       <Text Id="TMP_MEDIUM_25_R" Alignment="Right" TypographyId="Poppins_Medium_25">
         <Translation Language="GB">&lt;&gt;</Translation>
+        <Translation Language="DE">&lt;&gt;</Translation>
       </Text>
       <Text Id="TMP_MEDIUM_50" Alignment="Center" TypographyId="Poppins_Medium_50">
         <Translation Language="GB">&lt;&gt;</Translation>
+        <Translation Language="DE">&lt;&gt;</Translation>
       </Text>
       <Text Id="TMP_SEMIBOLD_18" Alignment="Center" TypographyId="Poppins_SemiBold_18">
         <Translation Language="GB">&lt;&gt;</Translation>
+        <Translation Language="DE">&lt;&gt;</Translation>
       </Text>
       <Text Id="TMP_SEMIBOLD_18_L" Alignment="Left" TypographyId="Poppins_SemiBold_18">
         <Translation Language="GB">&lt;&gt;</Translation>
+        <Translation Language="DE">&lt;&gt;</Translation>
       </Text>
       <Text Id="TMP_SEMIBOLD_18_R" Alignment="Right" TypographyId="Poppins_SemiBold_18">
         <Translation Language="GB">&lt;&gt;</Translation>
+        <Translation Language="DE">&lt;&gt;</Translation>
       </Text>
       <Text Id="TMP_SEMIBOLD_20" Alignment="Center" TypographyId="Poppins_SemiBold_20">
         <Translation Language="GB">&lt;&gt;</Translation>
+        <Translation Language="DE">&lt;&gt;</Translation>
       </Text>
       <Text Id="TMP_SEMIBOLD_20_L" Alignment="Left" TypographyId="Poppins_SemiBold_20">
         <Translation Language="GB">&lt;&gt;</Translation>
+        <Translation Language="DE">&lt;&gt;</Translation>
       </Text>
       <Text Id="TMP_SEMIBOLD_20_R" Alignment="Right" TypographyId="Poppins_SemiBold_20">
         <Translation Language="GB">&lt;&gt;</Translation>
+        <Translation Language="DE">&lt;&gt;</Translation>
       </Text>
       <Text Id="TMP_SEMIBOLD_22" Alignment="Center" TypographyId="Poppins_SemiBold_22">
         <Translation Language="GB">&lt;&gt;</Translation>
+        <Translation Language="DE">&lt;&gt;</Translation>
       </Text>
       <Text Id="TMP_SEMIBOLD_22_L" Alignment="Left" TypographyId="Poppins_SemiBold_22">
         <Translation Language="GB">&lt;&gt;</Translation>
+        <Translation Language="DE">&lt;&gt;</Translation>
       </Text>
       <Text Id="TMP_SEMIBOLD_22_R" Alignment="Right" TypographyId="Poppins_SemiBold_22">
         <Translation Language="GB">&lt;&gt;</Translation>
+        <Translation Language="DE">&lt;&gt;</Translation>
       </Text>
       <Text Id="TMP_SEMIBOLD_25" Alignment="Center" TypographyId="Poppins_SemiBold_25">
         <Translation Language="GB">&lt;&gt;</Translation>
+        <Translation Language="DE">&lt;&gt;</Translation>
       </Text>
       <Text Id="TMP_SEMIBOLD_25_L" Alignment="Left" TypographyId="Poppins_SemiBold_25">
         <Translation Language="GB">&lt;&gt;</Translation>
+        <Translation Language="DE">&lt;&gt;</Translation>
       </Text>
       <Text Id="TMP_SEMIBOLD_25_R" Alignment="Right" TypographyId="Poppins_SemiBold_25">
         <Translation Language="GB">&lt;&gt;</Translation>
+        <Translation Language="DE">&lt;&gt;</Translation>
       </Text>
       <Text Id="TMP_SEMIBOLD_26" Alignment="Center" TypographyId="Poppins_SemiBold_26">
         <Translation Language="GB">&lt;&gt;</Translation>
+        <Translation Language="DE">&lt;&gt;</Translation>
       </Text>
       <Text Id="TMP_SEMIBOLD_26_L" Alignment="Left" TypographyId="Poppins_SemiBold_26">
         <Translation Language="GB">&lt;&gt;</Translation>
+        <Translation Language="DE">&lt;&gt;</Translation>
       </Text>
       <Text Id="TMP_SEMIBOLD_26_R" Alignment="Right" TypographyId="Poppins_SemiBold_26">
         <Translation Language="GB">&lt;&gt;</Translation>
+        <Translation Language="DE">&lt;&gt;</Translation>
       </Text>
       <Text Id="TMP_SEMIBOLD_27" Alignment="Center" TypographyId="Poppins_SemiBold_27">
         <Translation Language="GB">&lt;&gt;</Translation>
+        <Translation Language="DE">&lt;&gt;</Translation>
       </Text>
       <Text Id="TMP_SEMIBOLD_27_L" Alignment="Left" TypographyId="Poppins_SemiBold_27">
         <Translation Language="GB">&lt;&gt;</Translation>
+        <Translation Language="DE">&lt;&gt;</Translation>
       </Text>
       <Text Id="TMP_SEMIBOLD_27_R" Alignment="Right" TypographyId="Poppins_SemiBold_27">
         <Translation Language="GB">&lt;&gt;</Translation>
+        <Translation Language="DE">&lt;&gt;</Translation>
       </Text>
       <Text Id="TMP_SEMIBOLD_30" Alignment="Center" TypographyId="Poppins_SemiBold_30">
         <Translation Language="GB">&lt;&gt;</Translation>
+        <Translation Language="DE">&lt;&gt;</Translation>
       </Text>
       <Text Id="TMP_SEMIBOLD_30_L" Alignment="Left" TypographyId="Poppins_SemiBold_30">
         <Translation Language="GB">&lt;&gt;</Translation>
+        <Translation Language="DE">&lt;&gt;</Translation>
       </Text>
       <Text Id="TMP_SEMIBOLD_30_R" Alignment="Right" TypographyId="Poppins_SemiBold_30">
         <Translation Language="GB">&lt;&gt;</Translation>
+        <Translation Language="DE">&lt;&gt;</Translation>
       </Text>
       <Text Id="TMP_SEMIBOLD_35" Alignment="Center" TypographyId="Poppins_SemiBold_35">
         <Translation Language="GB">&lt;&gt;</Translation>
+        <Translation Language="DE">&lt;&gt;</Translation>
       </Text>
       <Text Id="TMP_SEMIBOLD_35_R" Alignment="Right" TypographyId="Poppins_SemiBold_35">
         <Translation Language="GB">&lt;&gt;</Translation>
+        <Translation Language="DE">&lt;&gt;</Translation>
       </Text>
       <Text Id="TMP_SEMIBOLD_35_L" Alignment="Left" TypographyId="Poppins_SemiBold_35">
         <Translation Language="GB">&lt;&gt;</Translation>
+        <Translation Language="DE">&lt;&gt;</Translation>
       </Text>
       <Text Id="TMP_SEMIBOLD_40" Alignment="Center" TypographyId="Poppins_SemiBold_40">
         <Translation Language="GB">&lt;&gt;</Translation>
+        <Translation Language="DE">&lt;&gt;</Translation>
       </Text>
       <Text Id="TMP_SEMIBOLD_40_R" Alignment="Right" TypographyId="Poppins_SemiBold_40">
         <Translation Language="GB">&lt;&gt;</Translation>
+        <Translation Language="DE">&lt;&gt;</Translation>
       </Text>
       <Text Id="TMP_SEMIBOLD_60" Alignment="Center" TypographyId="Poppins_NonTabular_SemiBold_60">
         <Translation Language="GB">&lt;&gt;</Translation>
+        <Translation Language="DE">&lt;&gt;</Translation>
       </Text>
       <Text Id="TMP_SEMIBOLD_60_L" Alignment="Left" TypographyId="Poppins_SemiBold_60">
         <Translation Language="GB">&lt;&gt;</Translation>
+        <Translation Language="DE">&lt;&gt;</Translation>
       </Text>
       <Text Id="TMP_SEMIBOLD_60_R" Alignment="Right" TypographyId="Poppins_SemiBold_60">
         <Translation Language="GB">&lt;&gt;</Translation>
+        <Translation Language="DE">&lt;&gt;</Translation>
       </Text>
       <Text Id="TMP_LIGHT_60" Alignment="Center" TypographyId="Poppins_Light_60">
         <Translation Language="GB">&lt;&gt;</Translation>
+        <Translation Language="DE">&lt;&gt;</Translation>
       </Text>
       <Text Id="TMP_LIGHT_60_L" Alignment="Left" TypographyId="Poppins_Light_60">
         <Translation Language="GB">&lt;&gt;</Translation>
+        <Translation Language="DE">&lt;&gt;</Translation>
       </Text>
       <Text Id="TMP_LIGHT_60_R" Alignment="Right" TypographyId="Poppins_Light_60">
         <Translation Language="GB">&lt;&gt;</Translation>
+        <Translation Language="DE">&lt;&gt;</Translation>
       </Text>
     </TextGroup>
     <TextGroup Id="Text">
+      <Text Id="CWT_BATTERY_PERCENT" Alignment="Center" TypographyId="MSPACE16">
+        <Translation Language="GB">&lt;&gt;</Translation>
+        <Translation Language="DE">&lt;&gt;</Translation>
+      </Text>
       <Text Id="TEXT_SECONDS" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Seconds</Translation>
+        <Translation Language="DE">Seconds</Translation>
       </Text>
       <Text Id="TEXT_12_HR" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">12 hr</Translation>
+        <Translation Language="DE">12 Std.</Translation>
       </Text>
       <Text Id="TEXT_24_HR" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">24 hr</Translation>
+        <Translation Language="DE">24 Std.</Translation>
       </Text>
       <Text Id="TEXT_FORMAT" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Format</Translation>
+        <Translation Language="DE">Format</Translation>
       </Text>
       <Text Id="TEXT_FORMAT_UC" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">FORMAT</Translation>
+        <Translation Language="DE">FORMAT</Translation>
       </Text>
       <Text Id="TEXT_CLOCK" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Clock</Translation>
+        <Translation Language="DE">Uhrzeit</Translation>
       </Text>
       <Text Id="TEXT_CLOCK_UP" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">CLOCK</Translation>
+        <Translation Language="DE">UHRZEIT</Translation>
       </Text>
       <Text Id="TEXT_BACKLIGHT" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Backlight</Translation>
+        <Translation Language="DE">Beleuchtung</Translation>
       </Text>
       <Text Id="TEXT_BACKLIGHT_UC" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">BACKLIGHT</Translation>
+        <Translation Language="DE">LICHT</Translation>
       </Text>
       <Text Id="TEXT_TIMEOUT" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Timeout</Translation>
+        <Translation Language="DE">Dauer</Translation>
       </Text>
       <Text Id="TEXT_TIMEOUT_UC" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">TIMEOUT</Translation>
+        <Translation Language="DE">DAUER</Translation>
       </Text>
       <Text Id="TEXT_5_SEC" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">5 sec</Translation>
+        <Translation Language="DE">5 Sek.</Translation>
       </Text>
       <Text Id="TEXT_10_SEC" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">10 sec</Translation>
+        <Translation Language="DE">10 Sek.</Translation>
       </Text>
       <Text Id="TEXT_15_SEC" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">15 sec</Translation>
+        <Translation Language="DE">15 Sek.</Translation>
       </Text>
       <Text Id="TEXT_SLEEP_MODE" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Sleep Mode</Translation>
+        <Translation Language="DE">Schlafen</Translation>
       </Text>
       <Text Id="TEXT_SLEEP_MODE_UC" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">SLEEP MODE</Translation>
+        <Translation Language="DE">SCHLAFEN</Translation>
       </Text>
       <Text Id="TEXT_SCHEDULE" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Schedule</Translation>
+        <Translation Language="DE">Zeitplan</Translation>
       </Text>
       <Text Id="TEXT_GESTURE" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Gesture</Translation>
+        <Translation Language="DE">Geste</Translation>
+      </Text>
+      <Text Id="TEXT_NIGHT_ONLY" Alignment="Left" TypographyId="Poppins_Regular_18">
+        <Translation Language="GB">Night Only</Translation>
+        <Translation Language="DE">Nur nachts</Translation>
       </Text>
       <Text Id="TEXT_SLEEP_ON" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Sleep On</Translation>
+        <Translation Language="DE">Schlaf an</Translation>
       </Text>
       <Text Id="TEXT_SLEEP_OFF" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Sleep Off</Translation>
+        <Translation Language="DE">Schlaf aus</Translation>
       </Text>
       <Text Id="TEXT_APPLY_TO" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Apply to</Translation>
+        <Translation Language="DE">Apply to</Translation>
       </Text>
       <Text Id="TEXT_APPLY_TO_UC" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">APPLY TO</Translation>
+        <Translation Language="DE">GILT FÜR</Translation>
       </Text>
       <Text Id="TEXT_THIS_DAY" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">This Day</Translation>
+        <Translation Language="DE">Dieser Tag</Translation>
       </Text>
       <Text Id="TEXT_ALL_DAYS" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">All Days</Translation>
+        <Translation Language="DE">Alle Tage</Translation>
       </Text>
       <Text Id="TEXT_START_HOURS" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Start hours</Translation>
+        <Translation Language="DE">Start Std.</Translation>
       </Text>
       <Text Id="TEXT_START_MIN" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Start min.</Translation>
+        <Translation Language="DE">Start Min.</Translation>
       </Text>
       <Text Id="TEXT_START_AM_PM" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Start AM/PM</Translation>
+        <Translation Language="DE">Start AM/PM</Translation>
       </Text>
       <Text Id="TEXT_END_HOURS" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">End hours</Translation>
+        <Translation Language="DE">Ende Std.</Translation>
       </Text>
       <Text Id="TEXT_END_MIN" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">End min.</Translation>
+        <Translation Language="DE">Ende Min.</Translation>
       </Text>
       <Text Id="TEXT_END_AM_PM" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">End AM/PM</Translation>
+        <Translation Language="DE">Ende AM/PM</Translation>
       </Text>
       <Text Id="TEXT_TIME_FORMAT" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Time Format</Translation>
+        <Translation Language="DE">Zeitformat</Translation>
       </Text>
       <Text Id="TEXT_DATE_FORMAT" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Date Format</Translation>
+        <Translation Language="DE">Datum</Translation>
       </Text>
       <Text Id="TEXT_TIME_ZONE" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Time Zone</Translation>
+        <Translation Language="DE">Zeitzone</Translation>
       </Text>
       <Text Id="TEXT_TIME_ZONE_UC" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">TIME ZONE</Translation>
+        <Translation Language="DE">ZEITZONE</Translation>
       </Text>
       <Text Id="TEXT_AUTO" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Auto</Translation>
+        <Translation Language="DE">Auto</Translation>
       </Text>
       <Text Id="TEXT_DD_MM" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">DD/MM</Translation>
+        <Translation Language="DE">TT/MM</Translation>
       </Text>
       <Text Id="TEXT_MM_DD" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">MM/DD</Translation>
+        <Translation Language="DE">MM/TT</Translation>
       </Text>
       <Text Id="TEXT_ERROR_TAG_UNKNOWN" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Unknown</Translation>
+        <Translation Language="DE">Unbekannt</Translation>
       </Text>
       <Text Id="TEXT_ERROR_TITLE_UNKNOWN" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Check&#10;USB port and&#10;cable</Translation>
+        <Translation Language="DE">USB-Anschluss&#10;und Kabel&#10;prüfen</Translation>
       </Text>
       <Text Id="TEXT_ERROR_TAG_SYS_VOLTAGE" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Voltage</Translation>
+        <Translation Language="DE">Spannung</Translation>
       </Text>
       <Text Id="TEXT_ERROR_TITLE_SYS_VOLTAGE" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Check the&#10;charger</Translation>
+        <Translation Language="DE">Ladegerät&#10;prüfen</Translation>
       </Text>
       <Text Id="TEXT_ERROR_TAG_CABLE_CONN" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Bad contact</Translation>
+        <Translation Language="DE">Kontaktfehler</Translation>
       </Text>
       <Text Id="TEXT_ERROR_TITLE_CABLE_CONN" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Check the&#10;USB cable</Translation>
+        <Translation Language="DE">USB-Kabel&#10;prüfen</Translation>
       </Text>
       <Text Id="TEXT_ERROR_TAG_USB_PROTECTION" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">USB fault</Translation>
+        <Translation Language="DE">USB-Fehler</Translation>
       </Text>
       <Text Id="TEXT_ERROR_TITLE_USB_PROTECTION" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Disconnect&#10;the USB cable</Translation>
+        <Translation Language="DE">USB-Kabel&#10;abziehen</Translation>
       </Text>
       <Text Id="TEXT_ERROR_TAG_TEMP_SHUTDOWN" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Shutdown</Translation>
+        <Translation Language="DE">Abschaltung</Translation>
       </Text>
       <Text Id="TEXT_ERROR_TITLE_TEMP_SHUTDOWN" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Watch is&#10;overheated.&#10;Turning Off</Translation>
+        <Translation Language="DE">Uhr ist&#10;überhitzt.&#10;Schaltet aus</Translation>
       </Text>
       <Text Id="TEXT_ERROR_TAG_TEMP_CRITICAL" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Overheat</Translation>
+        <Translation Language="DE">Überhitzung</Translation>
       </Text>
       <Text Id="TEXT_ERROR_TITLE_TEMP_CRITICAL" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Watch is&#10;overheating.&#10;Disconnect Now</Translation>
+        <Translation Language="DE">Uhr überhitzt.&#10;Jetzt vom&#10;Kabel trennen</Translation>
       </Text>
       <Text Id="TEXT_ERROR_TAG_TEMP_CABLE" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Cable hot</Translation>
+        <Translation Language="DE">Kabel heiß</Translation>
       </Text>
       <Text Id="TEXT_APP_START_FAILED_MEMORY" Alignment="Center" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Not enough memory&#10;to start this app</Translation>
+        <Translation Language="DE">Zu wenig Speicher&#10;für diese App</Translation>
       </Text>
       <Text Id="TEXT_APP_START_FAILED_GENERIC" Alignment="Center" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Could not start&#10;this app</Translation>
+        <Translation Language="DE">App konnte nicht&#10;gestartet werden</Translation>
       </Text>
       <Text Id="TEXT_ERROR_TITLE_TEMP_CABLE" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">USB cable&#10;overheating.&#10;Disconnect Now</Translation>
+        <Translation Language="DE">USB-Kabel&#10;überhitzt.&#10;Jetzt trennen</Translation>
       </Text>
       <Text Id="TEXT_ERROR_TAG_TEMP_AMBIENT" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Overheat</Translation>
+        <Translation Language="DE">Überhitzung</Translation>
       </Text>
       <Text Id="TEXT_ERROR_TITLE_TEMP_AMBIENT" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Ambient&#10;temp too high&#10;to charge</Translation>
+        <Translation Language="DE">Umgebung zu&#10;warm zum&#10;Laden</Translation>
       </Text>
       <Text Id="TEXT_BLE_FCC_TEST" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">BLE FCC Test</Translation>
+        <Translation Language="DE">BLE FCC Test</Translation>
       </Text>
       <Text Id="TEXT_NO_SAVED_ACTIVITIES" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">No saved activities</Translation>
+        <Translation Language="DE">Keine Aktivitäten</Translation>
       </Text>
       <Text Id="TEXT_NO_ACTIVITY" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">No activity</Translation>
+        <Translation Language="DE">Keine Aktivität</Translation>
       </Text>
       <Text Id="TEXT_FLOORS" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Floors</Translation>
+        <Translation Language="DE">Floors</Translation>
       </Text>
       <Text Id="TEXT_LAST_ACTIVITY" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Last Activity</Translation>
+        <Translation Language="DE">Letzte Aktivität</Translation>
       </Text>
       <Text Id="TEXT_AVG_SLASH_R_HR" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">AVG / R HR</Translation>
+        <Translation Language="DE">AVG / R HR</Translation>
       </Text>
       <Text Id="TEXT_CALCULATING_3DOTS" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Calculating...</Translation>
+        <Translation Language="DE">Calculating...</Translation>
       </Text>
       <Text Id="TEXT_ACTIVE_CALL" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Active Call</Translation>
+        <Translation Language="DE">Aktiver Anruf</Translation>
       </Text>
       <Text Id="TEXT_MISSED_CALL" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Missed Call</Translation>
+        <Translation Language="DE">Verpasster Anruf</Translation>
       </Text>
       <Text Id="TEXT_INCOMING_CALL" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Incoming Call</Translation>
+        <Translation Language="DE">Eingehender Anruf</Translation>
       </Text>
       <Text Id="TEXT_END_CALL" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">End Call</Translation>
+        <Translation Language="DE">Auflegen</Translation>
       </Text>
       <Text Id="TEXT_MUTE" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Mute</Translation>
+        <Translation Language="DE">Stumm</Translation>
       </Text>
       <Text Id="TEXT_DECLINE" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Decline</Translation>
+        <Translation Language="DE">Ablehnen</Translation>
       </Text>
       <Text Id="TEXT_ANSWER" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Answer</Translation>
+        <Translation Language="DE">Abheben</Translation>
       </Text>
       <Text Id="TEXT_SCAN_TO_BR_DOWNLOAD_APP" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Scan to&#10;download app</Translation>
+        <Translation Language="DE">Scannen für&#10;App-Download</Translation>
       </Text>
       <Text Id="TEXT_PAIRING_CANCEL" Alignment="Center" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">&#10;Are you sure&#10;you want to skip&#10;PAIRING? &#10;&#10;&#10;You can pair the&#10;device through&#10;settings later.</Translation>
+        <Translation Language="DE">&#10;Möchtest du die&#10;KOPPLUNG wirklich&#10;überspringen?&#10;&#10;&#10;Du kannst sie in den&#10;Einstellungen&#10;nachholen.</Translation>
       </Text>
       <Text Id="TEXT_PAIRING_INFO_YELLOW" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">TOP RIGHT</Translation>
+        <Translation Language="DE">OBERE</Translation>
       </Text>
       <Text Id="TEXT_PAIRING_INFO_WHITE" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Follow the steps on&#10;your phone and click&#10;the                    button&#10;when you are told </Translation>
+        <Translation Language="DE">Folge den Schritten&#10;am Telefon, drücke&#10;die                rechte&#10;Taste nach Anweisung</Translation>
       </Text>
       <Text Id="TEXT_SELECT_FROM" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Select from&#10;the list on your&#10;phone</Translation>
+        <Translation Language="DE">In der Liste&#10;am Telefon&#10;auswählen</Translation>
       </Text>
       <Text Id="TEXT_WATCH_ID" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Watch ID</Translation>
+        <Translation Language="DE">Uhr-ID</Translation>
       </Text>
       <Text Id="TEXT_NO_APPS" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">No Apps</Translation>
+        <Translation Language="DE">Keine Apps</Translation>
       </Text>
       <Text Id="TEXT_SUN" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Sun</Translation>
+        <Translation Language="DE">So</Translation>
       </Text>
       <Text Id="TEXT_SAT" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Sat</Translation>
+        <Translation Language="DE">Sa</Translation>
       </Text>
       <Text Id="TEXT_FRI" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Fri</Translation>
+        <Translation Language="DE">Fr</Translation>
       </Text>
       <Text Id="TEXT_THU" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Thu</Translation>
+        <Translation Language="DE">Do</Translation>
       </Text>
       <Text Id="TEXT_WED" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Wed</Translation>
+        <Translation Language="DE">Mi</Translation>
       </Text>
       <Text Id="TEXT_TUE" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Tue</Translation>
+        <Translation Language="DE">Di</Translation>
       </Text>
       <Text Id="TEXT_MON" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Mon</Translation>
+        <Translation Language="DE">Mo</Translation>
       </Text>
       <Text Id="TEXT_DEC" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Dec</Translation>
+        <Translation Language="DE">Dez</Translation>
       </Text>
       <Text Id="TEXT_NOV" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Nov</Translation>
+        <Translation Language="DE">Nov</Translation>
       </Text>
       <Text Id="TEXT_OCT" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Oct</Translation>
+        <Translation Language="DE">Okt</Translation>
       </Text>
       <Text Id="TEXT_SEP" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Sep</Translation>
+        <Translation Language="DE">Sep</Translation>
       </Text>
       <Text Id="TEXT_AUG" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Aug</Translation>
+        <Translation Language="DE">Aug</Translation>
       </Text>
       <Text Id="TEXT_JUL" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Jul</Translation>
+        <Translation Language="DE">Jul</Translation>
       </Text>
       <Text Id="TEXT_JUN" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Jun</Translation>
+        <Translation Language="DE">Jun</Translation>
       </Text>
       <Text Id="TEXT_MAY" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">May</Translation>
+        <Translation Language="DE">Mai</Translation>
       </Text>
       <Text Id="TEXT_APR" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Apr</Translation>
+        <Translation Language="DE">Apr</Translation>
       </Text>
       <Text Id="TEXT_MAR" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Mar</Translation>
+        <Translation Language="DE">Mär</Translation>
       </Text>
       <Text Id="TEXT_FEB" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Feb</Translation>
+        <Translation Language="DE">Feb</Translation>
       </Text>
       <Text Id="TEXT_JAN" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Jan</Translation>
+        <Translation Language="DE">Jan</Translation>
       </Text>
       <Text Id="TEXT_AM" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">AM</Translation>
+        <Translation Language="DE">AM</Translation>
       </Text>
       <Text Id="TEXT_PM" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">PM</Translation>
+        <Translation Language="DE">PM</Translation>
       </Text>
       <Text Id="TEXT_STEPS_UC" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">STEPS</Translation>
+        <Translation Language="DE">STEPS</Translation>
       </Text>
       <Text Id="TEXT_KCAL" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Kcal</Translation>
+        <Translation Language="DE">Kcal</Translation>
       </Text>
       <Text Id="TEXT_CALORIES" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Calories</Translation>
+        <Translation Language="DE">Calories</Translation>
       </Text>
       <Text Id="TEXT_CALORIES_UC" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">CALORIES</Translation>
+        <Translation Language="DE">CALORIES</Translation>
       </Text>
       <Text Id="TEXT_AVG_DOT_PACE" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Avg. Pace</Translation>
+        <Translation Language="DE">Avg. Pace</Translation>
       </Text>
       <Text Id="TEXT_ELEVATION_UC" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">ELEVATION</Translation>
+        <Translation Language="DE">ELEVATION</Translation>
       </Text>
       <Text Id="TEXT_AVG_DOT_SPEED_UC" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">AVG. SPEED</Translation>
+        <Translation Language="DE">AVG. SPEED</Translation>
       </Text>
       <Text Id="TEXT_AVG_SPEED_UC" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">AVG SPEED</Translation>
+        <Translation Language="DE">AVG SPEED</Translation>
       </Text>
       <Text Id="TEXT_LAP_SPEED" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Lap Speed</Translation>
+        <Translation Language="DE">Lap Speed</Translation>
       </Text>
       <Text Id="TEXT_ACTIVITY_MIN_DOT" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Activity Min.</Translation>
+        <Translation Language="DE">Activity Min.</Translation>
       </Text>
       <Text Id="TEXT_ACTIVITY_MINUTES" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Activity Minutes</Translation>
+        <Translation Language="DE">Activity Minutes</Translation>
       </Text>
       <Text Id="TEXT_STEPS" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Steps</Translation>
+        <Translation Language="DE">Steps</Translation>
       </Text>
       <Text Id="TEXT_ITEMS_UC" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">ITEMS</Translation>
+        <Translation Language="DE">ITEMS</Translation>
       </Text>
       <Text Id="TEXT_AVG_HR" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">AVG HR</Translation>
+        <Translation Language="DE">AVG HR</Translation>
       </Text>
       <Text Id="TEXT_LIVE_HR" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Live HR</Translation>
+        <Translation Language="DE">Live HR</Translation>
       </Text>
       <Text Id="TEXT_LAP_DISTANCE" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Lap Distance</Translation>
+        <Translation Language="DE">Lap Distance</Translation>
       </Text>
       <Text Id="TEXT_MAX_HR_UC" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">MAX HR</Translation>
+        <Translation Language="DE">MAX HR</Translation>
       </Text>
       <Text Id="TEXT_PERCENT" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">%</Translation>
+        <Translation Language="DE">%</Translation>
       </Text>
       <Text Id="TEXT_AVG_PACE_UC" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">AVG PACE</Translation>
+        <Translation Language="DE">AVG PACE</Translation>
       </Text>
       <Text Id="TEXT_ACTIVITY_UPLOADED" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Activity has&#10;been uploaded</Translation>
+        <Translation Language="DE">Activity has&#10;been uploaded</Translation>
       </Text>
       <Text Id="TEXT_ACTIVITY_DELETED" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Activity has&#10;been deleted</Translation>
+        <Translation Language="DE">Activity has&#10;been deleted</Translation>
       </Text>
       <Text Id="TEXT_ELEVATION" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Elevation</Translation>
+        <Translation Language="DE">Elevation</Translation>
       </Text>
       <Text Id="TEXT_DO_YOU_WANT_ACTIVITY" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Do you want&#10;to discard&#10;the activity?</Translation>
+        <Translation Language="DE">Do you want&#10;to discard&#10;the activity?</Translation>
       </Text>
       <Text Id="TEXT_AVG_DOT_HR" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">AVG. HR</Translation>
+        <Translation Language="DE">AVG. HR</Translation>
       </Text>
       <Text Id="TEXT_AVG_DOT_PACE_UC" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">AVG. PACE</Translation>
+        <Translation Language="DE">AVG. PACE</Translation>
       </Text>
       <Text Id="TEXT_DISCARD" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Discard</Translation>
+        <Translation Language="DE">Discard</Translation>
       </Text>
       <Text Id="TEXT_HR_UC" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">HR</Translation>
+        <Translation Language="DE">HR</Translation>
       </Text>
       <Text Id="TEXT_DISCARTED" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Discarded</Translation>
+        <Translation Language="DE">Discarded</Translation>
       </Text>
       <Text Id="TEXT_RESUME" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Resume</Translation>
+        <Translation Language="DE">Resume</Translation>
       </Text>
       <Text Id="TEXT_AVG_DOT_SPEED" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Avg. Speed</Translation>
+        <Translation Language="DE">Avg. Speed</Translation>
       </Text>
       <Text Id="TEXT_SPEED" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Speed</Translation>
+        <Translation Language="DE">Speed</Translation>
       </Text>
       <Text Id="TEXT_TIMER_UC" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">TIMER</Translation>
+        <Translation Language="DE">TIMER</Translation>
       </Text>
       <Text Id="TEXT_LAP" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Lap</Translation>
+        <Translation Language="DE">Lap</Translation>
       </Text>
       <Text Id="TEXT_DAY_TIME" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Day Time</Translation>
+        <Translation Language="DE">Day Time</Translation>
       </Text>
       <Text Id="TEXT_LAP_TIME" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Lap Time</Translation>
+        <Translation Language="DE">Lap Time</Translation>
       </Text>
       <Text Id="TEXT_LAP_DIST_DOT" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Lap Dist.</Translation>
+        <Translation Language="DE">Lap Dist.</Translation>
       </Text>
       <Text Id="TEXT_LAP_PACE" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Lap Pace</Translation>
+        <Translation Language="DE">Lap Pace</Translation>
       </Text>
       <Text Id="TEXT_TIMER" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Timer</Translation>
+        <Translation Language="DE">Timer</Translation>
       </Text>
       <Text Id="TEXT_PACE" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Pace</Translation>
+        <Translation Language="DE">Pace</Translation>
       </Text>
       <Text Id="TEXT_UPDATED" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Updated</Translation>
+        <Translation Language="DE">Fertig</Translation>
       </Text>
       <Text Id="TEXT_UPDATING" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Updating</Translation>
+        <Translation Language="DE">Update...</Translation>
       </Text>
       <Text Id="TEXT_CHARGED" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Charged</Translation>
+        <Translation Language="DE">Geladen</Translation>
       </Text>
       <Text Id="TEXT_CHARGING" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Charging</Translation>
+        <Translation Language="DE">Lädt</Translation>
       </Text>
       <Text Id="TEXT_USB_C" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">USB-C</Translation>
+        <Translation Language="DE">USB-C</Translation>
       </Text>
       <Text Id="TEXT_SNOOZE" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Snooze</Translation>
+        <Translation Language="DE">Snooze</Translation>
       </Text>
       <Text Id="TEXT_STOP" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Stop</Translation>
+        <Translation Language="DE">Stop</Translation>
       </Text>
       <Text Id="TEXT_CONNECTED" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Connected</Translation>
+        <Translation Language="DE">Verbunden</Translation>
       </Text>
       <Text Id="TEXT_CONNECT_TO_BR_CHARGE" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Connect to&#10;charge&#10;</Translation>
+        <Translation Language="DE">Bitte&#10;aufladen&#10;</Translation>
       </Text>
       <Text Id="TEXT_LOW_BR_BATTERY" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Low&#10;Battery&#10;</Translation>
+        <Translation Language="DE">Wenig&#10;Akku&#10;</Translation>
       </Text>
       <Text Id="TEXT_SHUTTING_BR_DOWN" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Shutting&#10;down</Translation>
+        <Translation Language="DE">Schaltet&#10;aus</Translation>
       </Text>
       <Text Id="TEXT_ENTER_CODE" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Enter the&#10;code on app</Translation>
+        <Translation Language="DE">Code in App&#10;eingeben</Translation>
       </Text>
       <Text Id="TEXT_TURN_OFF" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Turn off</Translation>
+        <Translation Language="DE">Ausschalten</Translation>
       </Text>
       <Text Id="TEXT_ALL_DATA_DELETED" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">All data and&#10;settings are going&#10;to be deleted</Translation>
+        <Translation Language="DE">Alle Daten und&#10;Einstellungen&#10;werden gelöscht</Translation>
       </Text>
       <Text Id="TEXT_WATCH_FACE" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Watch Face</Translation>
+        <Translation Language="DE">Zifferblatt</Translation>
       </Text>
       <Text Id="TEXT_CE_UC" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">CE</Translation>
+        <Translation Language="DE">CE</Translation>
       </Text>
       <Text Id="TEXT_FCC_ID_UC" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">FCC ID</Translation>
+        <Translation Language="DE">FCC ID</Translation>
       </Text>
       <Text Id="TEXT_BLUETOOTH" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Bluetooth</Translation>
+        <Translation Language="DE">Bluetooth</Translation>
       </Text>
       <Text Id="TEXT_HARDWARE" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Hardware</Translation>
+        <Translation Language="DE">Hardware</Translation>
       </Text>
       <Text Id="TEXT_DEVELOPER" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Developer</Translation>
+        <Translation Language="DE">Entwickler</Translation>
       </Text>
       <Text Id="TEXT_SOFTWARE" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Software</Translation>
+        <Translation Language="DE">Software</Translation>
       </Text>
       <Text Id="TEXT_SERIAL_NUMBER" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Serial&#10;Number</Translation>
+        <Translation Language="DE">Serien-&#10;nummer</Translation>
       </Text>
       <Text Id="TEXT_RESET" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Reset</Translation>
+        <Translation Language="DE">Reset</Translation>
       </Text>
       <Text Id="TEXT_DEVICE_UC" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">DEVICE</Translation>
+        <Translation Language="DE">GERÄT</Translation>
       </Text>
       <Text Id="TEXT_DEVICE_ID" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Device ID</Translation>
+        <Translation Language="DE">Geräte-ID</Translation>
       </Text>
       <Text Id="TEXT_DEVICE" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Device</Translation>
+        <Translation Language="DE">Gerät</Translation>
       </Text>
       <Text Id="TEXT_DEVICES" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Devices</Translation>
+        <Translation Language="DE">Geräte</Translation>
       </Text>
       <Text Id="TEXT_DEVICES_UC" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">DEVICES</Translation>
+        <Translation Language="DE">GERÄTE</Translation>
       </Text>
       <Text Id="TEXT_SENSORS_UC" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">SENSORS</Translation>
+        <Translation Language="DE">SENSOREN</Translation>
       </Text>
       <Text Id="TEXT_COMPASS" Alignment="Left" TypographyId="Poppins_Medium_18">
         <Translation Language="GB">Compass</Translation>
+        <Translation Language="DE">Kompass</Translation>
+      </Text>
+      <Text Id="TEXT_STORM_ALERT" Alignment="Left" TypographyId="Poppins_Medium_18">
+        <Translation Language="GB">Storm Alert</Translation>
+        <Translation Language="DE">Sturmwarnung</Translation>
+      </Text>
+      <Text Id="TEXT_PRESSURE_FALLING" Alignment="Left" TypographyId="Poppins_Medium_18">
+        <Translation Language="GB">Pressure falling fast</Translation>
+        <Translation Language="DE">Luftdruck fällt schnell</Translation>
+      </Text>
+      <Text Id="TEXT_SLEEP_TIME" Alignment="Left" TypographyId="Poppins_Medium_18">
+        <Translation Language="GB">Sleep Time</Translation>
+        <Translation Language="DE">Schlafdauer</Translation>
+      </Text>
+      <Text Id="TEXT_EBIKE" Alignment="Left" TypographyId="Poppins_Medium_18">
+        <Translation Language="GB">E-Bike</Translation>
+        <Translation Language="DE">E-Bike</Translation>
+      </Text>
+      <Text Id="TEXT_WF_BIKE" Alignment="Center" TypographyId="MSPACE12">
+        <Translation Language="GB">BIKE</Translation>
+        <Translation Language="DE">BIKE</Translation>
+      </Text>
+      <Text Id="TEXT_GOOD_MORNING" Alignment="Center" TypographyId="Poppins_SemiBold_20">
+        <Translation Language="GB">Good Morning</Translation>
+        <Translation Language="DE">Guten Morgen</Translation>
+      </Text>
+      <Text Id="TEXT_ESTIMATED" Alignment="Center" TypographyId="Poppins_Italic_18">
+        <Translation Language="GB">estimated</Translation>
+        <Translation Language="DE">geschätzt</Translation>
+      </Text>
+      <Text Id="TEXT_INTERRUPTIONS" Alignment="Left" TypographyId="Poppins_Medium_18">
+        <Translation Language="GB">Interruptions: %u</Translation>
+        <Translation Language="DE">Unterbrochen: %u</Translation>
       </Text>
       <Text Id="TEXT_COMPASS_UC" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">COMPASS</Translation>
+        <Translation Language="DE">KOMPASS</Translation>
       </Text>
       <Text Id="TEXT_COMPASS_HINT" Alignment="Center" TypographyId="Poppins_Medium_18">
         <Translation Language="GB">Turn the watch in every direction while calibrating</Translation>
+        <Translation Language="DE">Uhr zum Kalibrieren in alle Richtungen drehen</Translation>
       </Text>
       <Text Id="TEXT_COMPASS_RETRY" Alignment="Center" TypographyId="Poppins_Medium_18">
         <Translation Language="GB">Didn't work. Try again</Translation>
+        <Translation Language="DE">Fehler. Bitte nochmal</Translation>
       </Text>
       <Text Id="TEXT_COMPASS_NO_FIX" Alignment="Center" TypographyId="Poppins_Medium_60">
         <Translation Language="GB">--</Translation>
+        <Translation Language="DE">--</Translation>
       </Text>
       <Text Id="TEXT_COMPASS_N" Alignment="Center" TypographyId="Poppins_SemiBold_20">
         <Translation Language="GB">N</Translation>
+        <Translation Language="DE">N</Translation>
       </Text>
       <Text Id="TEXT_COMPASS_E" Alignment="Center" TypographyId="Poppins_SemiBold_20">
         <Translation Language="GB">E</Translation>
+        <Translation Language="DE">O</Translation>
       </Text>
       <Text Id="TEXT_COMPASS_S" Alignment="Center" TypographyId="Poppins_SemiBold_20">
         <Translation Language="GB">S</Translation>
+        <Translation Language="DE">S</Translation>
       </Text>
       <Text Id="TEXT_COMPASS_W" Alignment="Center" TypographyId="Poppins_SemiBold_20">
         <Translation Language="GB">W</Translation>
+        <Translation Language="DE">W</Translation>
       </Text>
       <Text Id="TEXT_DELETE_UC" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">DELETE</Translation>
+        <Translation Language="DE">LÖSCHEN</Translation>
       </Text>
       <Text Id="TEXT_ADD_NEW_UC" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">ADD NEW</Translation>
+        <Translation Language="DE">NEU</Translation>
       </Text>
       <Text Id="TEXT_STANDARD" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Standard</Translation>
+        <Translation Language="DE">Standard</Translation>
       </Text>
       <Text Id="TEXT_PRECISION" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Precision</Translation>
+        <Translation Language="DE">Präzision</Translation>
       </Text>
       <Text Id="TEXT_IMPERIAL" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Imperial</Translation>
+        <Translation Language="DE">Imperial</Translation>
       </Text>
       <Text Id="TEXT_SATELLITES_UC" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">SATELLITES</Translation>
+        <Translation Language="DE">SATELLITES</Translation>
       </Text>
       <Text Id="TEXT_GNSS" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">GNSS</Translation>
+        <Translation Language="DE">GNSS</Translation>
       </Text>
       <Text Id="TEXT_SENSORS" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Sensors</Translation>
+        <Translation Language="DE">Sensoren</Translation>
       </Text>
       <Text Id="TEXT_EXTERNAL_HR" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">External HR</Translation>
+        <Translation Language="DE">Externer Puls</Translation>
       </Text>
       <Text Id="TEXT_ADD_NEW" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Add new</Translation>
+        <Translation Language="DE">Hinzufügen</Translation>
       </Text>
       <Text Id="TEXT_MODE" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Mode</Translation>
+        <Translation Language="DE">Mode</Translation>
       </Text>
       <Text Id="TEXT_MODE_UC" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">MODE</Translation>
+        <Translation Language="DE">MODUS</Translation>
       </Text>
       <Text Id="TEXT_GPS_ASSIST_DOT" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">GPS Assist.</Translation>
+        <Translation Language="DE">GPS-Hilfe</Translation>
       </Text>
       <Text Id="TEXT_SATELLITES" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Satellites</Translation>
+        <Translation Language="DE">Satellites</Translation>
       </Text>
       <Text Id="TEXT_METRIC" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Metric</Translation>
+        <Translation Language="DE">Metric</Translation>
       </Text>
       <Text Id="TEXT_UNITS_UC" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">UNITS</Translation>
+        <Translation Language="DE">UNITS</Translation>
       </Text>
       <Text Id="TEXT_UNITS" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Units</Translation>
+        <Translation Language="DE">Units</Translation>
       </Text>
       <Text Id="TEXT_MSG_DOT_AND_BR_CALLS" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Msg. &amp;&#10;Calls</Translation>
+        <Translation Language="DE">Nachr. &amp;&#10;Anrufe</Translation>
       </Text>
       <Text Id="TEXT_MSG_DOT_AND_CALLS" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Msg. &amp; Calls</Translation>
+        <Translation Language="DE">Nachr. &amp; Anrufe</Translation>
       </Text>
       <Text Id="TEXT_BUTTONS" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Buttons</Translation>
+        <Translation Language="DE">Tasten</Translation>
       </Text>
       <Text Id="TEXT_STRENGTH" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Strength</Translation>
+        <Translation Language="DE">Stärke</Translation>
       </Text>
       <Text Id="TEXT_LEVEL_OF_MAX" Alignment="Left" TypographyId="Poppins_Medium_18">
         <Translation Language="GB">%u of %u</Translation>
+        <Translation Language="DE">%u von %u</Translation>
       </Text>
       <Text Id="TEXT_VIBRATION_UC" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">VIBRATION</Translation>
+        <Translation Language="DE">VIBRATION</Translation>
       </Text>
       <Text Id="TEXT_VIBRATION" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Vibration</Translation>
+        <Translation Language="DE">Vibration</Translation>
       </Text>
       <Text Id="TEXT_TODAY" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Today</Translation>
+        <Translation Language="DE">Heute</Translation>
       </Text>
       <Text Id="TEXT_SUNDAY" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Sunday</Translation>
+        <Translation Language="DE">Sonntag</Translation>
       </Text>
       <Text Id="TEXT_SATURDAY" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Saturday</Translation>
+        <Translation Language="DE">Samstag</Translation>
       </Text>
       <Text Id="TEXT_FRIDAY" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Friday</Translation>
+        <Translation Language="DE">Freitag</Translation>
       </Text>
       <Text Id="TEXT_THURSDAY" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Thursday</Translation>
+        <Translation Language="DE">Donnerstag</Translation>
       </Text>
       <Text Id="TEXT_WEDNESDAY" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Wednesday</Translation>
+        <Translation Language="DE">Mittwoch</Translation>
       </Text>
       <Text Id="TEXT_TUESDAY" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Tuesday</Translation>
+        <Translation Language="DE">Dienstag</Translation>
       </Text>
       <Text Id="TEXT_MONDAY" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Monday</Translation>
+        <Translation Language="DE">Montag</Translation>
       </Text>
       <Text Id="TEXT_WEEKENDS" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Weekends</Translation>
+        <Translation Language="DE">Wochenende</Translation>
       </Text>
       <Text Id="TEXT_WEEK_DAYS" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Week Days</Translation>
+        <Translation Language="DE">Werktage</Translation>
       </Text>
       <Text Id="TEXT_EVERY_DAY" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Every Day</Translation>
+        <Translation Language="DE">Every Day</Translation>
       </Text>
       <Text Id="TEXT_NOTIFICATIONS" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Notifications</Translation>
+        <Translation Language="DE">Mitteilungen</Translation>
       </Text>
       <Text Id="TEXT_NOTIF_DOT" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Notif.</Translation>
+        <Translation Language="DE">Notif.</Translation>
       </Text>
       <Text Id="TEXT_NOTIF_DOT_UC" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">NOTIF.</Translation>
+        <Translation Language="DE">INFOS</Translation>
       </Text>
       <Text Id="TEXT_GLANCES_UC" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">GLANCES</Translation>
+        <Translation Language="DE">ÜBERSICHT</Translation>
       </Text>
       <Text Id="TEXT_CLEAR_ALL" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Clear All</Translation>
+        <Translation Language="DE">Alle löschen</Translation>
       </Text>
       <Text Id="TEXT_ALL_NOTIFICATIONS_WILL_BE_CLEARED" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">All notifications will be cleared</Translation>
+        <Translation Language="DE">Alle Mitteilungen werden gelöscht</Translation>
       </Text>
       <Text Id="TEXT_NO_NOTIFICATIONS" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">No Notifications</Translation>
+        <Translation Language="DE">Keine Mitteilungen</Translation>
       </Text>
       <Text Id="TEXT_WAITING_FOR_BR_CONNECTION" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Waiting for&#10;connection</Translation>
+        <Translation Language="DE">Waiting for&#10;connection</Translation>
       </Text>
       <Text Id="TEXT_UNPAIR" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Unpair</Translation>
+        <Translation Language="DE">Entkoppeln</Translation>
       </Text>
       <Text Id="TEXT_UNPAIR_ALL" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Unpair All</Translation>
+        <Translation Language="DE">Alle trennen</Translation>
       </Text>
       <Text Id="TEXT_PAIRED" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Paired</Translation>
+        <Translation Language="DE">Gekoppelt</Translation>
       </Text>
       <Text Id="TEXT_PAIR" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Pair</Translation>
+        <Translation Language="DE">Koppeln</Translation>
       </Text>
       <Text Id="TEXT_PAIR_ANOTHER" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Pair Another</Translation>
+        <Translation Language="DE">Neu koppeln</Translation>
       </Text>
       <Text Id="TEXT_DEVICE_PAIRED" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">device paired</Translation>
+        <Translation Language="DE">Gerät gekoppelt</Translation>
       </Text>
       <Text Id="TEXT_DEVICES_PAIRED" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">devices paired</Translation>
+        <Translation Language="DE">Geräte gekoppelt</Translation>
       </Text>
       <Text Id="TEXT_RECONNECTED" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Reconnected</Translation>
+        <Translation Language="DE">Verbunden</Translation>
       </Text>
       <Text Id="TEXT_SOUNDS_UC" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">SOUNDS</Translation>
+        <Translation Language="DE">TÖNE</Translation>
       </Text>
       <Text Id="TEXT_SOUNDS" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Sounds</Translation>
+        <Translation Language="DE">Töne</Translation>
       </Text>
       <Text Id="TEXT_PHONE_UC" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">PHONE</Translation>
+        <Translation Language="DE">TELEFON</Translation>
       </Text>
       <Text Id="TEXT_PHONE" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Phone</Translation>
+        <Translation Language="DE">Telefon</Translation>
       </Text>
       <Text Id="TEXT_DESIGN_UC" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">DESIGN</Translation>
+        <Translation Language="DE">DESIGN</Translation>
       </Text>
       <Text Id="TEXT_NO" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">No</Translation>
+        <Translation Language="DE">No</Translation>
       </Text>
       <Text Id="TEXT_OFF_ON" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Off/On</Translation>
+        <Translation Language="DE">Off/On</Translation>
       </Text>
       <Text Id="TEXT_DELETE" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Delete</Translation>
+        <Translation Language="DE">Delete</Translation>
       </Text>
       <Text Id="TEXT_DELETED" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Deleted</Translation>
+        <Translation Language="DE">Gelöscht</Translation>
       </Text>
       <Text Id="TEXT_EDIT" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Edit</Translation>
+        <Translation Language="DE">Edit</Translation>
       </Text>
       <Text Id="TEXT_REPEAT" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Repeat</Translation>
+        <Translation Language="DE">Repeat</Translation>
       </Text>
       <Text Id="TEXT_MINUTES" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Minutes</Translation>
+        <Translation Language="DE">Minutes</Translation>
       </Text>
       <Text Id="TEXT_HOURS" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Hours</Translation>
+        <Translation Language="DE">Hours</Translation>
       </Text>
       <Text Id="TEXT_NEW" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">New</Translation>
+        <Translation Language="DE">New</Translation>
       </Text>
       <Text Id="TEXT_RINGING_UC" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">RINGING</Translation>
+        <Translation Language="DE">KLINGELT</Translation>
       </Text>
       <Text Id="TEXT_ALARM_UC" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">ALARM</Translation>
+        <Translation Language="DE">ALARM</Translation>
       </Text>
       <Text Id="TEXT_ALARM" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Alarm</Translation>
+        <Translation Language="DE">Alarm</Translation>
       </Text>
       <Text Id="TEXT_ALARMS" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Alarms</Translation>
+        <Translation Language="DE">Alarms</Translation>
       </Text>
       <Text Id="TEXT_FIND_MY_BR_PHONE" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Find my&#10;Phone</Translation>
+        <Translation Language="DE">Find my&#10;Phone</Translation>
       </Text>
       <Text Id="TEXT_ALERTS_OFF" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Alerts Off</Translation>
+        <Translation Language="DE">Signal aus</Translation>
       </Text>
       <Text Id="TEXT_ALERTS_ON" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Alerts On</Translation>
+        <Translation Language="DE">Signal an</Translation>
       </Text>
       <Text Id="TEXT_POWER_OFF" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Power Off</Translation>
+        <Translation Language="DE">Uhr aus</Translation>
       </Text>
       <Text Id="TEXT_ALERTS_MUTED" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Alerts Muted</Translation>
+        <Translation Language="DE">Signale stumm</Translation>
       </Text>
       <Text Id="TEXT_DISTANCE" Alignment="Left" TypographyId="Poppins_Medium_18">
         <Translation Language="GB">Distance</Translation>
+        <Translation Language="DE">Distance</Translation>
       </Text>
       <Text Id="TEXT_DISTANCE_UC" Alignment="Left" TypographyId="Poppins_Medium_18">
         <Translation Language="GB">DISTANCE</Translation>
+        <Translation Language="DE">DISTANCE</Translation>
       </Text>
       <Text Id="TEXT_TIME" Alignment="Left" TypographyId="Poppins_Medium_18">
         <Translation Language="GB">Time</Translation>
+        <Translation Language="DE">Time</Translation>
       </Text>
       <Text Id="TEXT_TIME_UC" Alignment="Left" TypographyId="Poppins_Medium_18">
         <Translation Language="GB">TIME</Translation>
+        <Translation Language="DE">TIME</Translation>
       </Text>
       <Text Id="TEXT_PHONE_NOTIF_DOT" Alignment="Left" TypographyId="Poppins_Medium_18">
         <Translation Language="GB">Phone Notif.</Translation>
+        <Translation Language="DE">Phone Notif.</Translation>
       </Text>
       <Text Id="TEXT_PHONE_BR_NOTIF_DOT" Alignment="Left" TypographyId="Poppins_Medium_18">
         <Translation Language="GB">Phone&#10;Notif.</Translation>
+        <Translation Language="DE">Phone&#10;Notif.</Translation>
       </Text>
       <Text Id="TEXT_ALERTS" Alignment="Left" TypographyId="Poppins_Medium_18">
         <Translation Language="GB">Alerts</Translation>
+        <Translation Language="DE">Signale</Translation>
       </Text>
       <Text Id="TEXT_ALERTS_UC" Alignment="Left" TypographyId="Poppins_Medium_18">
         <Translation Language="GB">ALERTS</Translation>
+        <Translation Language="DE">ALERTS</Translation>
       </Text>
       <Text Id="TEXT_AUTO_PAUSE" Alignment="Left" TypographyId="Poppins_Medium_18">
         <Translation Language="GB">Auto Pause</Translation>
+        <Translation Language="DE">Auto Pause</Translation>
       </Text>
       <Text Id="TEXT_AUTO_BR_PAUSE" Alignment="Left" TypographyId="Poppins_Medium_18">
         <Translation Language="GB">Auto&#10;Pause</Translation>
+        <Translation Language="DE">Auto&#10;Pause</Translation>
       </Text>
       <Text Id="TEXT_SIGNAL_ACQUIRED" Alignment="Left" TypographyId="Poppins_Medium_18">
         <Translation Language="GB">Signal Acquired</Translation>
+        <Translation Language="DE">Signal Acquired</Translation>
       </Text>
       <Text Id="TEXT_ACQUIRING_SIGNAL" Alignment="Left" TypographyId="Poppins_Medium_18">
         <Translation Language="GB">Acquiring signal</Translation>
+        <Translation Language="DE">Acquiring signal</Translation>
       </Text>
       <Text Id="TEXT_TRACK_UC" Alignment="Left" TypographyId="Poppins_Medium_18">
         <Translation Language="GB">TRACK</Translation>
+        <Translation Language="DE">TRAINING</Translation>
       </Text>
       <Text Id="TEXT_SETTINGS_UC" Alignment="Left" TypographyId="Poppins_Medium_18">
         <Translation Language="GB">SETTINGS</Translation>
+        <Translation Language="DE">OPTIONEN</Translation>
       </Text>
       <Text Id="TEXT_SETTINGS" Alignment="Left" TypographyId="Poppins_Medium_18">
         <Translation Language="GB">Settings</Translation>
+        <Translation Language="DE">Optionen</Translation>
       </Text>
       <Text Id="TEXT_START" Alignment="Left" TypographyId="Poppins_Medium_18">
         <Translation Language="GB">Start</Translation>
+        <Translation Language="DE">Start</Translation>
       </Text>
       <Text Id="TEXT_CYCLING_UC" Alignment="Left" TypographyId="Poppins_Medium_18">
         <Translation Language="GB">CYCLING</Translation>
+        <Translation Language="DE">CYCLING</Translation>
       </Text>
       <Text Id="TEXT_WALKING_UC" Alignment="Left" TypographyId="Poppins_Medium_18">
         <Translation Language="GB">WALKING</Translation>
+        <Translation Language="DE">WALKING</Translation>
       </Text>
       <Text Id="TEXT_RUNNING_UC" Alignment="Left" TypographyId="Poppins_Medium_18">
         <Translation Language="GB">RUNNING</Translation>
+        <Translation Language="DE">RUNNING</Translation>
       </Text>
       <Text Id="TEXT_CYCLING" Alignment="Left" TypographyId="Poppins_Medium_18">
         <Translation Language="GB">Cycling</Translation>
+        <Translation Language="DE">Cycling</Translation>
       </Text>
       <Text Id="TEXT_WALKING" Alignment="Left" TypographyId="Poppins_Medium_18">
         <Translation Language="GB">Walking</Translation>
+        <Translation Language="DE">Walking</Translation>
       </Text>
       <Text Id="TEXT_RUNNING" Alignment="Left" TypographyId="Poppins_Medium_18">
         <Translation Language="GB">Running</Translation>
+        <Translation Language="DE">Running</Translation>
       </Text>
       <Text Id="TEXT_SAVED" Alignment="Left" TypographyId="Poppins_Medium_18">
         <Translation Language="GB">Saved</Translation>
+        <Translation Language="DE">Gesichert</Translation>
       </Text>
       <Text Id="TEXT_SAVE" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Save</Translation>
+        <Translation Language="DE">Save</Translation>
       </Text>
       <Text Id="TEXT_MINUTES_LC" Alignment="Left" TypographyId="Poppins_Medium_18">
         <Translation Language="GB">minutes</Translation>
+        <Translation Language="DE">minutes</Translation>
       </Text>
       <Text Id="TEXT_MINUTE_LC" Alignment="Left" TypographyId="Poppins_Medium_18">
         <Translation Language="GB">minute</Translation>
+        <Translation Language="DE">minute</Translation>
       </Text>
       <Text Id="TEXT_KM_PER_H" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">km/h</Translation>
+        <Translation Language="DE">km/h</Translation>
       </Text>
       <Text Id="TEXT_MI_PER_H" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">mi./h</Translation>
+        <Translation Language="DE">mi./h</Translation>
       </Text>
       <Text Id="TEXT_MI_FT" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Mi / ft</Translation>
+        <Translation Language="DE">Mi / ft</Translation>
       </Text>
       <Text Id="TEXT_KM_M" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">km / m</Translation>
+        <Translation Language="DE">km / m</Translation>
       </Text>
       <Text Id="TEXT_MIN_DOT" Alignment="Left" TypographyId="Poppins_Medium_18">
         <Translation Language="GB">min.</Translation>
+        <Translation Language="DE">min.</Translation>
       </Text>
       <Text Id="TEXT_MILE" Alignment="Left" TypographyId="Poppins_Medium_18">
         <Translation Language="GB">mile</Translation>
+        <Translation Language="DE">mile</Translation>
       </Text>
       <Text Id="TEXT_MILES" Alignment="Left" TypographyId="Poppins_Medium_18">
         <Translation Language="GB">miles</Translation>
+        <Translation Language="DE">miles</Translation>
       </Text>
       <Text Id="TEXT_MI_DOT" Alignment="Left" TypographyId="Poppins_Medium_18">
         <Translation Language="GB">mi.</Translation>
+        <Translation Language="DE">mi.</Translation>
       </Text>
       <Text Id="TEXT_KM" Alignment="Left" TypographyId="Poppins_Medium_18">
         <Translation Language="GB">km</Translation>
+        <Translation Language="DE">km</Translation>
       </Text>
       <Text Id="TEXT_FT" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">ft</Translation>
+        <Translation Language="DE">ft</Translation>
       </Text>
       <Text Id="TEXT_M" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">m</Translation>
+        <Translation Language="DE">m</Translation>
       </Text>
       <Text Id="TEXT_ON_UC" Alignment="Left" TypographyId="Poppins_Medium_18">
         <Translation Language="GB">ON</Translation>
+        <Translation Language="DE">AN</Translation>
       </Text>
       <Text Id="TEXT_OFF_UC" Alignment="Left" TypographyId="Poppins_Medium_18">
         <Translation Language="GB">OFF</Translation>
+        <Translation Language="DE">AUS</Translation>
+      </Text>
+      <Text Id="TEXT_LANGUAGE" Alignment="Left" TypographyId="Poppins_Medium_18">
+        <Translation Language="GB">Language</Translation>
+        <Translation Language="DE">Sprache</Translation>
+      </Text>
+      <Text Id="TEXT_LANGUAGE_UC" Alignment="Left" TypographyId="Poppins_Medium_18">
+        <Translation Language="GB">LANGUAGE</Translation>
+        <Translation Language="DE">SPRACHE</Translation>
+      </Text>
+      <Text Id="TEXT_ENGLISH" Alignment="Left" TypographyId="Poppins_Medium_18">
+        <Translation Language="GB">English</Translation>
+        <Translation Language="DE">English</Translation>
+      </Text>
+      <Text Id="TEXT_GERMAN" Alignment="Left" TypographyId="Poppins_Medium_18">
+        <Translation Language="GB">Deutsch</Translation>
+        <Translation Language="DE">Deutsch</Translation>
+      </Text>
+      <Text Id="TEXT_ON" Alignment="Left" TypographyId="Poppins_Medium_18">
+        <Translation Language="GB">On</Translation>
+        <Translation Language="DE">An</Translation>
+      </Text>
+      <Text Id="TEXT_OFF" Alignment="Left" TypographyId="Poppins_Medium_18">
+        <Translation Language="GB">Off</Translation>
+        <Translation Language="DE">Aus</Translation>
+      </Text>
+      <Text Id="TEXT_NONE" Alignment="Left" TypographyId="Poppins_Medium_18">
+        <Translation Language="GB">None</Translation>
+        <Translation Language="DE">Keine</Translation>
+      </Text>
+      <Text Id="TEXT_COUNT_SAVED" Alignment="Left" TypographyId="Poppins_Medium_18">
+        <Translation Language="GB">%u Saved</Translation>
+        <Translation Language="DE">%u gesichert</Translation>
+      </Text>
+      <Text Id="TEXT_EXTERNAL_AND_WRIST" Alignment="Left" TypographyId="Poppins_Medium_18">
+        <Translation Language="GB">External &amp; Wrist</Translation>
+        <Translation Language="DE">Extern &amp; Handgelenk</Translation>
+      </Text>
+      <Text Id="TEXT_EXTERNAL_ONLY" Alignment="Left" TypographyId="Poppins_Medium_18">
+        <Translation Language="GB">External Only</Translation>
+        <Translation Language="DE">Nur extern</Translation>
+      </Text>
+      <Text Id="TEXT_SEARCHING" Alignment="Left" TypographyId="Poppins_Medium_18">
+        <Translation Language="GB">Searching...</Translation>
+        <Translation Language="DE">Suche...</Translation>
+      </Text>
+      <Text Id="TEXT_DELETE_QUESTION" Alignment="Left" TypographyId="Poppins_Medium_18">
+        <Translation Language="GB">Delete?</Translation>
+        <Translation Language="DE">Löschen?</Translation>
+      </Text>
+      <Text Id="TEXT_DEVICE_DELETED" Alignment="Left" TypographyId="Poppins_Medium_18">
+        <Translation Language="GB">Device has been deleted</Translation>
+        <Translation Language="DE">Gerät wurde gelöscht</Translation>
       </Text>
     </TextGroup>
     <TextGroup Id="Unsorted">
+      <Text Id="__SingleUse_9TCX" Alignment="Center" TypographyId="MSPACE12">
+        <Translation Language="GB">AKKU</Translation>
+        <Translation Language="DE">AKKU</Translation>
+      </Text>
+      <Text Id="__SingleUse_CH5X" Alignment="Center" TypographyId="MSPACE16">
+        <Translation Language="GB">100</Translation>
+        <Translation Language="DE">100</Translation>
+      </Text>
       <Text Id="__SingleUse_JNKY" Alignment="Left" TypographyId="Poppins_SemiBold_40">
         <Translation Language="GB">23:44</Translation>
+        <Translation Language="DE">23:44</Translation>
       </Text>
       <Text Id="__SingleUse_LTOG" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">artist</Translation>
+        <Translation Language="DE">artist</Translation>
       </Text>
       <Text Id="__SingleUse_FL8F" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">4:35</Translation>
+        <Translation Language="DE">4:35</Translation>
       </Text>
       <Text Id="__SingleUse_3LGY" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">GPS Satellite&#10;data will expire in&#10;6 days and 12 hours.&#10;Sync with the UNA&#10;watch app to&#10;refresh data</Translation>
+        <Translation Language="DE">GPS Satellite&#10;data will expire in&#10;6 days and 12 hours.&#10;Sync with the UNA&#10;watch app to&#10;refresh data</Translation>
       </Text>
       <Text Id="__SingleUse_0GYO" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">0000</Translation>
+        <Translation Language="DE">0000</Translation>
       </Text>
       <Text Id="__SingleUse_11EL" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">TX'ing</Translation>
+        <Translation Language="DE">TX'ing</Translation>
       </Text>
       <Text Id="__SingleUse_V9EK" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">BLE TEST</Translation>
+        <Translation Language="DE">BLE TEST</Translation>
       </Text>
       <Text Id="__SingleUse_3SFJ" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Built to last,&#10;made to evolve.</Translation>
+        <Translation Language="DE">Built to last,&#10;made to evolve.</Translation>
       </Text>
       <Text Id="__SingleUse_2093" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Welcome to</Translation>
+        <Translation Language="DE">Welcome to</Translation>
       </Text>
       <Text Id="__SingleUse_P97R" Alignment="Left" TypographyId="Poppins_Medium_10">
         <Translation Language="GB">99</Translation>
+        <Translation Language="DE">99</Translation>
       </Text>
       <Text Id="__SingleUse_ZQA5" Alignment="Left" TypographyId="Poppins_Medium_10">
         <Translation Language="GB">99</Translation>
+        <Translation Language="DE">99</Translation>
       </Text>
       <Text Id="__SingleUse_F7VI" Alignment="Left" TypographyId="Poppins_Medium_10">
         <Translation Language="GB">99</Translation>
+        <Translation Language="DE">99</Translation>
       </Text>
       <Text Id="__SingleUse_WNDX" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Wed 19, 10:48</Translation>
+        <Translation Language="DE">Wed 19, 10:48</Translation>
       </Text>
       <Text Id="TEXT_NOT" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">New Text</Translation>
+        <Translation Language="DE">New Text</Translation>
       </Text>
       <Text Id="__SingleUse_O3Z1" Alignment="Left" TypographyId="Poppins_Italic_18">
         <Translation Language="GB">00:00</Translation>
+        <Translation Language="DE">00:00</Translation>
       </Text>
       <Text Id="Ellipsis" Alignment="Center" TypographyId="Poppins_Italic_18">
         <Translation Language="GB">…</Translation>
+        <Translation Language="DE">…</Translation>
       </Text>
       <Text Id="__SingleUse_YRYE" Alignment="Left" TypographyId="Poppins_SemiBold_18">
         <Translation Language="GB">00:00</Translation>
+        <Translation Language="DE">00:00</Translation>
       </Text>
       <Text Id="Label" Alignment="Left" TypographyId="Poppins_SemiBold_18">
         <Translation Language="GB">Label</Translation>
+        <Translation Language="DE">Label</Translation>
       </Text>
       <Text Id="ResourceId5" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">New Text</Translation>
+        <Translation Language="DE">New Text</Translation>
       </Text>
       <Text Id="WEDN" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">New Text</Translation>
+        <Translation Language="DE">New Text</Translation>
       </Text>
       <Text Id="__SingleUse_BQ0F" Alignment="Left" TypographyId="Poppins_Italic_20">
         <Translation Language="GB">00</Translation>
+        <Translation Language="DE">00</Translation>
       </Text>
       <Text Id="__SingleUse_5BTS" Alignment="Left" TypographyId="Poppins_Italic_20">
         <Translation Language="GB">00</Translation>
+        <Translation Language="DE">00</Translation>
       </Text>
       <Text Id="__SingleUse_WDFB" Alignment="Left" TypographyId="Poppins_Light_60">
         <Translation Language="GB">:</Translation>
+        <Translation Language="DE">:</Translation>
       </Text>
       <Text Id="__SingleUse_JCLX" Alignment="Left" TypographyId="Poppins_Light_60">
         <Translation Language="GB">00</Translation>
+        <Translation Language="DE">00</Translation>
       </Text>
       <Text Id="__SingleUse_F3V1" Alignment="Left" TypographyId="Poppins_Light_60">
         <Translation Language="GB">00</Translation>
+        <Translation Language="DE">00</Translation>
       </Text>
       <Text Id="__SingleUse_L9S1" Alignment="Left" TypographyId="Poppins_Italic_20">
         <Translation Language="GB">00</Translation>
+        <Translation Language="DE">00</Translation>
       </Text>
       <Text Id="__SingleUse_6GYE" Alignment="Left" TypographyId="Poppins_Italic_20">
         <Translation Language="GB">00</Translation>
+        <Translation Language="DE">00</Translation>
       </Text>
       <Text Id="__SingleUse_CYSD" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">654321</Translation>
+        <Translation Language="DE">654321</Translation>
       </Text>
       <Text Id="__SingleUse_TM2L" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Loading...</Translation>
+        <Translation Language="DE">Loading...</Translation>
       </Text>
       <Text Id="__SingleUse_6AQS" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">ABCDEFABCDEF&#10;ABCDEFABCDEF</Translation>
+        <Translation Language="DE">ABCDEFABCDEF&#10;ABCDEFABCDEF</Translation>
       </Text>
       <Text Id="__SingleUse_0HBL" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">2%</Translation>
+        <Translation Language="DE">2%</Translation>
       </Text>
       <Text Id="__SingleUse_P0WH" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">1%</Translation>
+        <Translation Language="DE">1%</Translation>
       </Text>
       <Text Id="__SingleUse_6H2Z" Alignment="Left" TypographyId="Poppins_SemiBold_40">
         <Translation Language="GB">Wed 22 May</Translation>
+        <Translation Language="DE">Wed 22 May</Translation>
+      </Text>
+      <Text Id="__SingleUse_W2DT" Alignment="Left" TypographyId="MSPACE16">
+        <Translation Language="GB">Wed 22 May</Translation>
+        <Translation Language="DE">Wed 22 May</Translation>
       </Text>
       <Text Id="__SingleUse_TETD" Alignment="Left" TypographyId="Poppins_SemiBold_40">
-        <Translation Language="GB">17 53</Translation>
+        <Translation Language="GB">17:53</Translation>
+        <Translation Language="DE">17:53</Translation>
+      </Text>
+      <Text Id="__SingleUse_W2PL" Alignment="Center" TypographyId="MSPACE12">
+        <Translation Language="GB">PULS</Translation>
+        <Translation Language="DE">PULS</Translation>
+      </Text>
+      <Text Id="__SingleUse_W2PV" Alignment="Center" TypographyId="MSPACE16">
+        <Translation Language="GB">72</Translation>
+        <Translation Language="DE">72</Translation>
+      </Text>
+      <Text Id="__SingleUse_W2TL" Alignment="Center" TypographyId="MSPACE12">
+        <Translation Language="GB">TEMP</Translation>
+        <Translation Language="DE">TEMP</Translation>
+      </Text>
+      <Text Id="__SingleUse_W2TV" Alignment="Center" TypographyId="MSPACE16">
+        <Translation Language="GB">21</Translation>
+        <Translation Language="DE">21</Translation>
+      </Text>
+      <Text Id="__SingleUse_SRVL" Alignment="Center" TypographyId="MSPACE16">
+        <Translation Language="GB">8:15</Translation>
+        <Translation Language="DE">8:15</Translation>
+      </Text>
+      <Text Id="__SingleUse_SSVL" Alignment="Center" TypographyId="MSPACE16">
+        <Translation Language="GB">15:55</Translation>
+        <Translation Language="DE">15:55</Translation>
+      </Text>
+      <Text Id="__SingleUse_RHLB" Alignment="Center" TypographyId="MSPACE12">
+        <Translation Language="GB">RUHE</Translation>
+        <Translation Language="DE">RUHE</Translation>
+      </Text>
+      <Text Id="__SingleUse_RHVL" Alignment="Center" TypographyId="MSPACE16">
+        <Translation Language="GB">58</Translation>
+        <Translation Language="DE">58</Translation>
+      </Text>
+      <Text Id="__SingleUse_HPLB" Alignment="Center" TypographyId="MSPACE12">
+        <Translation Language="GB">HPA</Translation>
+        <Translation Language="DE">HPA</Translation>
+      </Text>
+      <Text Id="__SingleUse_HPVL" Alignment="Center" TypographyId="MSPACE16">
+        <Translation Language="GB">1002</Translation>
+        <Translation Language="DE">1002</Translation>
+      </Text>
+      <Text Id="__SingleUse_ALLB" Alignment="Center" TypographyId="MSPACE12">
+        <Translation Language="GB">HÖHE</Translation>
+        <Translation Language="DE">HÖHE</Translation>
+      </Text>
+      <Text Id="__SingleUse_ALVL" Alignment="Center" TypographyId="MSPACE16">
+        <Translation Language="GB">187</Translation>
+        <Translation Language="DE">187</Translation>
+      </Text>
+      <Text Id="__SingleUse_KMLB" Alignment="Center" TypographyId="MSPACE12">
+        <Translation Language="GB">KM</Translation>
+        <Translation Language="DE">KM</Translation>
+      </Text>
+      <Text Id="__SingleUse_KMVL" Alignment="Center" TypographyId="MSPACE16">
+        <Translation Language="GB">3,7</Translation>
+        <Translation Language="DE">3,7</Translation>
+      </Text>
+      <Text Id="__SingleUse_KCLB" Alignment="Center" TypographyId="MSPACE12">
+        <Translation Language="GB">KCAL</Translation>
+        <Translation Language="DE">KCAL</Translation>
+      </Text>
+      <Text Id="__SingleUse_KCVL" Alignment="Center" TypographyId="MSPACE16">
+        <Translation Language="GB">149</Translation>
+        <Translation Language="DE">149</Translation>
+      </Text>
+      <Text Id="__SingleUse_W2TM" Alignment="Left" TypographyId="MSPACE64">
+        <Translation Language="GB">17:53</Translation>
+        <Translation Language="DE">17:53</Translation>
       </Text>
       <Text Id="__SingleUse_P6IZ" Alignment="Left" TypographyId="Poppins_SemiBold_40">
         <Translation Language="GB">15:37</Translation>
+        <Translation Language="DE">15:37</Translation>
       </Text>
       <Text Id="__SingleUse_MYKT" Alignment="Left" TypographyId="Poppins_Medium_50">
         <Translation Language="GB">000000</Translation>
+        <Translation Language="DE">000000</Translation>
       </Text>
       <Text Id="InitialText" Alignment="Left" TypographyId="Poppins_Medium_60">
         <Translation Language="GB">New Text</Translation>
+        <Translation Language="DE">New Text</Translation>
       </Text>
       <Text Id="MenuTitle" Alignment="Left" TypographyId="Poppins_Italic_18">
         <Translation Language="GB">MENU TITLE</Translation>
+        <Translation Language="DE">MENU TITLE</Translation>
       </Text>
       <Text Id="InitialTextWr" Alignment="Left" TypographyId="Poppins_Medium_60">
         <Translation Language="GB">New&#10;Text</Translation>
+        <Translation Language="DE">New&#10;Text</Translation>
       </Text>
     </TextGroup>
   </Texts>
   <Typographies>
-    <Typography Id="Poppins_Regular_18" Font="Poppins-Regular.ttf" Size="18" Bpp="4" IsVector="no" Direction="LTR" FallbackCharacter="?" WildcardCharacters="! \&quot;#$%&amp;\'()*+,-./0123456789:;&lt;=&gt;?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~" />
+    <Typography Id="Poppins_Regular_18" Font="Poppins-Regular.ttf" Size="18" Bpp="4" IsVector="no" Direction="LTR" FallbackCharacter="?" WildcardCharacters="! \&quot;#$%&amp;\'()*+,-./0123456789:;&lt;=&gt;?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~ÄÖÜßäöü" />
     <Typography Id="Poppins_Medium_10" Font="Poppins-Medium.ttf" Size="10" Bpp="4" IsVector="no" Direction="LTR" FallbackCharacter="?" WildcardCharacters="0123456789" />
-    <Typography Id="Poppins_Medium_18" Font="Poppins-Medium.ttf" Size="18" Bpp="4" IsVector="no" Direction="LTR" FallbackCharacter="?" WildcardCharacters="! \&quot;#$%&amp;\'()*+,-./0123456789:;&lt;=&gt;?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~" />
-    <Typography Id="Poppins_Medium_25" Font="Poppins-SemiBold.ttf" Size="25" Bpp="4" IsVector="no" Direction="LTR" FallbackCharacter="?" WildcardCharacters="! \&quot;#$%&amp;\'()*+,-./0123456789:;&lt;=&gt;?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~" />
-    <Typography Id="Poppins_Medium_50" Font="Poppins-Medium.ttf" Size="50" Bpp="4" IsVector="no" Direction="LTR" FallbackCharacter="?" WildcardCharacters="! \&quot;#$%&amp;\'()*+,-./0123456789:;&lt;=&gt;?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~" />
-    <Typography Id="Poppins_Medium_60" Font="Poppins-SemiBold.ttf" Size="60" Bpp="4" IsVector="no" Direction="LTR" FallbackCharacter="?" WildcardCharacters="! \&quot;#$%&amp;\'()*+,-./0123456789:;&lt;=&gt;?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~" />
-    <Typography Id="Poppins_SemiBold_18" Font="Poppins-SemiBold.ttf" Size="18" Bpp="4" IsVector="no" Direction="LTR" FallbackCharacter="?" WildcardCharacters="! \&quot;#$%&amp;\'()*+,-./0123456789:;&lt;=&gt;?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~…" EllipsisCharacter="…" />
-    <Typography Id="Poppins_SemiBold_20" Font="Poppins-SemiBold.ttf" Size="20" Bpp="4" IsVector="no" Direction="LTR" FallbackCharacter="?" WildcardCharacters="! \&quot;#$%&amp;\'()*+,-./0123456789:;&lt;=&gt;?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~" />
-    <Typography Id="Poppins_SemiBold_22" Font="Poppins-SemiBold.ttf" Size="22" Bpp="4" IsVector="no" Direction="LTR" FallbackCharacter="?" WildcardCharacters="! \&quot;#$%&amp;\'()*+,-./0123456789:;&lt;=&gt;?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~" />
-    <Typography Id="Poppins_SemiBold_25" Font="Poppins-SemiBold.ttf" Size="25" Bpp="4" IsVector="no" Direction="LTR" FallbackCharacter="?" WildcardCharacters="! \&quot;#$%&amp;\'()*+,-./0123456789:;&lt;=&gt;?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~" />
-    <Typography Id="Poppins_SemiBold_26" Font="Poppins-SemiBold.ttf" Size="26" Bpp="4" IsVector="no" Direction="LTR" FallbackCharacter="?" WildcardCharacters="! \&quot;#$%&amp;\'()*+,-./0123456789:;&lt;=&gt;?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~" />
-    <Typography Id="Poppins_SemiBold_27" Font="Poppins-SemiBold.ttf" Size="27" Bpp="4" IsVector="no" Direction="LTR" FallbackCharacter="?" WildcardCharacters="! \&quot;#$%&amp;\'()*+,-./0123456789:;&lt;=&gt;?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~" />
-    <Typography Id="Poppins_SemiBold_30" Font="Poppins-SemiBold.ttf" Size="30" Bpp="4" IsVector="no" Direction="LTR" FallbackCharacter="?" WildcardCharacters="! \&quot;#$%&amp;\'()*+,-./0123456789:;&lt;=&gt;?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~" />
-    <Typography Id="Poppins_SemiBold_35" Font="Poppins-SemiBold.ttf" Size="35" Bpp="4" IsVector="no" Direction="LTR" FallbackCharacter="?" WildcardCharacters="! \&quot;#$%&amp;\'()*+,-./0123456789:;&lt;=&gt;?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~" />
-    <Typography Id="Poppins_SemiBold_40" Font="Poppins-SemiBold.ttf" Size="40" Bpp="4" IsVector="no" Direction="LTR" FallbackCharacter="?" WildcardCharacters="! \&quot;#$%&amp;\'()*+,-./0123456789:;&lt;=&gt;?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~" />
-    <Typography Id="Poppins_SemiBold_60" Font="Poppins-SemiBold.ttf" Size="60" Bpp="4" IsVector="no" Direction="LTR" FallbackCharacter="?" WildcardCharacters="! \&quot;#$%&amp;\'()*+,-./0123456789:;&lt;=&gt;?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~" />
-    <Typography Id="Poppins_NonTabular_SemiBold_60" Font="Poppins-Non-Tabular-SemiBold.ttf" Size="60" Bpp="4" IsVector="no" Direction="LTR" FallbackCharacter="?" WildcardCharacters="! \&quot;#$%&amp;\'()*+,-./0123456789:;&lt;=&gt;?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~" />
-    <Typography Id="Poppins_Italic_18" Font="Poppins-Italic.ttf" Size="18" Bpp="4" IsVector="no" Direction="LTR" FallbackCharacter="?" WildcardCharacters="! \&quot;#$%&amp;\'()*+,-./0123456789:;&lt;=&gt;?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~…" EllipsisCharacter="…" />
-    <Typography Id="Poppins_Italic_20" Font="Poppins-Italic.ttf" Size="20" Bpp="4" IsVector="no" Direction="LTR" FallbackCharacter="?" WildcardCharacters="! \&quot;#$%&amp;\'()*+,-./0123456789:;&lt;=&gt;?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~" />
-    <Typography Id="Poppins_LightItalic_18" Font="Poppins-LightItalic.ttf" Size="18" Bpp="4" IsVector="no" Direction="LTR" FallbackCharacter="?" WildcardCharacters="! \&quot;#$%&amp;\'()*+,-./0123456789:;&lt;=&gt;?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~" />
-    <Typography Id="Poppins_Light_60" Font="Poppins-Light.ttf" Size="60" Bpp="4" IsVector="no" Direction="LTR" FallbackCharacter="?" WildcardCharacters="! \&quot;#$%&amp;\'()*+,-./0123456789:;&lt;=&gt;?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~" />
-    <Typography Id="Montserrat_SemiBold_18" Font="Montserrat-SemiBold.ttf" Size="18" Bpp="4" IsVector="no" Direction="LTR" FallbackCharacter="?" WildcardCharacters="! \&quot;#$%&amp;\'()*+,-./0123456789:;&lt;=&gt;?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~…¡¢£¤¥¦§¨©ª«¬®¯°±²³´µ¶·¸¹º»¼½¾¿–—‘’‚“”„•‰′″‹›€₤₴₽№™ÀÁÂÃÄÅÆÇÈÉÊËÌÍÎÏÐÑÒÓÔÕÖØÙÚÛÜÝÞßàáâãäåæçèéêëìíîïðñòóôõöøùúûüýþÿĀāĂăĄąĆćĈĉĊċČčĎďĐđĒēĔĕĖėĘęĚěĜĝĞğĠġĢģĤĥĦħĨĩĪīĬĭĮįİıĴĵĶķĹĺĻļĽľŁłŃńŅņŇňŊŋŌōŐőŒœŔŕŖŗŘřŚśŜŝŞşŠšŢţŤťŦŧŨũŪūŮůŰűŲųŴŵŶŷŸŹźŻżŽžАБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯабвгдеёжзийклмнопрстуфхцчшщъыьэюяЄєІіЇїҐґЉљЊњЋћЌќЏџ" EllipsisCharacter="…" />
-    <Typography Id="Montserrat_Italic_18" Font="Montserrat-Italic.ttf" Size="18" Bpp="4" IsVector="no" Direction="LTR" FallbackCharacter="?" WildcardCharacters="! \&quot;#$%&amp;\'()*+,-./0123456789:;&lt;=&gt;?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~…¡¢£¤¥¦§¨©ª«¬®¯°±²³´µ¶·¸¹º»¼½¾¿–—‘’‚“”„•‰′″‹›€₤₴₽№™ÀÁÂÃÄÅÆÇÈÉÊËÌÍÎÏÐÑÒÓÔÕÖØÙÚÛÜÝÞßàáâãäåæçèéêëìíîïðñòóôõöøùúûüýþÿĀāĂăĄąĆćĈĉĊċČčĎďĐđĒēĔĕĖėĘęĚěĜĝĞğĠġĢģĤĥĦħĨĩĪīĬĭĮįİıĴĵĶķĹĺĻļĽľŁłŃńŅņŇňŊŋŌōŐőŒœŔŕŖŗŘřŚśŜŝŞşŠšŢţŤťŦŧŨũŪūŮůŰűŲųŴŵŶŷŸŹźŻżŽžАБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯабвгдеёжзийклмнопрстуфхцчшщъыьэюяЄєІіЇїҐґЉљЊњЋћЌќЏџ" EllipsisCharacter="…" />
+    <Typography Id="Poppins_Medium_18" Font="Poppins-Medium.ttf" Size="18" Bpp="4" IsVector="no" Direction="LTR" FallbackCharacter="?" WildcardCharacters="! \&quot;#$%&amp;\'()*+,-./0123456789:;&lt;=&gt;?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~ÄÖÜßäöü" />
+    <Typography Id="Poppins_Medium_25" Font="Poppins-SemiBold.ttf" Size="25" Bpp="4" IsVector="no" Direction="LTR" FallbackCharacter="?" WildcardCharacters="! \&quot;#$%&amp;\'()*+,-./0123456789:;&lt;=&gt;?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~ÄÖÜßäöü" />
+    <Typography Id="Poppins_Medium_50" Font="Poppins-Medium.ttf" Size="50" Bpp="4" IsVector="no" Direction="LTR" FallbackCharacter="?" WildcardCharacters="! \&quot;#$%&amp;\'()*+,-./0123456789:;&lt;=&gt;?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~ÄÖÜßäöü" />
+    <Typography Id="Poppins_Medium_60" Font="Poppins-SemiBold.ttf" Size="60" Bpp="4" IsVector="no" Direction="LTR" FallbackCharacter="?" WildcardCharacters="! \&quot;#$%&amp;\'()*+,-./0123456789:;&lt;=&gt;?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~ÄÖÜßäöü" />
+    <Typography Id="Poppins_SemiBold_18" Font="Poppins-SemiBold.ttf" Size="18" Bpp="4" IsVector="no" Direction="LTR" FallbackCharacter="?" WildcardCharacters="! \&quot;#$%&amp;\'()*+,-./0123456789:;&lt;=&gt;?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~…ÄÖÜßäöü" EllipsisCharacter="…" />
+    <Typography Id="Poppins_SemiBold_20" Font="Poppins-SemiBold.ttf" Size="20" Bpp="4" IsVector="no" Direction="LTR" FallbackCharacter="?" WildcardCharacters="! \&quot;#$%&amp;\'()*+,-./0123456789:;&lt;=&gt;?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~ÄÖÜßäöü" />
+    <Typography Id="Poppins_SemiBold_22" Font="Poppins-SemiBold.ttf" Size="22" Bpp="4" IsVector="no" Direction="LTR" FallbackCharacter="?" WildcardCharacters="! \&quot;#$%&amp;\'()*+,-./0123456789:;&lt;=&gt;?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~ÄÖÜßäöü" />
+    <Typography Id="Poppins_SemiBold_25" Font="Poppins-SemiBold.ttf" Size="25" Bpp="4" IsVector="no" Direction="LTR" FallbackCharacter="?" WildcardCharacters="! \&quot;#$%&amp;\'()*+,-./0123456789:;&lt;=&gt;?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~ÄÖÜßäöü" />
+    <Typography Id="Poppins_SemiBold_26" Font="Poppins-SemiBold.ttf" Size="26" Bpp="4" IsVector="no" Direction="LTR" FallbackCharacter="?" WildcardCharacters="! \&quot;#$%&amp;\'()*+,-./0123456789:;&lt;=&gt;?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~ÄÖÜßäöü" />
+    <Typography Id="Poppins_SemiBold_27" Font="Poppins-SemiBold.ttf" Size="27" Bpp="4" IsVector="no" Direction="LTR" FallbackCharacter="?" WildcardCharacters="! \&quot;#$%&amp;\'()*+,-./0123456789:;&lt;=&gt;?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~ÄÖÜßäöü" />
+    <Typography Id="Poppins_SemiBold_30" Font="Poppins-SemiBold.ttf" Size="30" Bpp="4" IsVector="no" Direction="LTR" FallbackCharacter="?" WildcardCharacters="! \&quot;#$%&amp;\'()*+,-./0123456789:;&lt;=&gt;?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~ÄÖÜßäöü" />
+    <Typography Id="Poppins_SemiBold_35" Font="Poppins-SemiBold.ttf" Size="35" Bpp="4" IsVector="no" Direction="LTR" FallbackCharacter="?" WildcardCharacters="! \&quot;#$%&amp;\'()*+,-./0123456789:;&lt;=&gt;?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~ÄÖÜßäöü" />
+    <Typography Id="Poppins_SemiBold_40" Font="Poppins-SemiBold.ttf" Size="40" Bpp="4" IsVector="no" Direction="LTR" FallbackCharacter="?" WildcardCharacters="! \&quot;#$%&amp;\'()*+,-./0123456789:;&lt;=&gt;?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~ÄÖÜßäöü" />
+    <Typography Id="Poppins_SemiBold_60" Font="Poppins-SemiBold.ttf" Size="60" Bpp="4" IsVector="no" Direction="LTR" FallbackCharacter="?" WildcardCharacters="! \&quot;#$%&amp;\'()*+,-./0123456789:;&lt;=&gt;?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~ÄÖÜßäöü" />
+    <Typography Id="Poppins_NonTabular_SemiBold_60" Font="Poppins-Non-Tabular-SemiBold.ttf" Size="60" Bpp="4" IsVector="no" Direction="LTR" FallbackCharacter="?" WildcardCharacters="! \&quot;#$%&amp;\'()*+,-./0123456789:;&lt;=&gt;?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~ÄÖÜßäöü" />
+    <Typography Id="Poppins_Italic_18" Font="Poppins-Italic.ttf" Size="18" Bpp="4" IsVector="no" Direction="LTR" FallbackCharacter="?" WildcardCharacters="! \&quot;#$%&amp;\'()*+,-./0123456789:;&lt;=&gt;?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~…ÄÖÜßäöü" EllipsisCharacter="…" />
+    <Typography Id="Poppins_Italic_20" Font="Poppins-Italic.ttf" Size="20" Bpp="4" IsVector="no" Direction="LTR" FallbackCharacter="?" WildcardCharacters="! \&quot;#$%&amp;\'()*+,-./0123456789:;&lt;=&gt;?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~ÄÖÜßäöü" />
+    <Typography Id="Poppins_LightItalic_18" Font="Poppins-LightItalic.ttf" Size="18" Bpp="4" IsVector="no" Direction="LTR" FallbackCharacter="?" WildcardCharacters="! \&quot;#$%&amp;\'()*+,-./0123456789:;&lt;=&gt;?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~ÄÖÜßäöü" />
+    <Typography Id="Poppins_Light_60" Font="Poppins-Light.ttf" Size="60" Bpp="4" IsVector="no" Direction="LTR" FallbackCharacter="?" WildcardCharacters="! \&quot;#$%&amp;\'()*+,-./0123456789:;&lt;=&gt;?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~ÄÖÜßäöü" />
+    <Typography Id="Montserrat_SemiBold_18" Font="Montserrat-SemiBold.ttf" Size="18" Bpp="4" IsVector="no" Direction="LTR" FallbackCharacter="?" WildcardCharacters="! \&quot;#$%&amp;\'()*+,-./0123456789:;&lt;=&gt;?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~…¡¢£¤¥¦§¨©ª«¬®¯°±²³´µ¶·¸¹º»¼½¾¿–—‘’‚“”„•‰′″‹›€₤₴₽№™ÀÁÂÃÄÅÆÇÈÉÊËÌÍÎÏÐÑÒÓÔÕÖØÙÚÛÜÝÞßàáâãäåæçèéêëìíîïðñòóôõöøùúûüýþÿĀāĂăĄąĆćĈĉĊċČčĎďĐđĒēĔĕĖėĘęĚěĜĝĞğĠġĢģĤĥĦħĨĩĪīĬĭĮįİıĴĵĶķĹĺĻļĽľŁłŃńŅņŇňŊŋŌōŐőŒœŔŕŖŗŘřŚśŜŝŞşŠšŢţŤťŦŧŨũŪūŮůŰűŲųŴŵŶŷŸŹźŻżŽžАБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯабвгдеёжзийклмнопрстуфхцчшщъыьэюяЄєІіЇїҐґЉљЊњЋћЌќЏџÄÖÜßäöü" EllipsisCharacter="…" />
+    <Typography Id="Montserrat_Italic_18" Font="Montserrat-Italic.ttf" Size="18" Bpp="4" IsVector="no" Direction="LTR" FallbackCharacter="?" WildcardCharacters="! \&quot;#$%&amp;\'()*+,-./0123456789:;&lt;=&gt;?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~…¡¢£¤¥¦§¨©ª«¬®¯°±²³´µ¶·¸¹º»¼½¾¿–—‘’‚“”„•‰′″‹›€₤₴₽№™ÀÁÂÃÄÅÆÇÈÉÊËÌÍÎÏÐÑÒÓÔÕÖØÙÚÛÜÝÞßàáâãäåæçèéêëìíîïðñòóôõöøùúûüýþÿĀāĂăĄąĆćĈĉĊċČčĎďĐđĒēĔĕĖėĘęĚěĜĝĞğĠġĢģĤĥĦħĨĩĪīĬĭĮįİıĴĵĶķĹĺĻļĽľŁłŃńŅņŇňŊŋŌōŐőŒœŔŕŖŗŘřŚśŜŝŞşŠšŢţŤťŦŧŨũŪūŮůŰűŲųŴŵŶŷŸŹźŻżŽžАБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯабвгдеёжзийклмнопрстуфхцчшщъыьэюяЄєІіЇїҐґЉљЊњЋћЌќЏџÄÖÜßäöü" EllipsisCharacter="…" />
+    <Typography Id="MSPACE12" Font="MSPACETIM-Silkscreen-Fine.ttf" Size="12" Bpp="4" IsVector="no" Direction="LTR" FallbackCharacter="?" />
+    <Typography Id="MSPACE16" Font="MSPACETIM-Silkscreen-v3.ttf" Size="16" Bpp="4" IsVector="no" Direction="LTR" FallbackCharacter="?" WildcardCharacters="! \&quot;#$%&amp;\'()*+,-./0123456789:;&lt;=&gt;?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~ÄÖÜßäöü" />
+    <Typography Id="MSPACE24" Font="MSPACETIM-Silkscreen-v3.ttf" Size="24" Bpp="4" IsVector="no" Direction="LTR" FallbackCharacter="?" WildcardCharacters="! \&quot;#$%&amp;\'()*+,-./0123456789:;&lt;=&gt;?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~ÄÖÜßäöü" />
+    <Typography Id="MSPACE64" Font="MSPACETIM-Silkscreen-v3.ttf" Size="64" Bpp="4" IsVector="no" Direction="LTR" FallbackCharacter="?" WildcardCharacters="0123456789: " />
   </Typographies>
 </TextDatabase>

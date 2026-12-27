@@ -33,7 +33,7 @@
 #include "CoreBlueNRG.hpp"
 #include "PeripheralBlueNRG.hpp"
 #include "Accessory/AccessoryCentral.hpp"
-#include "Accessory/ProfileHrs.hpp"
+#include "Accessory/AccessoryProfiles.hpp"
 #include "Stub/BleServerStub.hpp"
 
 #include "GpsAiroha.hpp"
@@ -164,15 +164,16 @@ void ComponentFactory::scanModules()
                             new (std::nothrow) Ble::PeripheralBlueNRG(*pCore);
                     mpBle = pPeripheral;
 
-                    // Central-role accessory link (external HR strap). Dormant
-                    // until an app requests acquisition; self-registers
-                    // with the BLE event router. v1 ships the HRS profile only.
+                    // Central-role accessory link: the external HR strap, or
+                    // the e-bike's battery, one at a time. Dormant until an
+                    // app requests a strap or the E-Bike setting is on;
+                    // self-registers with the BLE event router.
                     if (pPeripheral) {
-                        Ble::ProfileHrs *pProfile =
-                                new (std::nothrow) Ble::ProfileHrs();
-                        if (pProfile) {
+                        Ble::AccessoryProfiles *pProfiles =
+                                new (std::nothrow) Ble::AccessoryProfiles();
+                        if (pProfiles) {
                             new (std::nothrow) Ble::AccessoryCentral(
-                                    *pCore, *pProfile, *pPeripheral);
+                                    *pCore, pProfiles->active, *pPeripheral);
                         }
                     }
                 }

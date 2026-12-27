@@ -97,6 +97,10 @@ void SettingsView::handleKeyEvent(uint8_t key)
             case Gui::Config::Menu::Top::Settings::ID_SENSORS:
                 application().gotoSettingsSensorsScreenNoTransition();
                 break;
+            case Gui::Config::Menu::Top::Settings::ID_LANGUAGE:
+                presenter->pickLanguage();
+                application().gotoSettingsClockFormatScreenNoTransition();
+                break;
             case Gui::Config::Menu::Top::Settings::ID_RESET:
                 application().gotoSettingsResetScreenNoTransition();
                 break;
@@ -174,6 +178,12 @@ void SettingsView::update()
     pS->config(T_TEXT_SENSORS);
     pN = menu.getNotSelectedItem(Gui::Config::Menu::Top::Settings::ID_SENSORS);
     pN->config(T_TEXT_SENSORS);
+
+    // LANGUAGE
+    pS = menu.getSelectedItem(Gui::Config::Menu::Top::Settings::ID_LANGUAGE);
+    pS->config(T_TEXT_LANGUAGE);
+    pN = menu.getNotSelectedItem(Gui::Config::Menu::Top::Settings::ID_LANGUAGE);
+    pN->config(T_TEXT_LANGUAGE);
 
     // RESET
     pS = menu.getSelectedItem(Gui::Config::Menu::Top::Settings::ID_RESET);

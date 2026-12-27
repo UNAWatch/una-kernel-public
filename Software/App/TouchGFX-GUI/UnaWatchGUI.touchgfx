@@ -1440,7 +1440,6 @@
       },
       {
         "Name": "Home",
-        "CanvasBufferSize": 3600,
         "Components": [
           {
             "Type": "CustomContainerInstance",
@@ -1456,7 +1455,7 @@
             "Width": 240,
             "Height": 240,
             "LockPosition": true,
-            "CustomContainerDefinitionName": "WatchFace1"
+            "CustomContainerDefinitionName": "WatchFace2"
           }
         ],
         "Interactions": [
@@ -1491,7 +1490,7 @@
             "Width": 240,
             "Height": 240,
             "LockPosition": true,
-            "CustomContainerDefinitionName": "WatchFace1"
+            "CustomContainerDefinitionName": "WatchFace2"
           },
           {
             "Type": "CustomContainerInstance",
@@ -1697,7 +1696,6 @@
       },
       {
         "Name": "AppStartFailed",
-        "CanvasBufferSize": 3600,
         "Components": [
           {
             "Type": "Image",
@@ -1723,8 +1721,7 @@
               "Red": 192,
               "Green": 192,
               "Blue": 192
-            },
-            "AutoSize": false
+            }
           }
         ],
         "Interactions": [
@@ -3616,10 +3613,10 @@
             "Name": "backgroung",
             "X": 16,
             "Y": 87,
-            "Width": 220,
+            "Width": 233,
             "Height": 66,
             "LockPosition": true,
-            "RelativeFilename": "Background_TealDark.png"
+            "RelativeFilename": "Background_TealDark_Full.png"
           },
           {
             "Type": "ScrollWheel",
@@ -4687,6 +4684,408 @@
             },
             "Wildcard1": {
               "TextId": "__SingleUse_6H2Z",
+              "UseBuffer": true,
+              "BufferSize": 20
+            }
+          }
+        ],
+        "Interactions": []
+      },
+      {
+        "Name": "WatchFace2",
+        "X": 1,
+        "Y": 1,
+        "Width": 240,
+        "Height": 240,
+        "Components": [
+          {
+            "Type": "CustomContainerInstance",
+            "Name": "clock",
+            "Y": 70,
+            "Width": 240,
+            "Height": 77,
+            "CustomContainerDefinitionName": "ClockHome2"
+          },
+          {
+            "Type": "TextArea",
+            "Name": "batteryText",
+            "X": -1,
+            "Y": 147,
+            "Width": 80,
+            "Height": 28,
+            "TextId": "CWT_BATTERY_PERCENT",
+            "TextRotation": "0",
+            "Color": {
+              "Red": 255,
+              "Green": 255,
+              "Blue": 255
+            },
+            "Wildcard1": {
+              "TextId": "__SingleUse_CH5X",
+              "UseBuffer": true,
+              "BufferSize": 4
+            }
+          },
+          {
+            "Type": "TextArea",
+            "Name": "BAT_Text",
+            "X": 7,
+            "Y": 138,
+            "Width": 64,
+            "Height": 15,
+            "TextId": "__SingleUse_9TCX",
+            "TextRotation": "0",
+            "Color": {
+              "Red": 145,
+              "Green": 145,
+              "Blue": 145
+            }
+          },
+          {
+            "Type": "TextArea",
+            "Name": "pulseLabel",
+            "X": 87,
+            "Y": 138,
+            "Width": 64,
+            "Height": 15,
+            "TextId": "__SingleUse_W2PL",
+            "TextRotation": "0",
+            "Color": {
+              "Red": 145,
+              "Green": 145,
+              "Blue": 145
+            }
+          },
+          {
+            "Type": "TextArea",
+            "Name": "pulseText",
+            "X": 79,
+            "Y": 147,
+            "Width": 80,
+            "Height": 28,
+            "TextId": "TMP_MSPACE_24",
+            "TextRotation": "0",
+            "Color": {
+              "Red": 255,
+              "Green": 255,
+              "Blue": 255
+            },
+            "Wildcard1": {
+              "TextId": "__SingleUse_W2PV",
+              "UseBuffer": true,
+              "BufferSize": 5
+            }
+          },
+          {
+            "Type": "TextArea",
+            "Name": "tempLabel",
+            "X": 167,
+            "Y": 138,
+            "Width": 64,
+            "Height": 15,
+            "TextId": "__SingleUse_W2TL",
+            "TextRotation": "0",
+            "Color": {
+              "Red": 145,
+              "Green": 145,
+              "Blue": 145
+            }
+          },
+          {
+            "Type": "TextArea",
+            "Name": "tempText",
+            "X": 159,
+            "Y": 147,
+            "Width": 80,
+            "Height": 28,
+            "TextId": "TMP_MSPACE_24",
+            "TextRotation": "0",
+            "Color": {
+              "Red": 255,
+              "Green": 255,
+              "Blue": 255
+            },
+            "Wildcard1": {
+              "TextId": "__SingleUse_W2TV",
+              "UseBuffer": true,
+              "BufferSize": 5
+            }
+          },
+          {
+            "Type": "Image",
+            "Name": "riseIcon",
+            "X": 113,
+            "Y": 13,
+            "Width": 15,
+            "Height": 11,
+            "RelativeFilename": "sunrise_small.png"
+          },
+          {
+            "Type": "TextArea",
+            "Name": "riseText",
+            "X": 79,
+            "Y": 21,
+            "Width": 80,
+            "Height": 28,
+            "TextId": "TMP_MSPACE_24",
+            "TextRotation": "0",
+            "Color": {
+              "Red": 255,
+              "Green": 255,
+              "Blue": 255
+            },
+            "Wildcard1": {
+              "TextId": "__SingleUse_SRVL",
+              "UseBuffer": true,
+              "BufferSize": 7
+            }
+          },
+          {
+            "Type": "Image",
+            "Name": "setIcon",
+            "X": 113,
+            "Y": 200,
+            "Width": 15,
+            "Height": 11,
+            "RelativeFilename": "sunset_small.png"
+          },
+          {
+            "Type": "TextArea",
+            "Name": "setText",
+            "X": 79,
+            "Y": 208,
+            "Width": 80,
+            "Height": 28,
+            "TextId": "TMP_MSPACE_24",
+            "TextRotation": "0",
+            "Color": {
+              "Red": 255,
+              "Green": 255,
+              "Blue": 255
+            },
+            "Wildcard1": {
+              "TextId": "__SingleUse_SSVL",
+              "UseBuffer": true,
+              "BufferSize": 7
+            }
+          },
+          {
+            "Type": "TextArea",
+            "Name": "restLabel",
+            "X": 27,
+            "Y": 42,
+            "Width": 64,
+            "Height": 15,
+            "TextId": "__SingleUse_RHLB",
+            "TextRotation": "0",
+            "Color": {
+              "Red": 145,
+              "Green": 145,
+              "Blue": 145
+            }
+          },
+          {
+            "Type": "TextArea",
+            "Name": "restText",
+            "X": 19,
+            "Y": 51,
+            "Width": 80,
+            "Height": 28,
+            "TextId": "TMP_MSPACE_24",
+            "TextRotation": "0",
+            "Color": {
+              "Red": 255,
+              "Green": 255,
+              "Blue": 255
+            },
+            "Wildcard1": {
+              "TextId": "__SingleUse_RHVL",
+              "UseBuffer": true,
+              "BufferSize": 7
+            }
+          },
+          {
+            "Type": "TextArea",
+            "Name": "hpaLabel",
+            "X": 87,
+            "Y": 42,
+            "Width": 64,
+            "Height": 15,
+            "TextId": "__SingleUse_HPLB",
+            "TextRotation": "0",
+            "Color": {
+              "Red": 145,
+              "Green": 145,
+              "Blue": 145
+            }
+          },
+          {
+            "Type": "TextArea",
+            "Name": "hpaText",
+            "X": 79,
+            "Y": 51,
+            "Width": 80,
+            "Height": 28,
+            "TextId": "TMP_MSPACE_24",
+            "TextRotation": "0",
+            "Color": {
+              "Red": 255,
+              "Green": 255,
+              "Blue": 255
+            },
+            "Wildcard1": {
+              "TextId": "__SingleUse_HPVL",
+              "UseBuffer": true,
+              "BufferSize": 7
+            }
+          },
+          {
+            "Type": "TextArea",
+            "Name": "altLabel",
+            "X": 147,
+            "Y": 42,
+            "Width": 64,
+            "Height": 15,
+            "TextId": "__SingleUse_ALLB",
+            "TextRotation": "0",
+            "Color": {
+              "Red": 145,
+              "Green": 145,
+              "Blue": 145
+            }
+          },
+          {
+            "Type": "TextArea",
+            "Name": "altText",
+            "X": 139,
+            "Y": 51,
+            "Width": 80,
+            "Height": 28,
+            "TextId": "TMP_MSPACE_24",
+            "TextRotation": "0",
+            "Color": {
+              "Red": 255,
+              "Green": 255,
+              "Blue": 255
+            },
+            "Wildcard1": {
+              "TextId": "__SingleUse_ALVL",
+              "UseBuffer": true,
+              "BufferSize": 7
+            }
+          },
+          {
+            "Type": "TextArea",
+            "Name": "kmLabel",
+            "X": 47,
+            "Y": 167,
+            "Width": 64,
+            "Height": 15,
+            "TextId": "__SingleUse_KMLB",
+            "TextRotation": "0",
+            "Color": {
+              "Red": 145,
+              "Green": 145,
+              "Blue": 145
+            }
+          },
+          {
+            "Type": "TextArea",
+            "Name": "kmText",
+            "X": 39,
+            "Y": 176,
+            "Width": 80,
+            "Height": 28,
+            "TextId": "TMP_MSPACE_24",
+            "TextRotation": "0",
+            "Color": {
+              "Red": 255,
+              "Green": 255,
+              "Blue": 255
+            },
+            "Wildcard1": {
+              "TextId": "__SingleUse_KMVL",
+              "UseBuffer": true,
+              "BufferSize": 7
+            }
+          },
+          {
+            "Type": "TextArea",
+            "Name": "kcalLabel",
+            "X": 127,
+            "Y": 167,
+            "Width": 64,
+            "Height": 15,
+            "TextId": "__SingleUse_KCLB",
+            "TextRotation": "0",
+            "Color": {
+              "Red": 145,
+              "Green": 145,
+              "Blue": 145
+            }
+          },
+          {
+            "Type": "TextArea",
+            "Name": "kcalText",
+            "X": 119,
+            "Y": 176,
+            "Width": 80,
+            "Height": 28,
+            "TextId": "TMP_MSPACE_24",
+            "TextRotation": "0",
+            "Color": {
+              "Red": 255,
+              "Green": 255,
+              "Blue": 255
+            },
+            "Wildcard1": {
+              "TextId": "__SingleUse_KCVL",
+              "UseBuffer": true,
+              "BufferSize": 7
+            }
+          }
+        ],
+        "Interactions": []
+      },
+      {
+        "Name": "ClockHome2",
+        "Width": 240,
+        "Height": 77,
+        "Components": [
+          {
+            "Type": "TextArea",
+            "Name": "time",
+            "X": -4,
+            "Width": 240,
+            "Height": 75,
+            "TextId": "TMP_MSPACE_64",
+            "TextRotation": "0",
+            "Color": {
+              "Red": 255,
+              "Green": 255,
+              "Blue": 255
+            },
+            "Wildcard1": {
+              "TextId": "__SingleUse_W2TM",
+              "UseBuffer": true,
+              "BufferSize": 10
+            }
+          },
+          {
+            "Type": "TextArea",
+            "Name": "date",
+            "X": -1,
+            "Width": 240,
+            "Height": 19,
+            "TextId": "TMP_MSPACE_16",
+            "TextRotation": "0",
+            "Color": {
+              "Red": 148,
+              "Green": 148,
+              "Blue": 148
+            },
+            "Wildcard1": {
+              "TextId": "__SingleUse_W2DT",
               "UseBuffer": true,
               "BufferSize": 20
             }

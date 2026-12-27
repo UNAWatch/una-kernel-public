@@ -18,6 +18,8 @@ namespace Gui
 {
 namespace Labels
 {
+using touchgfx::TypedTextId;
+
 
 /// Texts of the backlight timeouts, in WatchSettingsLocal::Backlight::kTimeoutsS order.
 constexpr TypedTextId kBacklightTimeouts[] = { T_TEXT_5_SEC, T_TEXT_10_SEC, T_TEXT_15_SEC };

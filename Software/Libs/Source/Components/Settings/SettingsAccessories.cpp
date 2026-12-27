@@ -62,6 +62,10 @@ bool Accessories::parse(const char*               buff,
         }
     }
 
+    // v3: absent in older files, which leaves the e-bike off.
+    settings.ebike = false;
+    r.get("ebike", settings.ebike);
+
     settings.accessories.clear();
 
     size_t count = 0;
@@ -116,6 +120,7 @@ size_t Accessories::create(const WatchSettingsAccessories& settings,
 
     w.add("version", WatchSettingsAccessories::kVersion);
     w.add("mode", static_cast<uint8_t>(settings.mode));
+    w.add("ebike", settings.ebike);
 
     w.startArray("accessories", settings.accessories.size());
     for (const RememberedAccessory& a : settings.accessories) {

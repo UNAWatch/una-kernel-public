@@ -36,6 +36,10 @@ struct Typography
     static const touchgfx::FontId POPPINS_LIGHT_60 = 20;
     static const touchgfx::FontId MONTSERRAT_SEMIBOLD_18 = 21;
     static const touchgfx::FontId MONTSERRAT_ITALIC_18 = 22;
+    static const touchgfx::FontId MSPACE12 = 23;
+    static const touchgfx::FontId MSPACE16 = 24;
+    static const touchgfx::FontId MSPACE24 = 25;
+    static const touchgfx::FontId MSPACE64 = 26;
 };
 
 struct TypographyFontIndex
@@ -63,7 +67,11 @@ struct TypographyFontIndex
     static const touchgfx::FontId POPPINS_LIGHT_60 = 18;               // Poppins_Light_60_2bpp
     static const touchgfx::FontId MONTSERRAT_SEMIBOLD_18 = 19;         // Montserrat_SemiBold_18_2bpp
     static const touchgfx::FontId MONTSERRAT_ITALIC_18 = 20;           // Montserrat_Italic_18_2bpp
-    static const uint16_t NUMBER_OF_FONTS = 21;
+    static const touchgfx::FontId MSPACE12 = 21;                       // MSPACETIM_Silkscreen_Fine_12_2bpp
+    static const touchgfx::FontId MSPACE16 = 22;                       // MSPACETIM_Silkscreen_v3_16_2bpp
+    static const touchgfx::FontId MSPACE24 = 23;                       // MSPACETIM_Silkscreen_v3_24_2bpp
+    static const touchgfx::FontId MSPACE64 = 24;                       // MSPACETIM_Silkscreen_v3_64_2bpp
+    static const uint16_t NUMBER_OF_FONTS = 25;
 };
 
 class ApplicationFontProvider : public touchgfx::FontProvider

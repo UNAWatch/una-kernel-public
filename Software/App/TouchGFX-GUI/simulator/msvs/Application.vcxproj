@@ -265,6 +265,11 @@
     <ClCompile Include="..\..\gui\src\settingssleep_screen\SettingsSleepPresenter.cpp"/>
     <ClCompile Include="..\..\gui\src\settingssleep_screen\SettingsSleepView.cpp"/>
     <ClCompile Include="..\..\generated\gui_generated\src\settingssleep_screen\SettingsSleepViewBase.cpp"/>
+    <ClCompile Include="..\..\gui\src\containers\ClockHome2.cpp"/>
+    <ClCompile Include="..\..\generated\gui_generated\src\containers\ClockHome2Base.cpp"/>
+    <ClCompile Include="..\..\gui\src\containers\WatchFace2.cpp"/>
+    <ClCompile Include="..\..\generated\gui_generated\src\containers\WatchFace2Base.cpp"/>
+    <ClCompile Include="..\..\gui\src\containers\SleepCard.cpp"/>
   </ItemGroup>
   <ItemGroup>
     <None Include="$(ApplicationRoot)\assets\texts\texts.xml"/>
@@ -663,6 +668,11 @@
     <ClInclude Include="..\..\gui\include\gui\settingssleep_screen\SettingsSleepView.hpp"/>
     <ClInclude Include="..\..\generated\gui_generated\include\gui_generated\settingssleep_screen\SettingsSleepViewBase.hpp"/>
     <ClInclude Include="..\..\gui\include\gui\common\BacklightLabels.hpp"/>
+    <ClInclude Include="..\..\gui\include\gui\containers\ClockHome2.hpp"/>
+    <ClInclude Include="..\..\generated\gui_generated\include\gui_generated\containers\ClockHome2Base.hpp"/>
+    <ClInclude Include="..\..\gui\include\gui\containers\WatchFace2.hpp"/>
+    <ClInclude Include="..\..\generated\gui_generated\include\gui_generated\containers\WatchFace2Base.hpp"/>
+    <ClInclude Include="..\..\gui\include\gui\containers\SleepCard.hpp"/>
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="$(ApplicationRoot)\generated\simulator\touchgfx.rc"/>

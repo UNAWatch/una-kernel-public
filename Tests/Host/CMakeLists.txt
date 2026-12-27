@@ -44,6 +44,7 @@ set(KERNEL_LIB_SOURCES
     "${UNA_KERNEL_ROOT}/Software/Libs/Source/Components/ChargeThermalMonitor.cpp"
     "${UNA_KERNEL_ROOT}/Software/Libs/Source/Components/ErrorArbiter.cpp"
     "${UNA_KERNEL_ROOT}/Software/Libs/Source/Components/External/BLE/EventRouter.cpp"
+    "${UNA_KERNEL_ROOT}/Software/Libs/Source/Components/External/BLE/Accessory/ProfileBas.cpp"
     "${UNA_KERNEL_ROOT}/Software/Libs/Source/Components/External/BLE/Accessory/ProfileHrs.cpp"
     "${UNA_KERNEL_ROOT}/Software/Libs/Source/Components/External/BLE/Accessory/RevolutionRateEstimator.cpp"
     "${UNA_KERNEL_ROOT}/Software/Libs/Source/Components/External/BLE/Accessory/AccessoryAdvParser.cpp"
@@ -152,6 +153,9 @@ add_executable(una-host-tests
     kernel/EpoParser_test.cpp
     kernel/ErrorArbiter_test.cpp
     kernel/EventRouter_test.cpp
+    kernel/FaceData_test.cpp
+    kernel/StormWatch_test.cpp
+    kernel/SleepWatch_test.cpp
     kernel/FaceTilt_test.cpp
     kernel/FramePacer_test.cpp
     kernel/GlanceCache_test.cpp
@@ -199,6 +203,7 @@ add_executable(una-host-tests
     kernel/MS5837_test.cpp
     kernel/NotificationVibration_test.cpp
     kernel/NowPlayingTracker_test.cpp
+    kernel/ProfileBas_test.cpp
     kernel/ProfileCps_test.cpp
     kernel/ProfileCsc_test.cpp
     kernel/ProfileHrs_test.cpp
@@ -208,6 +213,7 @@ add_executable(una-host-tests
     kernel/SensorDataQueue_test.cpp
     kernel/SensorListener_test.cpp
     kernel/SessionFiles_test.cpp
+    kernel/SettingsAccessories_test.cpp
     kernel/SettingsLocalManager_test.cpp
     kernel/SettingsManagerBase_test.cpp
     kernel/SleepSchedule_test.cpp
@@ -223,11 +229,14 @@ add_executable(una-host-tests
 # for these source files only. The local settings manager is compiled here, not
 # in the library, to be one of them.
 set(LOCAL_SETTINGS_SOURCE "${UNA_KERNEL_ROOT}/Software/Libs/Source/Components/Settings/SettingsLocalManager.cpp")
-target_sources(una-host-tests PRIVATE ${LOCAL_SETTINGS_SOURCE})
+set(ACCESSORY_SETTINGS_SOURCE "${UNA_KERNEL_ROOT}/Software/Libs/Source/Components/Settings/SettingsAccessories.cpp")
+target_sources(una-host-tests PRIVATE ${LOCAL_SETTINGS_SOURCE} ${ACCESSORY_SETTINGS_SOURCE})
 set_source_files_properties(
+    kernel/SettingsAccessories_test.cpp
     kernel/SettingsLocalManager_test.cpp
     kernel/SettingsManagerBase_test.cpp
     ${LOCAL_SETTINGS_SOURCE}
+    ${ACCESSORY_SETTINGS_SOURCE}
     PROPERTIES INCLUDE_DIRECTORIES
     "${CMAKE_CURRENT_LIST_DIR}/include/FakeFs;${UNA_KERNEL_ROOT}/Software/Libs/Header/Components/Settings"
 )

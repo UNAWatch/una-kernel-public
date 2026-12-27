@@ -9,6 +9,9 @@ void SettingsResetView::setupScreen()
 {
     SettingsResetViewBase::setupScreen();
 
+    // Centred for any language: the generated position suits the English text.
+    text.setX((touchgfx::HAL::DISPLAY_WIDTH - text.getWidth()) / 2);
+
     title.set(T_TEXT_SETTINGS_UC);
 }
 

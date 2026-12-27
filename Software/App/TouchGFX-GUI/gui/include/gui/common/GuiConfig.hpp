@@ -186,6 +186,7 @@ enum Id {
     ID_VIBRATION,
     ID_GNSS,
     ID_SENSORS,
+    ID_LANGUAGE,
     ID_DEVICE,
     ID_RESET,
 
@@ -222,6 +223,7 @@ namespace Backlight
  */
 enum Id {
     ID_GESTURE = 0,
+    ID_NIGHT_ONLY,
     ID_TIMEOUT,
     ID_SLEEP_MODE,
 

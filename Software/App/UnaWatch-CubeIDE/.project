@@ -3819,9 +3819,24 @@
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/External/BLE/Accessory/ProfileCsc.hpp</locationURI>
 		</link>
 		<link>
+			<name>Libs/Header/Components/External/BLE/Accessory/AccessoryProfiles.hpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/External/BLE/Accessory/AccessoryProfiles.hpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Header/Components/External/BLE/Accessory/ProfileBas.hpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/External/BLE/Accessory/ProfileBas.hpp</locationURI>
+		</link>
+		<link>
 			<name>Libs/Header/Components/External/BLE/Accessory/ProfileHrs.hpp</name>
 			<type>1</type>
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/External/BLE/Accessory/ProfileHrs.hpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Header/Components/External/BLE/Accessory/ProfileSwitch.hpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/External/BLE/Accessory/ProfileSwitch.hpp</locationURI>
 		</link>
 		<link>
 			<name>Libs/Header/Components/External/BLE/Accessory/RevolutionRateEstimator.hpp</name>
@@ -4302,6 +4317,11 @@
 			<name>Libs/Source/Components/External/BLE/Accessory/ProfileCsc.cpp</name>
 			<type>1</type>
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/External/BLE/Accessory/ProfileCsc.cpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Source/Components/External/BLE/Accessory/ProfileBas.cpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/External/BLE/Accessory/ProfileBas.cpp</locationURI>
 		</link>
 		<link>
 			<name>Libs/Source/Components/External/BLE/Accessory/ProfileHrs.cpp</name>

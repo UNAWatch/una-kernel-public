@@ -52,6 +52,7 @@ struct AccessorySample {
         HeartRate,      // value = beats per minute
         CyclingPower,   // CPS 0x1818: power, plus optional crank/wheel counters
         CyclingRevs,    // CSC 0x1816: crank and/or wheel counters, no power
+        BatteryLevel,   // BAS 0x180F: value = state of charge, 0..100 %
     };
 
     /**
@@ -131,6 +132,17 @@ public:
      * @brief   16-bit primary service UUID to scan/connect for (e.g. 0x180D).
      */
     virtual uint16_t serviceUuid() const = 0;
+
+    /**
+     * @brief   Bluetooth SIG company identifier to look for in the advertised
+     *          Manufacturer Specific Data, or 0 for none.
+     *
+     * For peers that offer the profile's service but do not advertise it. A
+     * Shimano e-bike lists only its own 128-bit services and its company ID,
+     * yet carries the standard Battery Service once connected. An advertiser
+     * matched this way is reported as if it had listed serviceUuid().
+     */
+    virtual uint16_t advertisedCompanyId() const { return 0; }
 
     /**
      * @brief   16-bit characteristic UUID to subscribe to (e.g. 0x2A37).

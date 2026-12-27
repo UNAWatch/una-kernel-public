@@ -164,6 +164,23 @@ public:
     bool isStreaming() const { return mLink.isStreaming(); }
 
     /**
+     * @brief   Whether nothing is in progress: no acquisition, no settings
+     *          scan and no link. Only then may the profile be swapped.
+     */
+    bool isIdle() const
+    {
+        return (mState == State::IDLE || mState == State::FAILED) &&
+               !mDiscovery && mLink.isIdle();
+    }
+
+    /**
+     * @brief   Keep searching at the slow duty instead of giving up when the
+     *          first search finds nothing. Applies from the next
+     *          requestAcquire(); release() does not clear it.
+     */
+    void setPersistent(bool on) { mPersistent = on; }
+
+    /**
      * @brief   Attach (or clear, nullptr) the decoded-sample sink.
      */
     void attachSampleCallback(SampleCallback *cb) { mpSampleCb = cb; }
@@ -304,6 +321,7 @@ private:
     uint8_t  mScanFailStreak { 0 };   // consecutive scan-start failures
     bool     mScanPausedForPhone { false };
     bool     mSlowRetry { false };    // re-acquire ladder: fast burst exhausted, now low-duty
+    bool     mPersistent { false };   // never give up NotFound; see setPersistent()
 
     // Discovery-scan (settings) mode: report devices instead of connecting.
     bool          mDiscovery { false };

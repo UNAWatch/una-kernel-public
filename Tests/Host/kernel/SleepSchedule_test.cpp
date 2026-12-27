@@ -315,7 +315,7 @@ TEST(SleepSchedule, GuiCopyCarriesGesture)
 
 TEST(SleepSchedule, LiftToWakeOnByDefault)
 {
-    EXPECT_TRUE(SleepMode::liftToWake(WatchSettingsLocal {}));
+    EXPECT_TRUE(SleepMode::liftToWake(WatchSettingsLocal {}, true));
 }
 
 TEST(SleepSchedule, LiftToWakeNeedsGestureAndAwake)
@@ -323,19 +323,31 @@ TEST(SleepSchedule, LiftToWakeNeedsGestureAndAwake)
     WatchSettingsLocal s;
 
     s.backlight.gesture = false;
-    EXPECT_FALSE(SleepMode::liftToWake(s));
+    EXPECT_FALSE(SleepMode::liftToWake(s, false));
 
     s.backlight.gesture = true;
     SleepMode::set(s, true);
-    EXPECT_FALSE(SleepMode::liftToWake(s));
+    EXPECT_FALSE(SleepMode::liftToWake(s, false));
 
     // Gesture off stays off when sleep ends.
     s.backlight.gesture = false;
     SleepMode::set(s, false);
-    EXPECT_FALSE(SleepMode::liftToWake(s));
+    EXPECT_FALSE(SleepMode::liftToWake(s, false));
 
     s.backlight.gesture = true;
-    EXPECT_TRUE(SleepMode::liftToWake(s));
+    EXPECT_TRUE(SleepMode::liftToWake(s, false));
+}
+
+TEST(SleepSchedule, NightOnlyHoldsLiftToWakeBackInDaylight)
+{
+    WatchSettingsLocal s;
+    s.backlight.nightOnly = true;
+    EXPECT_FALSE(SleepMode::liftToWake(s, true));
+    EXPECT_TRUE(SleepMode::liftToWake(s, false));
+
+    // It never turns lift-to-wake on.
+    s.backlight.gesture = false;
+    EXPECT_FALSE(SleepMode::liftToWake(s, false));
 }
 
 } // namespace

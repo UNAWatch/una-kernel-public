@@ -23,6 +23,7 @@ void MotionTracker::onUpdate(bool detected, uint32_t tsMs)
     // The first sample seeds the clock so a measurement taken right after
     // the sensor connects is anchored to that moment, not to time 0.
     if (!mSeeded || detected != mDetected) {
+        mMotionMs = motionMs(tsMs);
         mLastTsMs = tsMs;
     }
     mDetected = detected;

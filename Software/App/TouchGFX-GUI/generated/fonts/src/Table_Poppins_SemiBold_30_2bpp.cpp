@@ -98,7 +98,14 @@ KEEP extern const touchgfx::GlyphNode glyphs_Poppins_SemiBold_30_2bpp[] FONT_TAB
     {  7143, 0x007B,  10,  34,  28,   3,  15,   0,   0, 0x00 }, // braceleft
     {  7228, 0x007C,   5,  28,  24,   2,   9,   0,   0, 0x00 }, // bar
     {  7263, 0x007D,  10,  34,  28,   2,  15,   0,   0, 0x00 }, // braceright
-    {  7348, 0x007E,  16,   6,  13,   1,  18,   0,   0, 0x00 }  // asciitilde
+    {  7348, 0x007E,  16,   6,  13,   1,  18,   0,   0, 0x00 }, // asciitilde
+    {  7372, 0x00C4,  20,  27,  27,   1,  21,   0,   0, 0x00 }, // Adieresis
+    {  7507, 0x00D6,  22,  27,  27,   1,  24,   0,   0, 0x00 }, // Odieresis
+    {  7656, 0x00DC,  17,  27,  27,   2,  21,   0,   0, 0x00 }, // Udieresis
+    {  7771, 0x00DF,  20,  24,  24,   1,  22,   0,   0, 0x00 }, // germandbls
+    {  7891, 0x00E4,  18,  23,  23,   1,  20,   0,   0, 0x00 }, // adieresis
+    {  7995, 0x00F6,  17,  23,  23,   1,  19,   0,   0, 0x00 }, // odieresis
+    {  8093, 0x00FC,  16,  23,  23,   2,  20,   0,   0, 0x00 }  // udieresis
 };
 
 // GSUB tables:
@@ -118,6 +125,6 @@ touchgfx::GeneratedFont& getFont_Poppins_SemiBold_30_2bpp();
 
 touchgfx::GeneratedFont& getFont_Poppins_SemiBold_30_2bpp()
 {
-    static touchgfx::GeneratedFont Poppins_SemiBold_30_2bpp(glyphs_Poppins_SemiBold_30_2bpp, 95, 38, 30, 0, 0, 2, 0, 1, 0, unicodes_Poppins_SemiBold_30_2bpp, kerning_Poppins_SemiBold_30_2bpp, 63, 0, 0, 0);
+    static touchgfx::GeneratedFont Poppins_SemiBold_30_2bpp(glyphs_Poppins_SemiBold_30_2bpp, 102, 38, 30, 0, 0, 2, 0, 1, 0, unicodes_Poppins_SemiBold_30_2bpp, kerning_Poppins_SemiBold_30_2bpp, 63, 0, 0, 0);
     return Poppins_SemiBold_30_2bpp;
 }

@@ -109,7 +109,8 @@ void SettingsDeviceView::update()
     // DEVELOPER_MODE: R1 switches it
     pItem = menu.getItem(Gui::Config::Menu::Top::Settings::Device::ID_DEVELOPER_MODE);
     pItem->setTitle(T_TEXT_DEVELOPER);
-    pItem->setValue(mDeveloperMode ? "On" : "Off");
+    pItem->setValue(const_cast<touchgfx::Unicode::UnicodeChar *>(
+            touchgfx::TypedText(mDeveloperMode ? T_TEXT_ON : T_TEXT_OFF).getText()));
 
     menu.invalidate();
 }

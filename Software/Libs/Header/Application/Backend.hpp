@@ -11,6 +11,7 @@
 #define APPLICATION_BACKEND_HPP
 
 #include <atomic>
+#include <cmath>
 
 #include "GuiBackendInterface.hpp"
 #include "OS.hpp"
@@ -80,7 +81,6 @@ struct Backend : public IGuiBackend,
                  public Ble::CustomCommandService::Callback,
                  public Interface::IGps::Callback,
                  public App::LifeCycleCallback,
-                 public DailyHealth::Service::Callback,
                  public UsbDevice::Callback,
                  public ErrorMonitor::Callback,
                  public Ble::AccessoryCentral::ScanCallback,
@@ -211,6 +211,51 @@ private:
     /// IMU, so holding it costs next to nothing.
     Sensor::Connection mWristWake;
 
+    /// Temperature and pressure for the watch face. Written by the sensor
+    /// task, read by the backend thread; NAN until the first reading.
+    Sensor::Connection mAmbient;
+    Sensor::Connection mPressure;
+    std::atomic<float> mAmbientDegC { NAN };
+    std::atomic<float> mPressurePa { NAN };
+
+    /// The sun is up, for lift-to-wake's Night Only. Worked out every minute.
+    bool mDaylight = false;
+
+    /// Fed once a minute while the storm alert is on.
+    StormWatch mStormWatch;
+
+    /// Fed once a minute while the sleep time is on.
+    SleepWatch mSleepWatch;
+    uint32_t   mSleepMotionMs = 0;      ///< Counters as of the last minute
+    uint32_t   mSleepSteps    = 0;
+
+    /// The minutes since last noon at most, to tune SleepWatch with. Written
+    /// to one file a day at noon rather than minute by minute, which would
+    /// keep the flash busy all night.
+    struct SleepLogEntry {
+        uint8_t           motionS;
+        uint8_t           steps;
+        uint8_t           hr;
+        bool              worn;
+        SleepWatch::Phase phase;
+    };
+    static constexpr uint16_t skSleepLogSize = 16 * 60;     ///< From eight in the evening
+    static constexpr uint32_t skSleepLogKeep = 30;          ///< Files
+    std::vector<SleepLogEntry> mSleepLog;                   ///< A ring once full; no memory while off
+    uint16_t mSleepLogNext = 0;
+    bool     mSleepLogDue  = false;
+
+    void updateSleep(uint32_t steps);
+    void writeSleepLog(time_t now);
+
+    std::atomic<float> mSeaLevelPa { NAN };
+    static constexpr float skFaceSensorPeriodMs = 60.0f * 1000.0f;
+
+    /// Send the watch face its latest heart rate, daily values and FaceData.
+    /// Once a minute, together with the time, so the panel is written once.
+    void sendFaceReadings();
+    void sendDailyHealth(const DailyHealth::DailyRecord &record);
+
     /// How long the backlight stays on after a button, a tilt, USB or boot.
     uint32_t backlightTimeoutMs();
 
@@ -222,7 +267,7 @@ private:
     /// off, disconnect it otherwise.
     void updateLiftToWake();
 
-    // ISensorDataListener - the wrist-wakeup gesture
+    // ISensorDataListener - the wrist-wakeup gesture, temperature and pressure
     void onSdlNewData(uint16_t                 handle,
                       const SDK::Sensor::Data* base,
                       uint16_t                 count,
@@ -526,6 +571,7 @@ private:
     void guiHandler(const G2BEvent::AccessoryScanStop &evt);
     void guiHandler(const G2BEvent::AccessoryForget &evt);
     void guiHandler(const G2BEvent::AccessoryRemember &evt);
+    void guiHandler(const G2BEvent::AccessoryEbikeSet &evt);
 
     // Ble::AccessoryCentral::ScanCallback - forwards discovery results to GUI.
     void onScanResult(const Ble::AccessoryCentral::ScanResult &result) override;
@@ -644,9 +690,6 @@ private:
      virtual void onWidgetStart(App::Application *app) override;
      virtual void onWidgetUpdate(App::Application *app, const App::WidgetContent &content) override;
      virtual void onWidgetStop(App::Application *app) override;
-
-     // Daily Health
-     virtual void onDailyValuesChange(DailyHealth::DailyRecord record) override;
 
      // USB
      virtual void onHostConfigured() override;

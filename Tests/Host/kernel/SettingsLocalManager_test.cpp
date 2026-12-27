@@ -60,6 +60,7 @@ TEST_F(SettingsLocalTimeZone, EveryZoneSurvivesARestart)
 {
     WatchSettingsLocal s = manager().getSettings();
     s.watchfaceAppId = 0xFEDCBA9876543210u;
+    s.language = WatchSettingsLocal::LANGUAGE_GERMAN;
     for (WatchSettingsLocal::Sleep::Window &w : s.sleep.days) {
         w.startMin = 1439;
         w.endMin = 1438;
@@ -99,4 +100,68 @@ TEST_F(SettingsLocalTimeZone, AnythingElseIsAuto)
     EXPECT_EQ(zoneLoadedFrom(R"({"version":6,"clock":{"timeZone":""}})"), TimeZoneTable::kAuto);
     EXPECT_EQ(zoneLoadedFrom(R"({"version":6,"clock":{"timeZone":"Mars/Olympus_Mons"}})"), TimeZoneTable::kAuto);
     EXPECT_EQ(zoneLoadedFrom(R"({"version":6,"clock":{"timeZone":3}})"), TimeZoneTable::kAuto);
+}
+
+TEST_F(SettingsLocalTimeZone, LanguageSurvivesARestart)
+{
+    WatchSettingsLocal s = manager().getSettings();
+    EXPECT_EQ(s.language, WatchSettingsLocal::LANGUAGE_ENGLISH);
+    s.language = WatchSettingsLocal::LANGUAGE_GERMAN;
+    ASSERT_TRUE(manager().saveSettings(s));
+
+    const std::string saved = file();
+    manager().setDefault();
+    file() = saved;
+    ASSERT_TRUE(manager().load());
+    EXPECT_EQ(manager().getSettings().language, WatchSettingsLocal::LANGUAGE_GERMAN);
+}
+
+TEST_F(SettingsLocalTimeZone, NightOnlySurvivesARestartAndIsOffWhenMissing)
+{
+    WatchSettingsLocal s = manager().getSettings();
+    EXPECT_FALSE(s.backlight.nightOnly);
+    s.backlight.nightOnly = true;
+    ASSERT_TRUE(manager().saveSettings(s));
+
+    const std::string saved = file();
+    manager().setDefault();
+    file() = saved;
+    ASSERT_TRUE(manager().load());
+    EXPECT_TRUE(manager().getSettings().backlight.nightOnly);
+
+    manager().setDefault();
+    file() = R"({"version":8,"backlight":{"gesture":true}})";
+    ASSERT_TRUE(manager().load());
+    EXPECT_FALSE(manager().getSettings().backlight.nightOnly);
+}
+
+TEST_F(SettingsLocalTimeZone, StormAlertAndSleepTimeSurviveARestartAndAreOffWhenMissing)
+{
+    WatchSettingsLocal s = manager().getSettings();
+    s.stormAlert = true;
+    s.sleepTime = true;
+    ASSERT_TRUE(manager().saveSettings(s));
+
+    const std::string saved = file();
+    manager().setDefault();
+    file() = saved;
+    ASSERT_TRUE(manager().load());
+    EXPECT_TRUE(manager().getSettings().stormAlert);
+    EXPECT_TRUE(manager().getSettings().sleepTime);
+
+    manager().setDefault();
+    file() = R"({"version":8})";
+    ASSERT_TRUE(manager().load());
+    EXPECT_FALSE(manager().getSettings().stormAlert);
+    EXPECT_FALSE(manager().getSettings().sleepTime);
+}
+
+TEST_F(SettingsLocalTimeZone, UnknownOrMissingLanguageIsEnglish)
+{
+    for (const char *json : {R"({"version":7})", R"({"version":8,"language":99})"}) {
+        manager().setDefault();
+        file() = json;
+        ASSERT_TRUE(manager().load());
+        EXPECT_EQ(manager().getSettings().language, WatchSettingsLocal::LANGUAGE_ENGLISH) << json;
+    }
 }

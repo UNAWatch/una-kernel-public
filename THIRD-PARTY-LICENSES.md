@@ -23,7 +23,7 @@ The third-party components below are **licensed separately under their own terms
 | MD5 (RSA Data Security, Inc.) | `Software/Libs/Source/Components/MD5/`, `Software/Libs/Header/Components/MD5/` | Derived from the RSA Data Security, Inc. MD5 Message-Digest Algorithm; RSA's notice is in the files' headers. |
 | exFAT up-case table | `Software/Libs/Header/Components/FileSystem/exfat_helper.h` | Data defined by Microsoft's published exFAT file system specification. |
 | AES in Python (Adam Newman) | `Software/Utilities/Scripts/firmware_packer/aespython/` | MIT. |
-| Montserrat and Poppins fonts | `Software/App/TouchGFX-GUI/assets/fonts/` | SIL Open Font License 1.1; see [`OFL.txt`](Software/App/TouchGFX-GUI/assets/fonts/OFL.txt). |
+| Montserrat, Poppins and MSPACE TIM Silkscreen (modified Silkscreen) fonts | `Software/App/TouchGFX-GUI/assets/fonts/` | SIL Open Font License 1.1; see [`OFL.txt`](Software/App/TouchGFX-GUI/assets/fonts/OFL.txt). |
 | Shared C library image | `una-libs/` | Built from the GNU Arm toolchain's newlib (BSD-style licences), libstdc++ and libgcc (GPL with the GCC Runtime Library Exception). UNA's build project around it is MIT. |
 | Bootloader image | `una-bootloader/Exe/` | UNA Watch Ltd. Binary only. It contains STMicroelectronics code under SLA0044 and the STM32 HAL. |
 

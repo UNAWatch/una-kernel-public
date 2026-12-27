@@ -21,6 +21,11 @@ void SettingsBacklightView::setupScreen()
     pS->setMsgTypedTextId(T_TMP_SEMIBOLD_25);
     setGesture(mGesture);
 
+    pS = menu.getSelectedItem(BacklightId::ID_NIGHT_ONLY);
+    pS->configToggle(T_TEXT_NIGHT_ONLY);
+    pS->setMsgTypedTextId(T_TMP_SEMIBOLD_20);
+    setNightOnly(mNightOnly);
+
     // The other entries carry their current value as a tip, so their items are
     // configured by setTimeout() / setSchedule(), which the presenter calls.
 }
@@ -43,11 +48,21 @@ uint16_t SettingsBacklightView::getPositionId()
 void SettingsBacklightView::setGesture(bool on)
 {
     mGesture = on;
+    showToggle(BacklightId::ID_GESTURE, T_TEXT_GESTURE, on);
+}
 
-    menu.getSelectedItem(BacklightId::ID_GESTURE)->setToggle(on);
+void SettingsBacklightView::setNightOnly(bool on)
+{
+    mNightOnly = on;
+    showToggle(BacklightId::ID_NIGHT_ONLY, T_TEXT_NIGHT_ONLY, on);
+}
 
-    MenuItemNotSelected *pN = menu.getNotSelectedItem(BacklightId::ID_GESTURE);
-    pN->configTip(T_TEXT_GESTURE, on ? T_TEXT_ON_UC : T_TEXT_OFF_UC);
+void SettingsBacklightView::showToggle(uint16_t id, TypedTextId textId, bool on)
+{
+    menu.getSelectedItem(id)->setToggle(on);
+
+    MenuItemNotSelected *pN = menu.getNotSelectedItem(id);
+    pN->configTip(textId, on ? T_TEXT_ON_UC : T_TEXT_OFF_UC);
     pN->setTipColor(on ? Gui::Config::Color::MENU_NOT_SELECTED_TIP_ON
                        : Gui::Config::Color::MENU_NOT_SELECTED_TIP_OFF);
 
@@ -93,6 +108,10 @@ void SettingsBacklightView::handleKeyEvent(uint8_t key)
             case BacklightId::ID_GESTURE:
                 setGesture(!mGesture);
                 presenter->saveGesture(mGesture);
+                break;
+            case BacklightId::ID_NIGHT_ONLY:
+                setNightOnly(!mNightOnly);
+                presenter->saveNightOnly(mNightOnly);
                 break;
             case BacklightId::ID_TIMEOUT:
                 application().gotoSettingsBacklightTimeoutScreenNoTransition();

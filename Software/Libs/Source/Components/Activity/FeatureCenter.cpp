@@ -96,6 +96,12 @@ bool FeatureCenter::hasRecentHr() const
     return mHr.hasRecentValidSample(OS::GetTimeMs());
 }
 
+uint32_t FeatureCenter::motionMs() const
+{
+    OS::MutexCS cs(mMutex);
+    return mMotion.motionMs(OS::GetTimeMs());
+}
+
 uint32_t FeatureCenter::currentActivityDuration()
 {
     OS::MutexCS cs(mMutex);

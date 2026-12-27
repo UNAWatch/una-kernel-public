@@ -315,10 +315,13 @@ bool AccessoryCentral::beginScan()
     // fast burst is bounded. Once in slow retry the cap no longer applies (the
     // session lifetime bounds it instead).
     if (!mDiscovery && !mSlowRetry && ++mScanCycles > kMaxScanCycles) {
-        if (mEverStreamed) {
+        if (mEverStreamed || mPersistent) {
             // Fast re-acquire exhausted, but we had a live link -- keep trying at
             // a low duty (kSlowRescanGapMs) for the rest of the session rather
-            // than giving up; a dropped strap usually returns.
+            // than giving up; a dropped strap usually returns. A persistent
+            // session (the e-bike, wanted for as long as its switch is on)
+            // takes the same ladder even before the first connection: the
+            // bike may simply not be switched on yet.
             mSlowRetry = true;
             LOG_INFO("fast re-acquire exhausted after %u cycles; slow periodic retry\n",
                     static_cast<unsigned>(kMaxScanCycles));
@@ -335,6 +338,10 @@ bool AccessoryCentral::beginScan()
     // scheduling policy until it moves to the supervisor.
     mScanner.clearWantedUuids();
     mScanner.addWantedUuid(mProfile.serviceUuid());
+    // Peers that offer the service without advertising it (Shimano e-bikes)
+    // are found by their company ID; 0 leaves this off.
+    mScanner.setWantedCompanyId(mProfile.advertisedCompanyId(),
+            mProfile.serviceUuid());
 
     // Set per burst from the mode, not once at the start of a discovery
     // session: release() can tear a settings scan down without going through

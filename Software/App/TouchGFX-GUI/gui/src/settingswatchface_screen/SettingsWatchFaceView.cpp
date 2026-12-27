@@ -141,6 +141,16 @@ void SettingsWatchFaceView::setBatteryLevel(uint8_t level)
     watchFace1.setBatteryLevel(level);
 }
 
+void SettingsWatchFaceView::setHeartRate(uint32_t bpm)
+{
+    watchFace1.setHeartRate(bpm);
+}
+
+void SettingsWatchFaceView::setFaceData(const FaceData &data)
+{
+    watchFace1.setFaceData(data);
+}
+
 void SettingsWatchFaceView::handleTickEvent()
 {
     refreshFromSurface();

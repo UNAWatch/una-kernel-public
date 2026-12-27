@@ -21,6 +21,8 @@ public:
 
     /// Show whether lift-to-wake is on, on the Gesture toggle.
     void setGesture(bool on);
+    /// Show whether lift-to-wake pauses in daylight, on the Night Only toggle.
+    void setNightOnly(bool on);
     /// Show the timeout, in seconds, as the Timeout entry's tip.
     void setTimeout(uint8_t seconds);
     /// Show whether the sleep schedule is on as the Sleep Mode entry's tip.
@@ -30,7 +32,10 @@ protected:
     virtual void handleKeyEvent(uint8_t key) override;
 
 private:
+    void showToggle(uint16_t id, TypedTextId textId, bool on);
+
     bool mGesture = true;
+    bool mNightOnly = false;
 };
 
 #endif // SETTINGSBACKLIGHTVIEW_HPP

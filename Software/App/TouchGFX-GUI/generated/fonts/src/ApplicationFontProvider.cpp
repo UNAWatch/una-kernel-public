@@ -78,6 +78,18 @@ touchgfx::Font* ApplicationFontProvider::getFont(touchgfx::FontId typography)
     case Typography::MONTSERRAT_ITALIC_18:
         // Montserrat_Italic_18_2bpp
         return const_cast<touchgfx::Font*>(TypedTextDatabase::getFonts()[20]);
+    case Typography::MSPACE12:
+        // MSPACETIM_Silkscreen_Fine_12_2bpp
+        return const_cast<touchgfx::Font*>(TypedTextDatabase::getFonts()[21]);
+    case Typography::MSPACE16:
+        // MSPACETIM_Silkscreen_v3_16_2bpp
+        return const_cast<touchgfx::Font*>(TypedTextDatabase::getFonts()[22]);
+    case Typography::MSPACE24:
+        // MSPACETIM_Silkscreen_v3_24_2bpp
+        return const_cast<touchgfx::Font*>(TypedTextDatabase::getFonts()[23]);
+    case Typography::MSPACE64:
+        // MSPACETIM_Silkscreen_v3_64_2bpp
+        return const_cast<touchgfx::Font*>(TypedTextDatabase::getFonts()[24]);
     default:
         return 0;
     }

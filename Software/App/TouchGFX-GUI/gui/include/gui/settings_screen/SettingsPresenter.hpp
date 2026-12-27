@@ -27,6 +27,9 @@ public:
 
     virtual ~SettingsPresenter() {}
 
+    /** @brief Make the shared picker, opened next, edit the language. */
+    void pickLanguage() { model->setClockPicker(Model::ClockPicker::LANGUAGE); }
+
     virtual void onIdleTimeout() override { model->application().gotoHomeScreenNoTransition(); }
 
 private:

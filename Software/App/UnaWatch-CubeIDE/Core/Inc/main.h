@@ -302,6 +302,7 @@ void ErrorHandler(const char *file, uint32_t line);
 #define PIXART_LOG_DIR_PATH                 "2:/Log/PPG/"
 #define BATTERY_LOG_DIR_PATH                "2:/Log/Battery/"
 #define SYSTEM_LOG_DIR_PATH                 "2:/Log/System/"
+#define SLEEP_LOG_DIR_PATH                  "2:/Log/Sleep/"
 // Structured workouts, written by the phone or over USB; apps read them as
 // ":/Workouts" (read-only, see GuardPath.hpp).
 #define WORKOUTS_SCHEDULE_DIR_PATH          "2:/Workouts/Schedule"

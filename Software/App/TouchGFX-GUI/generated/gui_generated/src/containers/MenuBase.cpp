@@ -12,7 +12,7 @@ MenuBase::MenuBase() :
     setWidth(240);
     setHeight(240);
     backgroung.setXY(16, 87);
-    backgroung.setBitmap(touchgfx::Bitmap(BITMAP_BACKGROUND_TEALDARK_ID));
+    backgroung.setBitmap(touchgfx::Bitmap(BITMAP_BACKGROUND_TEALDARK_FULL_ID));
     add(backgroung);
 
     wheel.setPosition(0, 87, 240, 132);

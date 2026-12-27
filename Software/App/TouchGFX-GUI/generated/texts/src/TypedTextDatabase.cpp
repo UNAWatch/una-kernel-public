@@ -26,6 +26,10 @@ extern touchgfx::GeneratedFont& getFont_Poppins_LightItalic_18_2bpp();
 extern touchgfx::GeneratedFont& getFont_Poppins_Light_60_2bpp();
 extern touchgfx::GeneratedFont& getFont_Montserrat_SemiBold_18_2bpp();
 extern touchgfx::GeneratedFont& getFont_Montserrat_Italic_18_2bpp();
+extern touchgfx::GeneratedFont& getFont_MSPACETIM_Silkscreen_Fine_12_2bpp();
+extern touchgfx::GeneratedFont& getFont_MSPACETIM_Silkscreen_v3_16_2bpp();
+extern touchgfx::GeneratedFont& getFont_MSPACETIM_Silkscreen_v3_24_2bpp();
+extern touchgfx::GeneratedFont& getFont_MSPACETIM_Silkscreen_v3_64_2bpp();
 
 const touchgfx::Font* touchgfx_fonts[] = {
     &(getFont_Poppins_Regular_18_2bpp()),
@@ -48,7 +52,11 @@ const touchgfx::Font* touchgfx_fonts[] = {
     &(getFont_Poppins_LightItalic_18_2bpp()),
     &(getFont_Poppins_Light_60_2bpp()),
     &(getFont_Montserrat_SemiBold_18_2bpp()),
-    &(getFont_Montserrat_Italic_18_2bpp())
+    &(getFont_Montserrat_Italic_18_2bpp()),
+    &(getFont_MSPACETIM_Silkscreen_Fine_12_2bpp()),
+    &(getFont_MSPACETIM_Silkscreen_v3_16_2bpp()),
+    &(getFont_MSPACETIM_Silkscreen_v3_24_2bpp()),
+    &(getFont_MSPACETIM_Silkscreen_v3_64_2bpp())
 };
 
 extern const touchgfx::TypedText::TypedTextData typedText_database_DEFAULT[];
@@ -69,6 +77,9 @@ const touchgfx::TypedText::TypedTextData typedText_database_DEFAULT[] TEXT_LOCAT
     { 2, touchgfx::CENTER, touchgfx::TEXT_DIRECTION_LTR },
     { 11, touchgfx::LEFT, touchgfx::TEXT_DIRECTION_LTR },
     { 2, touchgfx::LEFT, touchgfx::TEXT_DIRECTION_LTR },
+    { 24, touchgfx::CENTER, touchgfx::TEXT_DIRECTION_LTR },
+    { 22, touchgfx::CENTER, touchgfx::TEXT_DIRECTION_LTR },
+    { 22, touchgfx::CENTER, touchgfx::TEXT_DIRECTION_LTR },
     { 20, touchgfx::CENTER, touchgfx::TEXT_DIRECTION_LTR },
     { 20, touchgfx::LEFT, touchgfx::TEXT_DIRECTION_LTR },
     { 20, touchgfx::RIGHT, touchgfx::TEXT_DIRECTION_LTR },
@@ -126,6 +137,8 @@ const touchgfx::TypedText::TypedTextData typedText_database_DEFAULT[] TEXT_LOCAT
     { 18, touchgfx::CENTER, touchgfx::TEXT_DIRECTION_LTR },
     { 18, touchgfx::LEFT, touchgfx::TEXT_DIRECTION_LTR },
     { 18, touchgfx::RIGHT, touchgfx::TEXT_DIRECTION_LTR },
+    { 22, touchgfx::CENTER, touchgfx::TEXT_DIRECTION_LTR },
+    { 0, touchgfx::LEFT, touchgfx::TEXT_DIRECTION_LTR },
     { 0, touchgfx::LEFT, touchgfx::TEXT_DIRECTION_LTR },
     { 0, touchgfx::LEFT, touchgfx::TEXT_DIRECTION_LTR },
     { 0, touchgfx::LEFT, touchgfx::TEXT_DIRECTION_LTR },
@@ -291,6 +304,14 @@ const touchgfx::TypedText::TypedTextData typedText_database_DEFAULT[] TEXT_LOCAT
     { 0, touchgfx::LEFT, touchgfx::TEXT_DIRECTION_LTR },
     { 0, touchgfx::LEFT, touchgfx::TEXT_DIRECTION_LTR },
     { 0, touchgfx::LEFT, touchgfx::TEXT_DIRECTION_LTR },
+    { 2, touchgfx::LEFT, touchgfx::TEXT_DIRECTION_LTR },
+    { 2, touchgfx::LEFT, touchgfx::TEXT_DIRECTION_LTR },
+    { 2, touchgfx::LEFT, touchgfx::TEXT_DIRECTION_LTR },
+    { 2, touchgfx::LEFT, touchgfx::TEXT_DIRECTION_LTR },
+    { 2, touchgfx::LEFT, touchgfx::TEXT_DIRECTION_LTR },
+    { 21, touchgfx::CENTER, touchgfx::TEXT_DIRECTION_LTR },
+    { 7, touchgfx::CENTER, touchgfx::TEXT_DIRECTION_LTR },
+    { 15, touchgfx::CENTER, touchgfx::TEXT_DIRECTION_LTR },
     { 2, touchgfx::LEFT, touchgfx::TEXT_DIRECTION_LTR },
     { 0, touchgfx::LEFT, touchgfx::TEXT_DIRECTION_LTR },
     { 2, touchgfx::CENTER, touchgfx::TEXT_DIRECTION_LTR },
@@ -413,6 +434,21 @@ const touchgfx::TypedText::TypedTextData typedText_database_DEFAULT[] TEXT_LOCAT
     { 0, touchgfx::LEFT, touchgfx::TEXT_DIRECTION_LTR },
     { 2, touchgfx::LEFT, touchgfx::TEXT_DIRECTION_LTR },
     { 2, touchgfx::LEFT, touchgfx::TEXT_DIRECTION_LTR },
+    { 2, touchgfx::LEFT, touchgfx::TEXT_DIRECTION_LTR },
+    { 2, touchgfx::LEFT, touchgfx::TEXT_DIRECTION_LTR },
+    { 2, touchgfx::LEFT, touchgfx::TEXT_DIRECTION_LTR },
+    { 2, touchgfx::LEFT, touchgfx::TEXT_DIRECTION_LTR },
+    { 2, touchgfx::LEFT, touchgfx::TEXT_DIRECTION_LTR },
+    { 2, touchgfx::LEFT, touchgfx::TEXT_DIRECTION_LTR },
+    { 2, touchgfx::LEFT, touchgfx::TEXT_DIRECTION_LTR },
+    { 2, touchgfx::LEFT, touchgfx::TEXT_DIRECTION_LTR },
+    { 2, touchgfx::LEFT, touchgfx::TEXT_DIRECTION_LTR },
+    { 2, touchgfx::LEFT, touchgfx::TEXT_DIRECTION_LTR },
+    { 2, touchgfx::LEFT, touchgfx::TEXT_DIRECTION_LTR },
+    { 2, touchgfx::LEFT, touchgfx::TEXT_DIRECTION_LTR },
+    { 2, touchgfx::LEFT, touchgfx::TEXT_DIRECTION_LTR },
+    { 21, touchgfx::CENTER, touchgfx::TEXT_DIRECTION_LTR },
+    { 22, touchgfx::CENTER, touchgfx::TEXT_DIRECTION_LTR },
     { 13, touchgfx::LEFT, touchgfx::TEXT_DIRECTION_LTR },
     { 0, touchgfx::LEFT, touchgfx::TEXT_DIRECTION_LTR },
     { 0, touchgfx::LEFT, touchgfx::TEXT_DIRECTION_LTR },
@@ -446,7 +482,25 @@ const touchgfx::TypedText::TypedTextData typedText_database_DEFAULT[] TEXT_LOCAT
     { 0, touchgfx::LEFT, touchgfx::TEXT_DIRECTION_LTR },
     { 0, touchgfx::LEFT, touchgfx::TEXT_DIRECTION_LTR },
     { 13, touchgfx::LEFT, touchgfx::TEXT_DIRECTION_LTR },
+    { 22, touchgfx::LEFT, touchgfx::TEXT_DIRECTION_LTR },
     { 13, touchgfx::LEFT, touchgfx::TEXT_DIRECTION_LTR },
+    { 21, touchgfx::CENTER, touchgfx::TEXT_DIRECTION_LTR },
+    { 22, touchgfx::CENTER, touchgfx::TEXT_DIRECTION_LTR },
+    { 21, touchgfx::CENTER, touchgfx::TEXT_DIRECTION_LTR },
+    { 22, touchgfx::CENTER, touchgfx::TEXT_DIRECTION_LTR },
+    { 22, touchgfx::CENTER, touchgfx::TEXT_DIRECTION_LTR },
+    { 22, touchgfx::CENTER, touchgfx::TEXT_DIRECTION_LTR },
+    { 21, touchgfx::CENTER, touchgfx::TEXT_DIRECTION_LTR },
+    { 22, touchgfx::CENTER, touchgfx::TEXT_DIRECTION_LTR },
+    { 21, touchgfx::CENTER, touchgfx::TEXT_DIRECTION_LTR },
+    { 22, touchgfx::CENTER, touchgfx::TEXT_DIRECTION_LTR },
+    { 21, touchgfx::CENTER, touchgfx::TEXT_DIRECTION_LTR },
+    { 22, touchgfx::CENTER, touchgfx::TEXT_DIRECTION_LTR },
+    { 21, touchgfx::CENTER, touchgfx::TEXT_DIRECTION_LTR },
+    { 22, touchgfx::CENTER, touchgfx::TEXT_DIRECTION_LTR },
+    { 21, touchgfx::CENTER, touchgfx::TEXT_DIRECTION_LTR },
+    { 22, touchgfx::CENTER, touchgfx::TEXT_DIRECTION_LTR },
+    { 24, touchgfx::LEFT, touchgfx::TEXT_DIRECTION_LTR },
     { 13, touchgfx::LEFT, touchgfx::TEXT_DIRECTION_LTR },
     { 4, touchgfx::LEFT, touchgfx::TEXT_DIRECTION_LTR },
     { 5, touchgfx::LEFT, touchgfx::TEXT_DIRECTION_LTR },
@@ -455,6 +509,7 @@ const touchgfx::TypedText::TypedTextData typedText_database_DEFAULT[] TEXT_LOCAT
 };
 
 const touchgfx::TypedText::TypedTextData* const typedTextDatabaseArray[] = {
+    typedText_database_DEFAULT,
     typedText_database_DEFAULT
 };
 
@@ -548,6 +603,18 @@ void resetFont(touchgfx::FontId fontId)
         break;
     case 20:
         touchgfx_fonts[20] = &(getFont_Montserrat_Italic_18_2bpp());
+        break;
+    case 21:
+        touchgfx_fonts[21] = &(getFont_MSPACETIM_Silkscreen_Fine_12_2bpp());
+        break;
+    case 22:
+        touchgfx_fonts[22] = &(getFont_MSPACETIM_Silkscreen_v3_16_2bpp());
+        break;
+    case 23:
+        touchgfx_fonts[23] = &(getFont_MSPACETIM_Silkscreen_v3_24_2bpp());
+        break;
+    case 24:
+        touchgfx_fonts[24] = &(getFont_MSPACETIM_Silkscreen_v3_64_2bpp());
         break;
     }
 }

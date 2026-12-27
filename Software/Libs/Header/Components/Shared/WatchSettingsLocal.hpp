@@ -23,7 +23,7 @@
 struct WatchSettingsLocal {
 
     /// Settings version.
-    static constexpr uint8_t kVersion = 7;
+    static constexpr uint8_t kVersion = 8;
 
     /**
      * @brief GPS power mode enumeration.
@@ -34,6 +34,17 @@ struct WatchSettingsLocal {
         GPS_PM_PRECISION,   ///< High precision mode with increased power consumption.
 
         GPS_PM_COUNT        ///< Total number of GPS power modes (for iteration).
+    };
+
+    /**
+     * @brief Language of the watch's own screens. Stored by number, so add new
+     *        ones at the end.
+     */
+    enum Language {
+        LANGUAGE_ENGLISH,
+        LANGUAGE_GERMAN,
+
+        LANGUAGE_COUNT          ///< Total number of languages (for iteration).
     };
 
     /**
@@ -164,10 +175,15 @@ struct WatchSettingsLocal {
         /// Apps' own tilt detection is not affected.
         bool gesture = true;
 
+        /// Lift-to-wake pauses between sunrise and sunset. Without a location
+        /// there are no sun times, and it runs all day.
+        bool nightOnly = false;
+
         bool operator==(const Backlight &other) const
         {
             return (timeoutS == other.timeoutS &&
-                    gesture == other.gesture);
+                    gesture == other.gesture &&
+                    nightOnly == other.nightOnly);
         }
 
         bool operator!=(const Backlight &other) const
@@ -261,7 +277,16 @@ struct WatchSettingsLocal {
     /// data, log streaming). Switched on the watch, in Settings > Device.
     bool developerMode = false;
 
+    /// Warn when the air pressure falls fast. See StormWatch.hpp.
+    bool stormAlert = false;
+
+    /// Estimate the sleep and show it in the morning. See SleepWatch.hpp.
+    bool sleepTime = false;
+
     // Version 6 added vibro.level.
+
+    // Added in version 8
+    Language language = LANGUAGE_ENGLISH;               ///< Language of the watch's own screens.
 
     /**
      * @brief Equality operator to compare two local settings configurations.
@@ -280,7 +305,10 @@ struct WatchSettingsLocal {
                 watchfaceAppId == other.watchfaceAppId &&
                 backlight == other.backlight &&
                 sleep == other.sleep &&
-                developerMode == other.developerMode);
+                developerMode == other.developerMode &&
+                stormAlert == other.stormAlert &&
+                sleepTime == other.sleepTime &&
+                language == other.language);
     }
 
     /**

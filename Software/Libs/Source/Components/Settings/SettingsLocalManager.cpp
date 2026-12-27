@@ -6,11 +6,14 @@
  *
  * @code{.json}
  * {
- *   "version":7,
+ *   "version":8,
  *   "alertMute":false,
  *   "watchFaceId":"A1C0F5D38B26E479",
  *   "gpsPwrMode":0,
  *   "developerMode":false,
+ *   "stormAlert":false,
+ *   "sleepTime":false,
+ *   "language":0,
  *   "sound":{
  *     "buttons":false,
  *     "msgCalls":false,
@@ -30,7 +33,8 @@
  *   },
  *   "backlight":{
  *     "timeout":5,
- *     "gesture":true
+ *     "gesture":true,
+ *     "nightOnly":false
  *   },
  *   "sleep":{
  *     "schedule":false,
@@ -185,9 +189,18 @@ bool LocalManager::parse(const char*         buff,
         }
     }
     r.get("backlight.gesture", settings.backlight.gesture);
+    r.get("backlight.nightOnly", settings.backlight.nightOnly);
 
     // Version 5. Absent in older files, which leaves it off.
     r.get("developerMode", settings.developerMode);
+    r.get("stormAlert", settings.stormAlert);
+    r.get("sleepTime", settings.sleepTime);
+
+    // Version 8. Absent in older files, which leaves it English.
+    uint8_t language = 0;
+    if (r.get("language", language) && language < WatchSettingsLocal::LANGUAGE_COUNT) {
+        settings.language = static_cast<WatchSettingsLocal::Language>(language);
+    }
 
     r.get("sleep.schedule",         settings.sleep.schedule);
     r.get("sleep.active",            settings.sleep.active);
@@ -248,6 +261,9 @@ size_t LocalManager::create(const WatchSettingsLocal& settings,
 
     w.add("gpsPwrMode", static_cast<uint8_t>(settings.gpsPowerMode));
     w.add("developerMode", settings.developerMode);
+    w.add("stormAlert", settings.stormAlert);
+    w.add("sleepTime", settings.sleepTime);
+    w.add("language", static_cast<uint8_t>(settings.language));
 
     {
         SDK::JsonStreamWriter::KeyedMapScope m{w, "sound"};
@@ -276,6 +292,7 @@ size_t LocalManager::create(const WatchSettingsLocal& settings,
         SDK::JsonStreamWriter::KeyedMapScope m{w, "backlight"};
         w.add("timeout", settings.backlight.timeoutS);
         w.add("gesture", settings.backlight.gesture);
+        w.add("nightOnly", settings.backlight.nightOnly);
     }
 
     {

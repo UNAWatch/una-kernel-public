@@ -9,7 +9,7 @@
 #include <gui/settingswatchface_screen/SettingsWatchFacePresenter.hpp>
 #include <touchgfx/widgets/Box.hpp>
 #include <gui/containers/AppFrame.hpp>
-#include <gui/containers/WatchFace1.hpp>
+#include <gui/containers/WatchFace2.hpp>
 #include <gui/containers/WatchFaceChrome.hpp>
 
 class SettingsWatchFaceViewBase : public touchgfx::View<SettingsWatchFacePresenter>
@@ -30,7 +30,7 @@ protected:
      */
     touchgfx::Box __background;
     AppFrame appFrame;
-    WatchFace1 watchFace1;
+    WatchFace2 watchFace1;
     WatchFaceChrome chrome;
 
 private:

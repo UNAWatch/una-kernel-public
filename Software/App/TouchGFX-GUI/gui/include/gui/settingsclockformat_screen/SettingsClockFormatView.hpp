@@ -5,8 +5,8 @@
 #include <gui/settingsclockformat_screen/SettingsClockFormatPresenter.hpp>
 
 /**
- * The clock settings' shared picker: the time format, the date order, or the
- * time zone. The time zone is picked in two steps on the same wheel: Auto or
+ * The settings' shared picker: the time format, the date order, the time zone,
+ * or the language. The time zone is picked in two steps on the same wheel: Auto or
  * a region, then a city in that region.
  */
 class SettingsClockFormatView : public SettingsClockFormatViewBase
@@ -28,11 +28,15 @@ public:
      */
     void configureTimeZone(int16_t zone);
 
+    /** @brief Build the language picker. */
+    void configureLanguage();
+
 protected:
     enum class Mode : uint8_t {
         TIME_FORMAT,
         DATE_ORDER,
         TIME_ZONE,
+        LANGUAGE,
     };
 
     /// No region chosen yet: the region list is showing.

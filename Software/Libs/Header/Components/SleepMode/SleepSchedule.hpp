@@ -4,7 +4,7 @@
  * @brief   Sleep mode: what it changes, and when the schedule switches it.
  ******************************************************************************
  * Sleep mode turns lift-to-wake off and mutes alerts; lift-to-wake also needs
- * the Gesture setting on. Sleep mode is switched by hand
+ * the Gesture setting on, and darkness if Night Only is on. Sleep mode is switched by hand
  * from the top menu, or by a per-day schedule of sleep windows.
  *
  * The schedule acts on its own transitions only. Sleep mode follows it when the
@@ -72,11 +72,14 @@ inline bool inWindow(const Sleep &sleep, uint8_t day, uint16_t minute)
 
 /**
  * @brief   Whether lift-to-wake should be running.
- * @retval  'true' when the Gesture setting is on and sleep mode is off.
+ * @param   daylight: The sun is up; 'false' if that is not known.
+ * @retval  'true' when the Gesture setting is on, sleep mode is off, and Night
+ *          Only does not hold it back.
  */
-inline bool liftToWake(const WatchSettingsLocal &settings)
+inline bool liftToWake(const WatchSettingsLocal &settings, bool daylight)
 {
-    return settings.backlight.gesture && !settings.sleep.active;
+    return settings.backlight.gesture && !settings.sleep.active &&
+           !(settings.backlight.nightOnly && daylight);
 }
 
 /**

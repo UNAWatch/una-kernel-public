@@ -57,8 +57,11 @@
 
 #include "BleLogger.hpp"
 #include "Loggers/SystemLogger.hpp"
+#include "Loggers/CSVLogger.hpp"
 #include "SleepMode/SleepSchedule.hpp"
 #include "SDK/SensorLayer/SensorDataBatch.hpp"
+#include "SDK/SensorLayer/DataParsers/SensorDataParserPressure.hpp"
+#include "SDK/SensorLayer/DataParsers/SensorDataParserTemperature.hpp"
 #include "SDK/SensorLayer/DataParsers/SensorDataParserWristMotion.hpp"
 
 #include <string>
@@ -120,6 +123,8 @@ Backend::Backend()
                        RTC_BRK_REG_WATCH_ALTITUDE_CRC)
     , mSettings(Settings::AppSorting::GetInstance().getSettings())
     , mWristWake(SDK::Sensor::Type::WRIST_MOTION, this)
+    , mAmbient(SDK::Sensor::Type::AMBIENT_TEMPERATURE, this, skFaceSensorPeriodMs)
+    , mPressure(SDK::Sensor::Type::PRESSURE, this, skFaceSensorPeriodMs)
 {
 }
 
@@ -190,6 +195,8 @@ void Backend::thread()
     if (Ble::AccessoryCentral *c = Ble::AccessoryCentral::instance()) {
         c->attachStatusCallback(this);
     }
+    // Connect the e-bike if its switch was left on.
+    App::AccessoryManager::getInstance().applyEbike();
 
     // Power
     Power::GetInstance().attachStatusCallback(this);
@@ -302,6 +309,10 @@ void Backend::thread()
     applySleepSchedule();
     updateLiftToWake();
 
+    if (!mAmbient.connect() || !mPressure.connect()) {
+        LOG_ERROR("No temperature or pressure for the watch face\n");
+    }
+
     // DailyHealth pulls cumulative counters from Activity through
     // IActivityDataSource and computes per-day deltas. Sink sensors
     // (HRMetrics, DailyStepCounter, DailyFloorCounter,
@@ -310,10 +321,9 @@ void Backend::thread()
     DailyHealth::Service &dhs =
         Instance::DailyHealthService::getInstance().getService();
     dhs.init();
-    dhs.attachCallback(this);
 
     // Update GUI with actual information
-    onDailyValuesChange(dhs.getCurrentRecord());
+    sendDailyHealth(dhs.getCurrentRecord());
 
 #if 0
     // Debug helper that prints the IActivityDataSource snapshot every
@@ -454,7 +464,7 @@ void Backend::applySleepSchedule()
 
 void Backend::updateLiftToWake()
 {
-    const bool want = SleepMode::liftToWake(Settings::LocalManager::GetInstance().getSettings());
+    const bool want = SleepMode::liftToWake(Settings::LocalManager::GetInstance().getSettings(), mDaylight);
     if (want == mWristWake.isConnected()) {
         return;
     }
@@ -472,14 +482,196 @@ void Backend::onSdlNewData(uint16_t                 handle,
                            uint16_t                 count,
                            uint16_t                 stride)
 {
-    if (!mWristWake.matchesDriver(handle) || count == 0) {
+    if (count == 0) {
         return;
     }
 
     SDK::Sensor::DataBatch data(base, count, stride);
+
+    if (mAmbient.matchesDriver(handle)) {
+        const SDK::SensorDataParser::Temperature t(data[data.size() - 1]);
+        if (t.isDataValid()) {
+            mAmbientDegC = t.getTemperature();
+        }
+        return;
+    }
+
+    if (mPressure.matchesDriver(handle)) {
+        const SDK::SensorDataParser::Pressure p(data[data.size() - 1]);
+        if (p.isDataValid()) {
+            mPressurePa = p.getPressure();
+            mSeaLevelPa = p.getP0();
+        }
+        return;
+    }
+
+    if (!mWristWake.matchesDriver(handle)) {
+        return;
+    }
+
     if (SDK::SensorDataParser::WristMotion(data[0]).isDataValid()) {
         ComponentFactory::GetInstance().getBacklight().on(backlightTimeoutMs());
     }
+}
+
+void Backend::sendFaceReadings()
+{
+    // 0 means no recent reading: send nothing, so the face keeps the last one.
+    const float hr = Instance::ActivityService::getInstance().getDataSource().currentAvgHr();
+    if (hr > 0.0f) {
+        sendEventToGui(B2GEvent::HeartRate {hr});
+    }
+
+    const float degC = mAmbientDegC;
+    const float pa   = mPressurePa;
+
+    FaceData face;
+    if (!std::isnan(degC)) {
+        face.degC = static_cast<int>(std::lround(degC));
+    }
+    if (!std::isnan(pa)) {
+        face.hPa       = static_cast<int>(std::lround(pa / 100.0f));
+        face.altitudeM = FaceMath::altitudeM(pa, mSeaLevelPa);
+    }
+
+    const DailyHealth::DailyRecord day =
+            Instance::DailyHealthService::getInstance().getService().getCurrentRecord();
+    sendDailyHealth(day);
+
+    const WatchSettings settings = Settings::Manager::GetInstance().getSettings();
+    if (day.restingHeartRate > 0) {
+        face.restingHr = day.restingHeartRate;
+    }
+    face.walkedM = FaceMath::walkedM(day.steps, settings.heightCm);
+    face.kcal    = FaceMath::walkKcal(face.walkedM, settings.weightKg);
+
+    // The location the phone last sent for the GPS. Registers never written
+    // read as (0, 0).
+    float lat = 0.0f, lon = 0.0f, alt = 0.0f;
+    const time_t now = time(nullptr);
+    std::tm local {};
+    if (Driver::Rtc::GetInstance().isTimeSet() && localtime_r(&now, &local) != nullptr &&
+            ComponentFactory::GetInstance().getGps().getReferenceLocation(lat, lon, alt) &&
+            !(lat == 0.0f && lon == 0.0f)) {
+        const int offsetMin = static_cast<int>((CivilTime::toSeconds(local) - static_cast<int64_t>(now)) / 60);
+        (void) FaceMath::sunTimes(lat, lon, local.tm_yday, offsetMin, face.sunriseMin, face.sunsetMin);
+    }
+
+    mDaylight = FaceMath::isDaylight(face.sunriseMin, face.sunsetMin, local.tm_hour * 60 + local.tm_min);
+
+    // Once a minute is also when a stalled e-bike search is restarted.
+    App::AccessoryManager &accessories = App::AccessoryManager::getInstance();
+    accessories.applyEbike();
+    face.ebikePct = accessories.ebikePercent();
+
+    sendEventToGui(B2GEvent::FaceReadings {face});
+
+    if (!Settings::LocalManager::GetInstance().getSettings().stormAlert) {
+        mStormWatch = {};
+    } else if (mStormWatch.update(pa / 100.0f, day.steps)) {
+        LOG_INFO("Storm alert\n");
+        sendEventToGui(B2GEvent::StormAlert {});
+    }
+
+    updateSleep(day.steps);
+}
+
+void Backend::updateSleep(uint32_t steps)
+{
+    const Activity::FeatureCenter &features = Instance::ActivityService::getInstance().getFeatureCenter();
+
+    const uint32_t motionMs    = features.motionMs();
+    const uint32_t motionDelta = motionMs - mSleepMotionMs;
+    const uint32_t stepsDelta  = steps >= mSleepSteps ? steps - mSleepSteps : steps;   // starts over at midnight
+    mSleepMotionMs = motionMs;
+    mSleepSteps    = steps;
+
+    if (!Settings::LocalManager::GetInstance().getSettings().sleepTime) {
+        if (!mSleepLog.empty()) {
+            std::vector<SleepLogEntry>().swap(mSleepLog);
+            mSleepLogNext = 0;
+            mSleepLogDue  = false;
+            mSleepWatch   = {};
+            sendEventToGui(B2GEvent::SleepCard {});
+        }
+        return;
+    }
+
+    const time_t now = time(nullptr);
+    std::tm local {};
+    if (!Driver::Rtc::GetInstance().isTimeSet() || localtime_r(&now, &local) == nullptr) {
+        return;
+    }
+    const uint16_t nowMin = static_cast<uint16_t>(local.tm_hour * 60 + local.tm_min);
+
+    SleepWatch::Minute minute;
+    minute.motionS = static_cast<uint8_t>(std::min<uint32_t>(motionDelta / 1000, 60));
+    minute.steps   = stepsDelta;
+    minute.hr      = features.hasRecentHr() ? static_cast<uint8_t>(std::lround(features.currentAvgHr())) : 0;
+    minute.worn    = features.isActuallyTouched();
+
+    const uint8_t restingHr =
+            Instance::DailyHealthService::getInstance().getService().getCurrentRecord().restingHeartRate;
+
+    switch (mSleepWatch.update(minute, restingHr, nowMin)) {
+    case SleepWatch::Event::WOKE_UP:
+        LOG_INFO("Slept %u min\n", static_cast<unsigned>(mSleepWatch.night().asleepMin));
+        sendEventToGui(B2GEvent::SleepCard {true, mSleepWatch.night()});
+        break;
+    case SleepWatch::Event::CARD_OVER:
+        sendEventToGui(B2GEvent::SleepCard {});
+        break;
+    case SleepWatch::Event::NONE:
+        break;
+    }
+
+    const SleepLogEntry entry {minute.motionS, static_cast<uint8_t>(std::min<uint32_t>(stepsDelta, 255)),
+                               minute.hr, minute.worn, mSleepWatch.phase()};
+    if (mSleepLog.size() < skSleepLogSize) {
+        mSleepLog.reserve(skSleepLogSize);
+        mSleepLog.push_back(entry);
+    } else {
+        mSleepLog[mSleepLogNext] = entry;
+        mSleepLogNext = (mSleepLogNext + 1) % skSleepLogSize;
+    }
+
+    // While a PC has the volume the file waits.
+    mSleepLogDue = mSleepLogDue || nowMin == 12 * 60;
+    if (mSleepLogDue && !mMsdOpen) {
+        mSleepLogDue = false;
+        writeSleepLog(now);
+    }
+}
+
+void Backend::writeSleepLog(time_t now)
+{
+    Component::CSVLogger log("Time,MotionS,Steps,HR,Worn,Phase");
+    log.setNaming(SLEEP_LOG_DIR_PATH, "sleep", Driver::System::GetDeviceIdStr());
+    log.setRetention(skSleepLogKeep);
+    if (!log.open()) {
+        LOG_ERROR("Sleep log not written\n");
+        return;
+    }
+
+    const size_t count = mSleepLog.size();
+    for (size_t i = 0; i < count; ++i) {
+        const SleepLogEntry &e = mSleepLog[(mSleepLogNext + i) % count];
+        const time_t at = now - static_cast<time_t>((count - 1 - i) * 60);
+        std::tm local {};
+        localtime_r(&at, &local);
+        char text[8];
+        strftime(text, sizeof(text), "%H:%M", &local);
+
+        log.startRecord();
+        log.append(text);
+        log.append(static_cast<uint16_t>(e.motionS));
+        log.append(static_cast<uint16_t>(e.steps));
+        log.append(static_cast<uint16_t>(e.hr));
+        log.append(e.worn);
+        log.append(static_cast<uint16_t>(e.phase));
+        log.stopRecord();
+    }
+    log.close();
 }
 
 void Backend::bleMonitorTimCallback(void *arg)
@@ -787,7 +979,8 @@ void Backend::guiHandler(const G2BEvent::PhoneNotificationPositiveAction &evt)
 void Backend::guiHandler(const G2BEvent::PhoneNotificationNegativeAction &evt)
 {
     LOG_DEBUG("PhoneNotificationNegativeAction\n");
-    if (pBleNotificationService) {
+    // The storm warning is the watch's own; the phone knows nothing of it.
+    if (pBleNotificationService && evt.notification->getUid() != StormWatch::kNotificationUid) {
         pBleNotificationService->negativeAction(evt.notification);
     }
 }
@@ -988,7 +1181,7 @@ void Backend::guiHandler(const G2BEvent::SettingsLocal &evt)
         applySleepSchedule();
     }
 
-    if (current.backlight.gesture != evt.settings.backlight.gesture) {
+    if (current.backlight != evt.settings.backlight) {
         updateLiftToWake();
     }
 
@@ -1022,6 +1215,8 @@ void Backend::guiHandler(const G2BEvent::SleepScheduleCheck &evt)
 {
     (void)evt;
     applySleepSchedule();
+    sendFaceReadings();   // this event is the once-a-minute one
+    updateLiftToWake();   // the sun may have risen or set
 }
 
 void Backend::guiHandler(const G2BEvent::UserAppIdsReq &evt)
@@ -1986,11 +2181,14 @@ void Backend::guiHandler(const G2BEvent::AccessorySetMode &evt)
     App::AccessoryManager::getInstance().applyModeChange(mode);
 }
 
+static_assert(G2BEvent::kAccessoryKindEbike == App::AccessoryManager::kKindEbike,
+        "the GUI and the accessory manager must agree on the e-bike's kind");
+static_assert(G2BEvent::kAccessoryKindHrm == SDK::Accessory::Kind::HRM,
+        "the GUI's strap kind is the SDK's");
+
 void Backend::guiHandler(const G2BEvent::AccessoryScanStart &evt)
 {
-    if (Ble::AccessoryCentral *c = Ble::AccessoryCentral::instance()) {
-        c->startDiscoveryScan(this);
-    }
+    App::AccessoryManager::getInstance().startDiscovery(evt.kind, this);
 }
 
 void Backend::guiHandler(const G2BEvent::MagFeedStart &evt)
@@ -2058,9 +2256,8 @@ void Backend::onMagCalDone(const Instance::MagCalRunner::Result &result)
 
 void Backend::guiHandler(const G2BEvent::AccessoryScanStop &evt)
 {
-    if (Ble::AccessoryCentral *c = Ble::AccessoryCentral::instance()) {
-        c->stopDiscoveryScan();
-    }
+    (void) evt;
+    App::AccessoryManager::getInstance().stopDiscovery();
 }
 
 void Backend::guiHandler(const G2BEvent::AccessoryForget &evt)
@@ -2072,29 +2269,51 @@ void Backend::guiHandler(const G2BEvent::AccessoryForget &evt)
         LOG_INFO("forgot accessory %u\n", evt.index);
     }
     sendAccessoryConfig();
+    // Forgetting the e-bike lets go of it.
+    App::AccessoryManager::getInstance().applyEbike();
+}
+
+void Backend::guiHandler(const G2BEvent::AccessoryEbikeSet &evt)
+{
+    WatchSettingsAccessories cfg = Settings::Accessories::GetInstance().getSettings();
+    cfg.ebike = evt.on;
+    Settings::Accessories::GetInstance().saveSettings(cfg);
+    LOG_INFO("e-bike -> %s\n", evt.on ? "on" : "off");
+    sendAccessoryConfig();
+    App::AccessoryManager::getInstance().applyEbike();
 }
 
 void Backend::guiHandler(const G2BEvent::AccessoryRemember &evt)
 {
     WatchSettingsAccessories cfg = Settings::Accessories::GetInstance().getSettings();
-    if (cfg.accessories.size() >= WatchSettingsAccessories::kMaxAccessories) {
-        LOG_WARNING("remembered-accessory list full\n");
-        return;
-    }
+    const bool ebike = (evt.kind == App::AccessoryManager::kKindEbike);
 
     char addrStr[18];
     snprintf(addrStr, sizeof(addrStr), "%02X:%02X:%02X:%02X:%02X:%02X",
             evt.addr[5], evt.addr[4], evt.addr[3], evt.addr[2], evt.addr[1],
             evt.addr[0]);
 
+    // One e-bike at a time: a new one replaces the old, and choosing one is
+    // asking to see its battery, so the switch goes on too.
+    if (ebike) {
+        for (auto it = cfg.accessories.begin(); it != cfg.accessories.end();) {
+            it = it->isEbike() ? cfg.accessories.erase(it) : it + 1;
+        }
+        cfg.ebike = true;
+    }
+
     for (const RememberedAccessory &x : cfg.accessories) {
         if (x.addr == addrStr) {
             return;  // already remembered
         }
     }
+    if (cfg.accessories.size() >= WatchSettingsAccessories::kMaxAccessories) {
+        LOG_WARNING("remembered-accessory list full\n");
+        return;
+    }
 
     RememberedAccessory a {};
-    a.kind = "hrm";  // v1 ships HRM only
+    a.kind = ebike ? RememberedAccessory::kKindEbike : RememberedAccessory::kKindHrm;
     a.addrType = evt.addrType;
     a.addr = addrStr;
     a.name = evt.name;
@@ -2105,6 +2324,8 @@ void Backend::guiHandler(const G2BEvent::AccessoryRemember &evt)
     cfg.accessories.push_back(std::move(a));
     Settings::Accessories::GetInstance().saveSettings(cfg);
     sendAccessoryConfig();
+    // Waits for the settings scan to stop, which follows this.
+    App::AccessoryManager::getInstance().applyEbike();
 }
 
 void Backend::onScanResult(const Ble::AccessoryCentral::ScanResult &result)
@@ -2117,7 +2338,7 @@ void Backend::onScanResult(const Ble::AccessoryCentral::ScanResult &result)
     memcpy(out.addr, result.addr, sizeof(out.addr));
     out.addrType = result.addrType;
     out.rssi = result.rssi;
-    out.kind = SDK::Accessory::Kind::HRM;
+    out.kind = App::AccessoryManager::getInstance().discoveryKind();
     sendEventToGui(out);
 }
 
@@ -2137,8 +2358,12 @@ void Backend::onAccessoryStatus(Ble::AccessoryCentral::LinkStatus status,
         default:                     state = SDK::Accessory::State::IDLE;        break;
     }
 
+    App::AccessoryManager &accessories = App::AccessoryManager::getInstance();
+    accessories.onLinkStatus(status);
+
     B2GEvent::AccessoryStatus out {};
-    out.kind = SDK::Accessory::Kind::HRM;
+    out.kind = accessories.isEbikeActive() ? App::AccessoryManager::kKindEbike
+                                           : static_cast<uint32_t>(SDK::Accessory::Kind::HRM);
     out.state = static_cast<uint8_t>(state);
     if (name != nullptr) {
         strncpy(out.name, name, sizeof(out.name) - 1);
@@ -2172,6 +2397,8 @@ void Backend::sendAccessoryConfig()
 
     B2GEvent::AccessoryConfig out {};
     out.mode = static_cast<uint8_t>(cfg.mode);
+    out.ebikeOn = cfg.ebike;
+    out.ebikeSaved = (cfg.findEbike() != nullptr);
     out.count = 0;
     for (const RememberedAccessory &a : cfg.accessories) {
         if (out.count >= B2GEvent::AccessoryConfig::kMaxNames) {
@@ -2469,7 +2696,9 @@ void Backend::onSystemErrorCondition(SystemError code)
 
 void Backend::onBatteryLevelChanged(float level)
 {
-    sendEventToGui(B2GEvent::BatteryLevel{level});
+    // Queued without asking for a frame: the watch face takes it along at the
+    // next minute, any other screen draws steadily and has it at once.
+    (void) mGuiTxQueue.push(B2GEvent::BatteryLevel{level}, 0);
     if (pBleBatteryService) {
         pBleBatteryService->onBatteryLevelChanged(level);
     }
@@ -3309,7 +3538,7 @@ void Backend::onWidgetStop(App::Application *app)
 }
 
 // Daily Health
-void Backend::onDailyValuesChange(DailyHealth::DailyRecord record)
+void Backend::sendDailyHealth(const DailyHealth::DailyRecord &record)
 {
     B2GEvent::DailyHealth dh {};
     dh.steps            = record.steps;

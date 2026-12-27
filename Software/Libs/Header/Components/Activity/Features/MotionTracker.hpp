@@ -23,6 +23,9 @@ public:
     /// Last known raw value.
     bool raw() const { return mDetected; }
 
+    /// Time in motion since boot; may wrap, so take differences.
+    uint32_t motionMs(uint32_t nowMs) const { return mMotionMs + (mDetected ? nowMs - mLastTsMs : 0); }
+
     /// True if motion is currently detected and has been continuously
     /// detected for at least @p sec seconds.
     bool isMotion(uint32_t sec, uint32_t nowMs) const;
@@ -34,6 +37,7 @@ public:
 private:
     bool     mSeeded   = false;  ///< First sample seen yet (seeds mLastTsMs).
     bool     mDetected = false;
+    uint32_t mMotionMs = 0;      ///< Of the motions that ended.
     uint32_t mLastTsMs = 0;      ///< Timestamp of the last state change (edge).
 };
 

@@ -8,6 +8,7 @@ HomeView::HomeView()
 void HomeView::setupScreen()
 {
     HomeViewBase::setupScreen();
+    add(mSleepCard);
 }
 
 void HomeView::tearDownScreen()
@@ -133,6 +134,25 @@ void HomeView::setBatteryLevel(uint8_t level)
     watchFace1.setBatteryLevel(level);
 }
 
+void HomeView::setHeartRate(uint32_t bpm)
+{
+    watchFace1.setHeartRate(bpm);
+}
+
+void HomeView::setFaceData(const FaceData &data)
+{
+    watchFace1.setFaceData(data);
+}
+
+void HomeView::setSleepCard(const B2GEvent::SleepCard &card, bool twelveHour)
+{
+    if (card.show) {
+        mSleepCard.setNight(card.night, twelveHour);
+    }
+    mSleepCard.setVisible(card.show);
+    mSleepCard.invalidate();
+}
+
 void HomeView::handleTickEvent()
 {
     refreshFromSurface();
@@ -140,6 +160,15 @@ void HomeView::handleTickEvent()
 
 void HomeView::handleKeyEvent(uint8_t key)
 {
+    if (mSleepCard.isVisible()) {
+        // Any click puts the card away and does nothing else.
+        if (key == Gui::Config::Button::L1 || key == Gui::Config::Button::L2 ||
+            key == Gui::Config::Button::R1 || key == Gui::Config::Button::R2) {
+            presenter->dismissSleepCard();
+        }
+        return;
+    }
+
     if (key == Gui::Config::Button::L1) {
         application().gotoTopMenuScreenNoTransition();
     }

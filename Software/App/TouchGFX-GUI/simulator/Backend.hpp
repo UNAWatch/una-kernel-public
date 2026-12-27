@@ -374,6 +374,16 @@ public:
             sendToGui(B2GEvent::PhoneNotificationAdd {notification, true});
         }
 
+        if ('W' == c) {
+            sendToGui(B2GEvent::StormAlert {});
+        }
+
+        // Good morning, and good night again
+        if ('Z' == c) {
+            mSleepCard = !mSleepCard;
+            sendToGui(B2GEvent::SleepCard {mSleepCard, {23 * 60 + 18, 6 * 60 + 51, 444, 2}});
+        }
+
         if ('K' == c) {
             sendToGui(B2GEvent::PhoneNotificationRemove {0, true});
         }
@@ -803,6 +813,7 @@ private:
         // Daily health
         sendToGui(B2GEvent::DailyHealth {mSteps, mFloors, mActivityMinutes, mRestingHeartRate, mAverageHeartRate});
         sendToGui(B2GEvent::HeartRate {mHeartRate});
+        sendToGui(B2GEvent::FaceReadings {mFaceData});
 
         // Final
         sendToGui(B2GEvent::Booted {});
@@ -995,6 +1006,8 @@ private:
     uint32_t mRestingHeartRate = 67;
     uint32_t mAverageHeartRate = 85;
     float mHeartRate = 83.1f;
+    bool mSleepCard = false;
+    FaceData mFaceData {23, 1002, 187, 58, 3726, 149, 8 * 60 + 15, 15 * 60 + 55};
 
 
 

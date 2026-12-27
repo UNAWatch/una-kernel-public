@@ -151,6 +151,7 @@ public:
         TIME_FORMAT,
         DATE_ORDER,
         TIME_ZONE,
+        LANGUAGE,
     };
     void setClockPicker(ClockPicker picker) { mClockPicker = picker; }
     ClockPicker getClockPicker() const { return mClockPicker; }
@@ -252,9 +253,11 @@ public:
      *          loading then, and that takes long enough to see. Safe to draw
      *          after the apps have exited: every image in it points at the
      *          kernel's own copy of the pixels, which the list keeps alive.
+     *          While the sleep time is on, its glance comes first. That one is
+     *          the GUI's own, with no app behind it.
      * @retval  The list, or null before the first visit.
      */
-    App::GlanceListRef getLastGlanceList() const { return mLastGlanceList; }
+    App::GlanceListRef getLastGlanceList();
     bool appResume();
     void appPause();
     void appStopAll();
@@ -344,6 +347,11 @@ public:
 
     // HR
     uint32_t getHR();
+    const FaceData& getFaceData() const { return mFaceData; }
+
+    /// The morning card, until the user puts it away.
+    const B2GEvent::SleepCard& getSleepCard() const { return mSleepCard; }
+    void dismissSleepCard() { mSleepCard.show = false; }
     uint32_t getAvgHR();
     uint32_t getRHR();
     uint32_t getDailyActivityTime();
@@ -458,6 +466,7 @@ protected:
 
     /// See getLastGlanceList().
     App::GlanceListRef mLastGlanceList;
+    App::GlanceEntryRef makeSleepGlance();
 
     /// The day the sleep window editor edits (see setSleepEditDay).
     uint8_t mSleepEditDay = 0;
@@ -582,6 +591,10 @@ protected:
         uint32_t averageHeartRate;
     } mDailyHealth {};
 
+    FaceData mFaceData {};
+    B2GEvent::SleepCard mSleepCard {};
+    SleepNight mLastNight {};           ///< For the glance; asleepMin 0 when there is none
+
     // The arbitrated error to show, NONE when there is none. Single source
     // for both the Error priority slot and what the screen renders.
     SystemError mErrorToShow { SystemError::NONE };
@@ -630,6 +643,9 @@ protected:
     void onDataEvent(const B2GEvent::GpsEpoSync& evt);
     void onDataEvent(const B2GEvent::DailyHealth &evt);
     void onDataEvent(const B2GEvent::HeartRate &evt);
+    void onDataEvent(const B2GEvent::FaceReadings &evt);
+    void onDataEvent(const B2GEvent::StormAlert &evt);
+    void onDataEvent(const B2GEvent::SleepCard &evt);
 
     void onDataEvent(const B2GEvent::Error &evt);
 
@@ -666,7 +682,8 @@ public:
 
     // Commands to the backend.
     void accessorySetMode(uint8_t mode);   // WatchSettingsAccessories::Mode
-    void accessoryScanStart();
+    void accessoryScanStart(uint32_t kind);   // G2BEvent::kAccessoryKind...
+    void accessorySetEbike(bool on);
     void accessoryScanStop();
     void accessoryForget(uint8_t index);
     void accessoryRemember(const B2GEvent::AccessoryScanResult &dev);

@@ -1,4 +1,6 @@
 #include <gui/settingsgpsassist_screen/SettingsGpsAssistView.hpp>
+#include <texts/TextKeysAndLanguages.hpp>
+#include <touchgfx/Texts.hpp>
 
 SettingsGpsAssistView::SettingsGpsAssistView()
 {
@@ -24,7 +26,17 @@ void SettingsGpsAssistView::setEpoTimeH(uint32_t h)
     uint32_t hours = h % 24;
     char msg[150];
 
-    snprintf(msg, sizeof(msg), 
+    if (touchgfx::Texts::getLanguage() == DE) {
+        snprintf(msg, sizeof(msg),
+            "GPS-Daten laufen\n"
+            "in %lu Tag%s und\n"
+            "%lu Stunde%s ab.\n"
+            "Zum Auffrischen\n"
+            "mit der UNA App\n"
+            "abgleichen", static_cast<unsigned long>(days), days != 1 ? "en" : "",
+            static_cast<unsigned long>(hours), hours != 1 ? "n" : "");
+    } else {
+        snprintf(msg, sizeof(msg), 
         "GPS Satellite\n"
         "data will expire in\n"
         "%lu day%s and %lu hour%s.\n"
@@ -32,6 +44,7 @@ void SettingsGpsAssistView::setEpoTimeH(uint32_t h)
         "watch app to\n"
         "refresh data", static_cast<unsigned long>(days), days != 1 ? "s" : "",
         static_cast<unsigned long>(hours), hours != 1 ? "s" : "");
+    }
 
     Unicode::fromUTF8(reinterpret_cast<const uint8_t*>(msg), textBuffer, TEXT_SIZE);
     text.invalidate();

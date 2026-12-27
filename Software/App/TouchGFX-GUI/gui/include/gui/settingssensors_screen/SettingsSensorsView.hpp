@@ -28,6 +28,8 @@ public:
     uint16_t getSensorsRow();
 
     // Pushed from the presenter (model state).
+    void setStormAlert(bool on);
+    void setSleepTime(bool on);
     void showConfig(const B2GEvent::AccessoryConfig& cfg);
     void showScanResults(const std::vector<B2GEvent::AccessoryScanResult>& results);
 
@@ -52,19 +54,27 @@ private:
 
     Mode                                       mMode { Mode::Sensors };
     B2GEvent::AccessoryConfig                  mConfig {};
+    bool                                       mStormAlert { false };
+    bool                                       mSleepTime { false };
     std::vector<B2GEvent::AccessoryScanResult> mScan;
     uint8_t                                    mDeleteIndex { 0 };  // strap pending delete
     uint16_t                                   mResultTicks { 0 };  // Deleted/Saved auto-dismiss
     char                                       mResultName[24] { }; // device for confirm/result
     uint8_t                                    mDots { 3 };         // "Searching" 1..3 dots
     uint16_t                                   mDotTicks { 0 };     // dot-animation timer
+    // What the scan looks for: straps from Devices ▸ Add new, the e-bike from
+    // the E-Bike row. A strap returns to Devices, the e-bike to Sensors.
+    uint32_t                                   mScanKind { G2BEvent::kAccessoryKindHrm };
 
     void setMode(Mode mode);
     void rebuild();          // builds the menu list for the list modes
     void updateScan();       // Searching... (centered text) or the found-device list
     void configName(uint16_t id, const char* name);
-    void enterScan();
+    void enterScan(uint32_t kind);
     void exitScan();
+    bool scanningEbike() const { return mScanKind == G2BEvent::kAccessoryKindEbike; }
+    void leaveResult();      // after Deleted/Saved: back to the list it came from
+    void setEbikeRow();
 
     // Centered confirm/result panel (Delete?/Deleted/Saved): show the icon +
     // text overlay and hide the menu's list, or restore the list. `confirm`

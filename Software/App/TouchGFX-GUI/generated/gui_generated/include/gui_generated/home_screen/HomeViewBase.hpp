@@ -9,7 +9,7 @@
 #include <gui/home_screen/HomePresenter.hpp>
 #include <touchgfx/widgets/Box.hpp>
 #include <gui/containers/AppFrame.hpp>
-#include <gui/containers/WatchFace1.hpp>
+#include <gui/containers/WatchFace2.hpp>
 
 class HomeViewBase : public touchgfx::View<HomePresenter>
 {
@@ -29,15 +29,9 @@ protected:
      */
     touchgfx::Box __background;
     AppFrame appFrame;
-    WatchFace1 watchFace1;
+    WatchFace2 watchFace1;
 
 private:
-
-    /*
-     * Canvas Buffer Size
-     */
-    static const uint32_t CANVAS_BUFFER_SIZE = 3600;
-    uint8_t canvasBuffer[CANVAS_BUFFER_SIZE];
 
 };
 

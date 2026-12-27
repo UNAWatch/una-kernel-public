@@ -9,6 +9,9 @@ void TurnOffView::setupScreen()
 {
     TurnOffViewBase::setupScreen();
 
+    // Centred for any language: the generated position suits the English text.
+    text.setX((touchgfx::HAL::DISPLAY_WIDTH - text.getWidth()) / 2);
+
 
     buttons.setL1(Buttons::NONE);
     buttons.setL2(Buttons::NONE);
