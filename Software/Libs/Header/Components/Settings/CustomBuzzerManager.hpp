@@ -16,6 +16,12 @@
 namespace Settings
 {
 
+enum class CustomBuzzerSyncResult : uint8_t {
+    NoConfig,      ///< No valid chimelab.json/.bak present; store reset to defaults
+    Persisted,     ///< Profiles loaded and local_settings.json synced/persisted
+    PersistFailed, ///< Profiles loaded, but persisting synced local_settings.json failed
+};
+
 class CustomBuzzerManager
 {
 public:
@@ -32,7 +38,7 @@ public:
     bool load();
 
     /// Reload custom buzzer profiles and sync enabled flags into local_settings.json.
-    bool reloadAndSyncLocalSettings(WatchSettingsLocal& outSettings, bool& outChanged);
+    CustomBuzzerSyncResult reloadAndSyncLocalSettings(WatchSettingsLocal& outSettings, bool& outChanged);
 
     /// Thread-safe pattern lookup for a system sound category.
     CustomBuzzerResolve resolve(CustomBuzzerProfile      profile,

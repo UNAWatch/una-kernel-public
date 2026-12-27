@@ -689,7 +689,7 @@ void Backend::guiHandler(const G2BEvent::BacklightCtrl &evt)
 
 bool Backend::sendLocalSettingsToGui(const WatchSettingsLocal &settings)
 {
-    return sendEventToGui(B2GEvent::SettingsLocal { settings, mSoundSyncGen });
+    return sendEventToGui(B2GEvent::SettingsLocal { settings, mSoundSyncGen.load() });
 }
 
 void Backend::flushPendingCustomBuzzerGuiSync()
@@ -706,20 +706,35 @@ void Backend::flushPendingCustomBuzzerGuiSync()
 
 void Backend::handleCustomBuzzerReload()
 {
-    // Clear before reloading so a file change arriving while this runs posts
-    // another reload instead of being coalesced away.
-    mCustomBuzzerReloadPending.store(false);
+    // Defer while the USB host owns the user volume so load() does not fail
+    // against an unmounted filesystem and clear mStore to defaults. MsdClose
+    // re-runs this handler once the volume has been reclaimed.
+    if (mMsdOpen) {
+        return;
+    }
+
+    // Skip if another path (e.g. SleepScheduleCheck) already consumed this
+    // pending reload, preventing a duplicate sync from reversing a later edit.
+    if (!mCustomBuzzerReloadPending.exchange(false)) {
+        return;
+    }
 
     WatchSettingsLocal updated{};
     bool changed = false;
-    const bool ok = Settings::CustomBuzzerManager::GetInstance().reloadAndSyncLocalSettings(updated, changed);
-    if (!ok) {
+    const auto res = Settings::CustomBuzzerManager::GetInstance()
+                         .reloadAndSyncLocalSettings(updated, changed);
+    if (res == Settings::CustomBuzzerSyncResult::PersistFailed) {
+        // Re-arm so the next minute tick retries persisting the synced flags.
+        mCustomBuzzerReloadPending.store(true);
+        return;
+    }
+    if (res == Settings::CustomBuzzerSyncResult::NoConfig) {
         flushPendingCustomBuzzerGuiSync();
         return;
     }
 
     if (changed) {
-        ++mSoundSyncGen;
+        mSoundSyncGen.fetch_add(1);
     }
 
     const bool wasPending = mCustomBuzzerGuiSyncPending;
@@ -812,9 +827,14 @@ void Backend::guiHandler(const G2BEvent::BuzzerCtrl &evt)
                 mGuiBuzzerSession  = session;
                 mCallBuzzerSession = session;
             } else {
+                mGuiBuzzerSession  = 0;
                 mCallBuzzerSession = 0;
             }
         } else {
+            if (mGuiBuzzerSession != 0) {
+                Buzzer::GetInstance().stopIfSession(mGuiBuzzerSession);
+                mGuiBuzzerSession = 0;
+            }
             mCallBuzzerSession = 0;
             uint32_t session = 0;
             if (Buzzer::GetInstance().playTracked(playNotes, playCount, session)) {
@@ -1103,7 +1123,7 @@ void Backend::guiHandler(const G2BEvent::SettingsLocal &evt)
     // sound flags except for any sound bit(s) the user explicitly changed in
     // this save, then push the merged snapshot back so the GUI catches up.
     WatchSettingsLocal persisted{};
-    const bool soundStale = mCustomBuzzerGuiSyncPending || (evt.soundSyncGen != mSoundSyncGen);
+    const bool soundStale = mCustomBuzzerGuiSyncPending || (evt.soundSyncGen != mSoundSyncGen.load());
     const bool saved = slm.updateSettings([&](WatchSettingsLocal& latest) {
         WatchSettingsLocal merged = SleepMode::mergeFromGui(latest, evt.settings);
         if (soundStale) {
@@ -1990,6 +2010,13 @@ void Backend::guiHandler(const G2BEvent::MsdClose &evt)
     }
 
     mMsdOpen = false;
+    if (mCustomBuzzerReloadPending.load()) {
+        handleCustomBuzzerReload();
+    } else if (wasOpen) {
+        // Refresh cached custom buzzer profiles in case chimelab.json was
+        // edited or removed over USB MSD.
+        Settings::CustomBuzzerManager::GetInstance().load();
+    }
     sendEventToGui(B2GEvent::MsdState{false});
 
     // The settings were reloaded before this was posted, and the file may have

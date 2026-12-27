@@ -150,9 +150,14 @@ private:
     // Buzzer is active
     bool mIsOn = false;
 
-    // Monotonic playback session tracking (protected by mMutex)
-    uint32_t mNextSessionId   = 0;
-    uint32_t mActiveSessionId = 0;
+    struct QueuedNote {
+        Note     note {};
+        uint32_t session = 0;
+    };
+
+    // Monotonic per-note playback session tracking (protected by mMutex)
+    uint32_t mNextSessionId    = 0;
+    uint32_t mCurrentSessionId = 0;
 
     /**
      * @brief   Constructor.
@@ -166,7 +171,7 @@ private:
 
     // RTOS components
     OS::Mutex mMutex;
-    OS::Queue<Note, Interface::IBuzzer::skMaxNotes> mQueue;
+    OS::Queue<QueuedNote, Interface::IBuzzer::skMaxNotes> mQueue;
     OS::Timer<Buzzer> mTimer;
 
     /**

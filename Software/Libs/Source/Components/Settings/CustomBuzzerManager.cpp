@@ -91,16 +91,17 @@ CustomBuzzerResolve CustomBuzzerManager::resolve(CustomBuzzerProfile      profil
     return res;
 }
 
-bool CustomBuzzerManager::reloadAndSyncLocalSettings(WatchSettingsLocal& outSettings, bool& outChanged)
+CustomBuzzerSyncResult CustomBuzzerManager::reloadAndSyncLocalSettings(
+    WatchSettingsLocal& outSettings, bool& outChanged)
 {
     outChanged = false;
     if (!load()) {
-        return false;
+        return CustomBuzzerSyncResult::NoConfig;
     }
 
     CustomBuzzerStore snapshot{};
     if (!mMutex.lock()) {
-        return false;
+        return CustomBuzzerSyncResult::PersistFailed;
     }
     snapshot = mStore;
     mMutex.release();
@@ -120,7 +121,7 @@ bool CustomBuzzerManager::reloadAndSyncLocalSettings(WatchSettingsLocal& outSett
 
     if (!saved) {
         LOG_ERROR("Failed to persist synced local_settings.json sound flags\n");
-        return false;
+        return CustomBuzzerSyncResult::PersistFailed;
     }
 
     outSettings = persisted;
@@ -131,7 +132,7 @@ bool CustomBuzzerManager::reloadAndSyncLocalSettings(WatchSettingsLocal& outSett
                  static_cast<unsigned>(persisted.sound.msgCalls),
                  static_cast<unsigned>(persisted.sound.alerts));
     }
-    return true;
+    return CustomBuzzerSyncResult::Persisted;
 }
 
 } // namespace Settings

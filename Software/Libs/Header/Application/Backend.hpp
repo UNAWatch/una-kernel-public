@@ -424,11 +424,12 @@ private:
     /// on the Backend thread as handleCustomBuzzerReload() starts.
     std::atomic<bool> mCustomBuzzerReloadPending {false};
 
-    /// Backend-thread-only custom-buzzer sound sync state: generation advances
-    /// only after LocalManager::updateSettings() durably persists a change, and
-    /// mCustomBuzzerGuiSyncPending retries a rejected GUI push on the next tick.
-    uint32_t mSoundSyncGen              = 0;
-    bool     mCustomBuzzerGuiSyncPending = false;
+    /// Custom-buzzer sound sync state: mSoundSyncGen is written only on the
+    /// Backend thread after LocalManager::updateSettings() durably persists a
+    /// change (atomic so reloadSettingsAfterMsd() on the USB thread can safely
+    /// read it); mCustomBuzzerGuiSyncPending retries a rejected GUI push.
+    std::atomic<uint32_t> mSoundSyncGen              {0};
+    bool                  mCustomBuzzerGuiSyncPending = false;
 
     /// Active Buzzer playback sessions started by guiHandler(BuzzerCtrl)
     /// (Backend thread only): tracks the hardware playback session so a

@@ -152,31 +152,71 @@ bool Buzzer::playTracked(const Note melody[], uint8_t len, uint32_t& outSession)
         return true;
     }
 
-    for (uint8_t i = 0; i < len; i++) {
-        if (!mQueue.push(melody[i], 100)) {
-            LOG_ERROR("Failed to put note in queue\n");
-            return false;
-        }
+    if (melody == nullptr || len > Interface::IBuzzer::skMaxNotes) {
+        return false;
     }
 
     if (!mMutex.lock()) {
         return false;
     }
+    if (!mIsEnabled) {
+        mMutex.release();
+        return false;
+    }
+
+    // Serialize all mQueue mutations under mMutex so concurrent playTracked(),
+    // isSessionActive(), and stopIfSession() calls cannot interleave notes or
+    // steal a slot during queue rotation. If the queue is temporarily full
+    // while playback is draining it, release mMutex briefly between retries so
+    // the timer callback nextNote() can make room.
+    const uint32_t deadline = OS::GetTimeMs() + 100;
+    while (mQueue.available() < len) {
+        if (!mIsOn || static_cast<int32_t>(OS::GetTimeMs() - deadline) >= 0) {
+            mMutex.release();
+            LOG_ERROR("Failed to put note in queue\n");
+            return false;
+        }
+        mMutex.release();
+        OS::Delay(10);
+        if (!mMutex.lock()) {
+            return false;
+        }
+        if (!mIsEnabled) {
+            mMutex.release();
+            return false;
+        }
+    }
 
     if (++mNextSessionId == 0) {
         mNextSessionId = 1;
     }
-    mActiveSessionId = mNextSessionId;
-    outSession       = mActiveSessionId;
+    const uint32_t session = mNextSessionId;
 
+    for (uint8_t i = 0; i < len; i++) {
+        QueuedNote qn { melody[i], session };
+        if (!mQueue.push(qn, 0)) {
+            LOG_ERROR("Failed to put note in queue\n");
+            const size_t queued = mQueue.size();
+            for (size_t k = 0; k < queued; ++k) {
+                QueuedNote item {};
+                if (mQueue.pop(item, 0) && item.session != session) {
+                    mQueue.push(item, 0);
+                }
+            }
+            mMutex.release();
+            return false;
+        }
+    }
+
+    outSession = session;
     if (mIsOn == false) {
         mIsOn = true;
         Pause();
         LOG_DEBUG("Start\n");
     }
-    mMutex.release();
 
     nextNote(nullptr);
+    mMutex.release();
 
     return true;
 }
@@ -189,7 +229,22 @@ bool Buzzer::isSessionActive(uint32_t session)
 
     bool active = false;
     if (mMutex.lock()) {
-        active = mIsOn && (mActiveSessionId == session);
+        if (mIsOn) {
+            if (mCurrentSessionId == session) {
+                active = true;
+            } else {
+                const size_t queued = mQueue.size();
+                for (size_t i = 0; i < queued; ++i) {
+                    QueuedNote item {};
+                    if (mQueue.pop(item, 0)) {
+                        if (item.session == session) {
+                            active = true;
+                        }
+                        mQueue.push(item, 0);
+                    }
+                }
+            }
+        }
         mMutex.release();
     }
     return active;
@@ -202,10 +257,21 @@ void Buzzer::stopIfSession(uint32_t session)
     }
 
     if (mMutex.lock()) {
-        if (mIsOn && mActiveSessionId == session) {
+        const size_t queued = mQueue.size();
+        for (size_t i = 0; i < queued; ++i) {
+            QueuedNote item {};
+            if (mQueue.pop(item, 0) && item.session != session) {
+                mQueue.push(item, 0);
+            }
+        }
+
+        if (mIsOn && mCurrentSessionId == session) {
             mTimer.stop();
-            mQueue.clear();
-            stopPrv();
+            if (mQueue.size() > 0) {
+                nextNote(nullptr);
+            } else {
+                stopPrv();
+            }
         }
         mMutex.release();
     }
@@ -232,10 +298,12 @@ void Buzzer::stop()
 
 void Buzzer::nextNote(void *arg)
 {
-    Note note {};
+    QueuedNote qn {};
     if (mMutex.lock()) {
 
-        if (mQueue.size() > 0 && mQueue.pop(note, 1)) {
+        if (mQueue.size() > 0 && mQueue.pop(qn, 1)) {
+            mCurrentSessionId = qn.session;
+            const Note& note = qn.note;
             LOG_DEBUG("Note: time %u, level %u, %u Hz\n", note.time, note.level, note.frequency);
             setFrequency(note.frequency);
             setLevel(note.level);
@@ -253,7 +321,7 @@ void Buzzer::nextNote(void *arg)
 
 void Buzzer::stopPrv()
 {
-    mActiveSessionId = 0;
+    mCurrentSessionId = 0;
     if (mIsOn == true) {
         mIsOn = false;
         setPwm(0);
