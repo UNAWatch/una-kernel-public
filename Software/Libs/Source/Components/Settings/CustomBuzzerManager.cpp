@@ -120,7 +120,8 @@ bool CustomBuzzerManager::loadAndReconcileLocalSettings()
     const bool ok = loadLocked(diskChanged);
     if (ok && hasLocalFile) {
         reconcileCustomBuzzerWithLocalSound(mStore, local.sound.buttons,
-                                            local.sound.msgCalls, local.sound.alerts);
+                                            local.sound.msgCalls, local.sound.alerts,
+                                            local.soundOverrideMask);
     }
     mMutex.release();
     return ok;
@@ -141,7 +142,8 @@ bool CustomBuzzerManager::refreshAfterMsd()
         // chimelab.json was untouched over USB MSD: keep any user sound-toggle
         // state from local_settings.json rather than overwriting it.
         reconcileCustomBuzzerWithLocalSound(mStore, local.sound.buttons,
-                                            local.sound.msgCalls, local.sound.alerts);
+                                            local.sound.msgCalls, local.sound.alerts,
+                                            local.soundOverrideMask);
     }
     mMutex.release();
     return ok && diskChanged;
@@ -194,6 +196,7 @@ CustomBuzzerSyncResult CustomBuzzerManager::reloadAndSyncLocalSettings(
 
     Settings::LocalManager& slm = Settings::LocalManager::GetInstance();
     bool synced = false;
+    bool hadOverride = false;
     WatchSettingsLocal persisted{};
 
     // Atomic read-modify-write under LocalManager's mutex: preserves concurrent
@@ -202,6 +205,8 @@ CustomBuzzerSyncResult CustomBuzzerManager::reloadAndSyncLocalSettings(
     const bool saved = slm.updateSettings([&](WatchSettingsLocal& sett) {
         synced = syncCustomBuzzerToLocalSound(snapshot, sett.sound.buttons,
                                               sett.sound.msgCalls, sett.sound.alerts);
+        hadOverride = (sett.soundOverrideMask != 0);
+        sett.soundOverrideMask = 0;
         persisted = sett;
     });
 
@@ -211,7 +216,7 @@ CustomBuzzerSyncResult CustomBuzzerManager::reloadAndSyncLocalSettings(
     }
 
     outSettings = persisted;
-    outChanged  = synced;
+    outChanged  = synced || hadOverride;
     if (outChanged) {
         LOG_INFO("Synced local_settings.json sound flags (btn=%u, msgCalls=%u, alerts=%u)\n",
                  static_cast<unsigned>(persisted.sound.buttons),

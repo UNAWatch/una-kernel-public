@@ -23,7 +23,7 @@
 struct WatchSettingsLocal {
 
     /// Settings version.
-    static constexpr uint8_t kVersion = 7;
+    static constexpr uint8_t kVersion = 8;
 
     /**
      * @brief GPS power mode enumeration.
@@ -263,6 +263,11 @@ struct WatchSettingsLocal {
 
     // Version 6 added vibro.level.
 
+    // Added in version 8
+    /// State, owned by the backend: bitmask (0..7) of sound toggles explicitly
+    /// overridden in Settings > Sounds since the last custom-buzzer sync.
+    uint8_t soundOverrideMask = 0;
+
     /**
      * @brief Equality operator to compare two local settings configurations.
      * @param other The other SettingsLocal object to compare.
@@ -275,6 +280,7 @@ struct WatchSettingsLocal {
         return (alertMutedFlag == other.alertMutedFlag &&
                 vibro == other.vibro &&
                 sound == other.sound &&
+                soundOverrideMask == other.soundOverrideMask &&
                 gpsPowerMode == other.gpsPowerMode &&
                 clock == other.clock &&
                 watchfaceAppId == other.watchfaceAppId &&

@@ -100,3 +100,37 @@ TEST_F(SettingsLocalTimeZone, AnythingElseIsAuto)
     EXPECT_EQ(zoneLoadedFrom(R"({"version":6,"clock":{"timeZone":"Mars/Olympus_Mons"}})"), TimeZoneTable::kAuto);
     EXPECT_EQ(zoneLoadedFrom(R"({"version":6,"clock":{"timeZone":3}})"), TimeZoneTable::kAuto);
 }
+
+TEST_F(SettingsLocalTimeZone, SoundOverrideMaskRoundTripsAndValidates)
+{
+    for (uint8_t mask = 0; mask <= 7; ++mask) {
+        WatchSettingsLocal s = manager().getSettings();
+        s.soundOverrideMask = mask;
+        ASSERT_TRUE(manager().saveSettings(s)) << static_cast<unsigned>(mask);
+        EXPECT_NE(file().find(std::string("\"override\":") + std::to_string(mask)), std::string::npos)
+            << file();
+
+        const std::string saved = file();
+        manager().setDefault();
+        file() = saved;
+        ASSERT_TRUE(manager().load()) << static_cast<unsigned>(mask);
+        EXPECT_EQ(manager().getSettings().soundOverrideMask, mask);
+    }
+
+    // Older version-7 file without "sound.override" defaults to 0.
+    WatchSettingsLocal s = manager().getSettings();
+    s.soundOverrideMask = 5;
+    ASSERT_TRUE(manager().saveSettings(s));
+    file() = R"({"version":7,"sound":{"buttons":true,"msgCalls":true,"alerts":false}})";
+    ASSERT_TRUE(manager().load());
+    EXPECT_EQ(manager().getSettings().soundOverrideMask, 0u);
+
+    // Out-of-range / narrowing values reset to 0.
+    file() = R"({"version":8,"sound":{"override":8}})";
+    ASSERT_TRUE(manager().load());
+    EXPECT_EQ(manager().getSettings().soundOverrideMask, 0u);
+
+    file() = R"({"version":8,"sound":{"override":257}})";
+    ASSERT_TRUE(manager().load());
+    EXPECT_EQ(manager().getSettings().soundOverrideMask, 0u);
+}

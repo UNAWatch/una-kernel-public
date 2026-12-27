@@ -143,6 +143,7 @@ inline WatchSettingsLocal mergeFromGui(const WatchSettingsLocal &current,
     merged.sleep.active            = current.sleep.active;
     merged.sleep.scheduledActive   = current.sleep.scheduledActive;
     merged.sleep.alertsMutedBefore = current.sleep.alertsMutedBefore;
+    merged.soundOverrideMask       = current.soundOverrideMask;
     return merged;
 }
 

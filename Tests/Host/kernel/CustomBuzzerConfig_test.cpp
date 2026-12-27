@@ -293,3 +293,63 @@ TEST(CustomBuzzerConfigTest, BootReconcilePreservesSplitMsgCallsAndHonorsUserTog
     EXPECT_EQ(resolveCustomBuzzerPattern(store, CustomBuzzerProfile::Calls, notes, count),
               CustomBuzzerResolve::PlayCustom);
 }
+
+TEST(CustomBuzzerConfigTest, EnablingSilentDisabledProfileFallsBackToDefault)
+{
+    static constexpr const char kSilentDisabled[] =
+        "{\"buttons\":{\"en\":false,\"notes\":[{\"t\":100,\"l\":0,\"f\":0}]},"
+        "\"alerts\":{\"en\":false,\"notes\":[{\"t\":120,\"l\":0,\"f\":0}]}}";
+
+    CustomBuzzerStore store{};
+    ASSERT_TRUE(parseCustomBuzzerJson(kSilentDisabled, std::strlen(kSilentDisabled), store));
+
+    Interface::IBuzzer::Note notes[Interface::IBuzzer::skMaxNotes] {};
+    uint8_t count = 9;
+
+    // While disabled, profiles remain Muted.
+    EXPECT_EQ(resolveCustomBuzzerPattern(store, CustomBuzzerProfile::Buttons, notes, count),
+              CustomBuzzerResolve::Muted);
+    EXPECT_EQ(resolveCustomBuzzerPattern(store, CustomBuzzerProfile::Alerts, notes, count),
+              CustomBuzzerResolve::Muted);
+
+    // Enabling via live toggle edit or boot/MSD reconcile falls back to UseDefault
+    // rather than playing an all-silent note array.
+    applyLocalSoundEditToCustomBuzzer(store, kCustomBuzzerSoundButtons, true, false, false);
+    EXPECT_EQ(resolveCustomBuzzerPattern(store, CustomBuzzerProfile::Buttons, notes, count),
+              CustomBuzzerResolve::UseDefault);
+    EXPECT_EQ(count, 0u);
+
+    reconcileCustomBuzzerWithLocalSound(store, true, false, true, kCustomBuzzerSoundAlerts);
+    EXPECT_EQ(resolveCustomBuzzerPattern(store, CustomBuzzerProfile::Alerts, notes, count),
+              CustomBuzzerResolve::UseDefault);
+    EXPECT_EQ(count, 0u);
+}
+
+TEST(CustomBuzzerConfigTest, SoundOverrideMaskPreservesExplicitMsgCallsEditAcrossReload)
+{
+    static constexpr const char kSplitJson[] =
+        "{\"messages\":{\"en\":false,\"notes\":[{\"t\":70,\"l\":3,\"f\":4000}]},"
+        "\"calls\":{\"en\":true,\"notes\":[{\"t\":120,\"l\":3,\"f\":5500}]}}";
+
+    CustomBuzzerStore store{};
+    ASSERT_TRUE(parseCustomBuzzerJson(kSplitJson, std::strlen(kSplitJson), store));
+
+    Interface::IBuzzer::Note notes[Interface::IBuzzer::skMaxNotes] {};
+    uint8_t count = 0;
+
+    // Without override mask, original Messages=Muted / Calls=PlayCustom split holds.
+    reconcileCustomBuzzerWithLocalSound(store, false, true, false, 0);
+    EXPECT_EQ(resolveCustomBuzzerPattern(store, CustomBuzzerProfile::Messages, notes, count),
+              CustomBuzzerResolve::Muted);
+    EXPECT_EQ(resolveCustomBuzzerPattern(store, CustomBuzzerProfile::Calls, notes, count),
+              CustomBuzzerResolve::PlayCustom);
+
+    // With explicit Msg & Calls override mask set (after OFF -> ON in Settings > Sounds),
+    // both Messages and Calls stay enabled across reload.
+    ASSERT_TRUE(parseCustomBuzzerJson(kSplitJson, std::strlen(kSplitJson), store));
+    reconcileCustomBuzzerWithLocalSound(store, false, true, false, kCustomBuzzerSoundMsgCalls);
+    EXPECT_EQ(resolveCustomBuzzerPattern(store, CustomBuzzerProfile::Messages, notes, count),
+              CustomBuzzerResolve::PlayCustom);
+    EXPECT_EQ(resolveCustomBuzzerPattern(store, CustomBuzzerProfile::Calls, notes, count),
+              CustomBuzzerResolve::PlayCustom);
+}

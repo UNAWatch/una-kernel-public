@@ -824,14 +824,15 @@ void Backend::guiHandler(const G2BEvent::BuzzerCtrl &evt)
             if (Buzzer::GetInstance().isSessionActive(mCallBuzzerSession)) {
                 return;
             }
-            Buzzer::GetInstance().stop();
+            if (mGuiBuzzerSession != 0) {
+                Buzzer::GetInstance().stopIfSession(mGuiBuzzerSession);
+                mGuiBuzzerSession = 0;
+            }
+            mCallBuzzerSession = 0;
             uint32_t session = 0;
             if (Buzzer::GetInstance().playTracked(playNotes, playCount, session)) {
                 mGuiBuzzerSession  = session;
                 mCallBuzzerSession = session;
-            } else {
-                mGuiBuzzerSession  = 0;
-                mCallBuzzerSession = 0;
             }
         } else {
             if (mGuiBuzzerSession != 0) {
@@ -1131,6 +1132,7 @@ void Backend::guiHandler(const G2BEvent::SettingsLocal &evt)
                   "SettingsLocal sound mask bits must match CustomBuzzerConfig");
 
     WatchSettingsLocal persisted{};
+    const uint8_t effectiveSoundMask = static_cast<uint8_t>(evt.soundChangedMask & 0x07u);
     const bool soundStale = mCustomBuzzerGuiSyncPending || (evt.soundSyncGen != mSoundSyncGen.load());
     const bool saved = slm.updateSettings([&](WatchSettingsLocal& latest) {
         WatchSettingsLocal merged = SleepMode::mergeFromGui(latest, evt.settings);
@@ -1146,12 +1148,13 @@ void Backend::guiHandler(const G2BEvent::SettingsLocal &evt)
                 merged.sound.alerts = evt.settings.sound.alerts;
             }
         }
+        merged.soundOverrideMask = static_cast<uint8_t>((latest.soundOverrideMask | effectiveSoundMask) & 0x07u);
         latest    = merged;
         persisted = merged;
     });
-    if (saved && evt.soundChangedMask != 0) {
+    if (saved && effectiveSoundMask != 0) {
         Settings::CustomBuzzerManager::GetInstance().applyLocalSoundEdit(
-            evt.soundChangedMask, persisted.sound.buttons,
+            effectiveSoundMask, persisted.sound.buttons,
             persisted.sound.msgCalls, persisted.sound.alerts);
     }
     if (soundStale) {
@@ -2648,8 +2651,9 @@ void Backend::reloadSettingsAfterMsd()
     WatchSettings settings = sm.getSettings();
     sendEventToGui(B2GEvent::Settings{settings});
 
+    const uint32_t soundSyncGen = mSoundSyncGen.load();
     WatchSettingsLocal settingsLocal = slm.getSettings();
-    sendLocalSettingsToGui(settingsLocal);
+    sendEventToGui(B2GEvent::SettingsLocal{settingsLocal, soundSyncGen});
 }
 
 void Backend::onSystemErrorDisplay(SystemError code)

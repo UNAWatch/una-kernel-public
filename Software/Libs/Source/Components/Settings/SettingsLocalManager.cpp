@@ -136,6 +136,14 @@ bool LocalManager::parse(const char*         buff,
     r.get("sound.buttons",  settings.sound.buttons);
     r.get("sound.msgCalls", settings.sound.msgCalls);
     r.get("sound.alerts",   settings.sound.alerts);
+    std::string_view soundOverride;
+    if (r.get("sound.override", soundOverride) &&
+        soundOverride.size() == 1 &&
+        soundOverride[0] >= '0' && soundOverride[0] <= '7') {
+        settings.soundOverrideMask = static_cast<uint8_t>(soundOverride[0] - '0');
+    } else {
+        settings.soundOverrideMask = 0;
+    }
 
     r.get("vibro.buttons",  settings.vibro.buttons);
     r.get("vibro.msgCalls", settings.vibro.msgCalls);
@@ -254,6 +262,7 @@ size_t LocalManager::create(const WatchSettingsLocal& settings,
         w.add("buttons", settings.sound.buttons);
         w.add("msgCalls", settings.sound.msgCalls);
         w.add("alerts", settings.sound.alerts);
+        w.add("override", settings.soundOverrideMask);
     }
 
     {

@@ -438,6 +438,7 @@ protected:
         WatchSettings common {};
         WatchSettingsLocal local {};
         uint32_t           localSoundSyncGen = 0;
+        uint8_t            pendingSoundChangedMask = 0;
     } mSettings {};
 
     struct {

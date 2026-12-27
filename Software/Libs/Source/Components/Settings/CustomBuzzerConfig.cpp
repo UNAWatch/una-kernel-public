@@ -255,6 +255,17 @@ CustomBuzzerResolve resolveCustomBuzzerPattern(const CustomBuzzerStore& store,
     const uint8_t n = (pat.notesCount <= Interface::IBuzzer::skMaxNotes)
                           ? pat.notesCount
                           : Interface::IBuzzer::skMaxNotes;
+    bool hasSoundingNote = false;
+    for (uint8_t i = 0; i < n; ++i) {
+        if (pat.notes[i].level > 0) {
+            hasSoundingNote = true;
+            break;
+        }
+    }
+    if (!hasSoundingNote) {
+        return CustomBuzzerResolve::UseDefault;
+    }
+
     if (outNotes != nullptr) {
         for (uint8_t i = 0; i < n; ++i) {
             outNotes[i] = pat.notes[i];
@@ -347,7 +358,8 @@ void applyLocalSoundEditToCustomBuzzer(CustomBuzzerStore& store,
 void reconcileCustomBuzzerWithLocalSound(CustomBuzzerStore& store,
                                          bool               soundButtons,
                                          bool               soundMsgCalls,
-                                         bool               soundAlerts)
+                                         bool               soundAlerts,
+                                         uint8_t            soundOverrideMask)
 {
     if (!store.loaded) {
         return;
@@ -358,14 +370,26 @@ void reconcileCustomBuzzerWithLocalSound(CustomBuzzerStore& store,
     auto& msg  = store.profiles[static_cast<uint8_t>(CustomBuzzerProfile::Messages)];
     auto& call = store.profiles[static_cast<uint8_t>(CustomBuzzerProfile::Calls)];
 
-    if (btn.hasEnabled) {
+    if (soundOverrideMask & kCustomBuzzerSoundButtons) {
+        btn.hasEnabled = true;
+        btn.enabled    = soundButtons;
+    } else if (btn.hasEnabled) {
         btn.enabled = soundButtons;
     }
-    if (alr.hasEnabled) {
+
+    if (soundOverrideMask & kCustomBuzzerSoundAlerts) {
+        alr.hasEnabled = true;
+        alr.enabled    = soundAlerts;
+    } else if (alr.hasEnabled) {
         alr.enabled = soundAlerts;
     }
 
-    if (!soundMsgCalls) {
+    if (soundOverrideMask & kCustomBuzzerSoundMsgCalls) {
+        msg.hasEnabled  = true;
+        msg.enabled     = soundMsgCalls;
+        call.hasEnabled = true;
+        call.enabled    = soundMsgCalls;
+    } else if (!soundMsgCalls) {
         if (msg.hasEnabled) {
             msg.enabled = false;
         }

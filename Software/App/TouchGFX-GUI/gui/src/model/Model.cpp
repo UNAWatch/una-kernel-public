@@ -887,7 +887,7 @@ const WatchSettingsLocal& Model::getLocalSettings()
 
 void Model::saveLocalSettings(const WatchSettingsLocal &sett)
 {
-    uint8_t soundChangedMask = 0;
+    uint8_t soundChangedMask = mSettings.pendingSoundChangedMask;
     if (sett.sound.buttons != mSettings.local.sound.buttons) {
         soundChangedMask |= G2BEvent::SettingsLocal::kSoundButtons;
     }
@@ -898,9 +898,13 @@ void Model::saveLocalSettings(const WatchSettingsLocal &sett)
         soundChangedMask |= G2BEvent::SettingsLocal::kSoundAlerts;
     }
     mSettings.local = sett;
-    mBackend.sendEventToBackend(G2BEvent::SettingsLocal {
-        mSettings.local, mSettings.localSoundSyncGen, soundChangedMask
-    });
+    if (mBackend.sendEventToBackend(G2BEvent::SettingsLocal {
+            mSettings.local, mSettings.localSoundSyncGen, soundChangedMask
+        })) {
+        mSettings.pendingSoundChangedMask = 0;
+    } else {
+        mSettings.pendingSoundChangedMask = soundChangedMask;
+    }
 }
 
 void Model::setSleepMode(bool on)
@@ -1685,6 +1689,9 @@ void Model::onDataEvent(const B2GEvent::Settings &evt)
 void Model::onDataEvent(const B2GEvent::SettingsLocal &evt)
 {
     LOG_DEBUG("SettingsLocal\n");
+    if (evt.soundSyncGen != mSettings.localSoundSyncGen) {
+        mSettings.pendingSoundChangedMask = 0;
+    }
     mSettings.localSoundSyncGen = evt.soundSyncGen;
     if (mSettings.local != evt.settings) {
         mSettings.local = evt.settings;

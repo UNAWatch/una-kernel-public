@@ -77,11 +77,13 @@ void applyLocalSoundEditToCustomBuzzer(CustomBuzzerStore& store,
 
 /// Reconcile a freshly loaded CustomBuzzerStore against persisted
 /// WatchSettingsLocal::sound flags (e.g. at boot or after an unchanged MSD
-/// session) while preserving split Messages vs Calls settings.
+/// session) while preserving split Messages vs Calls settings unless
+/// explicitly overridden via @p soundOverrideMask.
 void reconcileCustomBuzzerWithLocalSound(CustomBuzzerStore& store,
                                          bool               soundButtons,
                                          bool               soundMsgCalls,
-                                         bool               soundAlerts);
+                                         bool               soundAlerts,
+                                         uint8_t            soundOverrideMask = 0);
 
 /// True when an app-relative SharedData path refers to chimelab.json or chimelab.bak
 /// (tolerating redundant slashes, `./` segments, and case differences on FatFs).
