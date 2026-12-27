@@ -120,18 +120,20 @@ inline constexpr uint8_t kCustomBuzzerSoundAlerts   = 1u << 2;
 CustomBuzzerEnabledFlags extractCustomBuzzerEnabledFlags(const CustomBuzzerStore& store);
 
 /// Sync per-profile enabled states into WatchSettingsLocal::sound flags.
-/// Only categories explicitly configured via `<profile>.en` are updated.
-/// Returns true if any flag changed.
+/// Only categories explicitly configured via `<profile>.en` and not excluded
+/// by @p preserveOverrideMask are updated. Returns true if any flag changed.
 bool syncCustomBuzzerToLocalSound(const CustomBuzzerEnabledFlags& flags,
                                   bool&                           soundButtons,
                                   bool&                           soundMsgCalls,
-                                  bool&                           soundAlerts);
+                                  bool&                           soundAlerts,
+                                  uint8_t                         preserveOverrideMask = 0);
 
 /// Convenience overload syncing directly from a CustomBuzzerStore.
 bool syncCustomBuzzerToLocalSound(const CustomBuzzerStore& store,
                                   bool&                    soundButtons,
                                   bool&                    soundMsgCalls,
-                                  bool&                    soundAlerts);
+                                  bool&                    soundAlerts,
+                                  uint8_t                  preserveOverrideMask = 0);
 
 /// Apply an explicit user toggle edit from Settings > Sounds (indicated by
 /// kCustomBuzzerSound* bits) into an already-loaded CustomBuzzerStore so

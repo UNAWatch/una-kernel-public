@@ -208,16 +208,19 @@ bool Buzzer::playTracked(const Note melody[], uint8_t len, uint32_t& outSession)
         }
     }
 
-    outSession = session;
+    bool started = true;
     if (!mIsOn.load()) {
         mIsOn.store(true);
         Pause();
         LOG_DEBUG("Start\n");
-        startNextNoteLocked();
+        started = startNextNoteLocked();
+    }
+    if (started) {
+        outSession = session;
     }
     mMutex.release();
 
-    return true;
+    return started;
 }
 
 bool Buzzer::isSessionActive(uint32_t session)
@@ -295,7 +298,7 @@ void Buzzer::stop()
     }
 }
 
-void Buzzer::startNextNoteLocked()
+bool Buzzer::startNextNoteLocked()
 {
     QueuedNote qn {};
     if (mQueue.size() > 0 && mQueue.pop(qn, 0)) {
@@ -316,10 +319,13 @@ void Buzzer::startNextNoteLocked()
             LOG_ERROR("Failed to start note timer\n");
             mQueue.clear();
             stopPrv();
+            return false;
         }
+        return true;
     } else {
         LOG_DEBUG("End\n");
         stopPrv();
+        return false;
     }
 }
 

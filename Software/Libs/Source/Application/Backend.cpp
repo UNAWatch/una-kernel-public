@@ -804,7 +804,14 @@ bool Backend::playTrackedChunked(const Interface::IBuzzer::Note* notes,
             }
             return true;
         });
-    return ok || !outSessions.empty();
+    if (ok) {
+        return true;
+    }
+    for (uint8_t i = outSessions.count; i > 0; --i) {
+        Buzzer::GetInstance().stopIfSession(outSessions.ids[i - 1]);
+    }
+    outSessions.clear();
+    return false;
 }
 
 void Backend::guiHandler(const G2BEvent::BuzzerCtrl &evt)
@@ -1187,8 +1194,10 @@ void Backend::guiHandler(const G2BEvent::SettingsLocal &evt)
             effectiveSoundMask, persisted.sound.buttons,
             persisted.sound.msgCalls, persisted.sound.alerts);
     }
-    if (soundStale) {
-        mCustomBuzzerGuiSyncPending = !(saved && sendLocalSettingsToGui(persisted));
+    if (!saved) {
+        mCustomBuzzerGuiSyncPending = !sendLocalSettingsToGui(slm.getSettings());
+    } else if (soundStale) {
+        mCustomBuzzerGuiSyncPending = !sendLocalSettingsToGui(persisted);
     }
 
     // An edited or newly enabled schedule may put now inside or outside a

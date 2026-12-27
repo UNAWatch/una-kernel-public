@@ -534,3 +534,31 @@ TEST(CustomBuzzerConfigTest, ChunkedPlaybackSplits32NotesIntoMax10NoteChunks)
         nullptr, 5,
         [](const Interface::IBuzzer::Note*, uint8_t) -> bool { return true; }));
 }
+
+TEST(CustomBuzzerConfigTest, SyncRespectsPreservedOverrideMaskOnRetry)
+{
+    static constexpr const char kJson[] =
+        "{\"version\":1,"
+        "\"buttons\":{\"en\":true,\"notes\":[{\"t\":40,\"l\":2,\"f\":4000}]},"
+        "\"alerts\":{\"en\":true,\"notes\":[{\"t\":80,\"l\":3,\"f\":5000}]},"
+        "\"messages\":{\"en\":true,\"notes\":[{\"t\":70,\"l\":3,\"f\":4000}]},"
+        "\"calls\":{\"en\":true,\"notes\":[{\"t\":100,\"l\":3,\"f\":4500}]}}";
+
+    CustomBuzzerStore store{};
+    ASSERT_TRUE(parseCustomBuzzerJson(kJson, std::strlen(kJson), store));
+
+    // Retry of the same unchanged file after user explicitly disabled Buttons:
+    // Buttons stays false while non-overridden categories still sync to true.
+    bool soundButtons  = false;
+    bool soundMsgCalls = false;
+    bool soundAlerts   = false;
+    EXPECT_TRUE(syncCustomBuzzerToLocalSound(store, soundButtons, soundMsgCalls, soundAlerts,
+                                             kCustomBuzzerSoundButtons));
+    EXPECT_FALSE(soundButtons);
+    EXPECT_TRUE(soundMsgCalls);
+    EXPECT_TRUE(soundAlerts);
+
+    // Without preserveOverrideMask (genuinely new file edit), Buttons syncs to true.
+    EXPECT_TRUE(syncCustomBuzzerToLocalSound(store, soundButtons, soundMsgCalls, soundAlerts, 0));
+    EXPECT_TRUE(soundButtons);
+}

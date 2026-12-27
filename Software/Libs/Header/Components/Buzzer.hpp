@@ -184,8 +184,9 @@ private:
     /**
      * @brief   Pop and start the next queued note, or stop hardware if empty.
      * @note    Caller must hold mMutex.
+     * @retval  true if a note started cleanly, false if empty or timer failed.
      */
-    void startNextNoteLocked();
+    bool startNextNoteLocked();
 
     /**
      * @brief   Timer callback.

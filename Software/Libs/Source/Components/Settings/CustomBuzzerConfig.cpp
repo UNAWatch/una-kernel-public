@@ -292,7 +292,8 @@ CustomBuzzerEnabledFlags extractCustomBuzzerEnabledFlags(const CustomBuzzerStore
 bool syncCustomBuzzerToLocalSound(const CustomBuzzerEnabledFlags& flags,
                                   bool&                           soundButtons,
                                   bool&                           soundMsgCalls,
-                                  bool&                           soundAlerts)
+                                  bool&                           soundAlerts,
+                                  uint8_t                         preserveOverrideMask)
 {
     if (!flags.loaded) {
         return false;
@@ -307,22 +308,24 @@ bool syncCustomBuzzerToLocalSound(const CustomBuzzerEnabledFlags& flags,
     bool newAlerts   = soundAlerts;
     bool newMsgCalls = soundMsgCalls;
 
-    if (flags.hasEnabled[btnIdx]) {
+    if (!(preserveOverrideMask & kCustomBuzzerSoundButtons) && flags.hasEnabled[btnIdx]) {
         newButtons = flags.enabled[btnIdx];
     }
-    if (flags.hasEnabled[alrIdx]) {
+    if (!(preserveOverrideMask & kCustomBuzzerSoundAlerts) && flags.hasEnabled[alrIdx]) {
         newAlerts = flags.enabled[alrIdx];
     }
 
-    if (flags.hasEnabled[msgIdx] && flags.hasEnabled[callIdx]) {
-        newMsgCalls = flags.enabled[msgIdx] || flags.enabled[callIdx];
-    } else if (flags.hasEnabled[msgIdx]) {
-        if (flags.enabled[msgIdx]) {
-            newMsgCalls = true;
-        }
-    } else if (flags.hasEnabled[callIdx]) {
-        if (flags.enabled[callIdx]) {
-            newMsgCalls = true;
+    if (!(preserveOverrideMask & kCustomBuzzerSoundMsgCalls)) {
+        if (flags.hasEnabled[msgIdx] && flags.hasEnabled[callIdx]) {
+            newMsgCalls = flags.enabled[msgIdx] || flags.enabled[callIdx];
+        } else if (flags.hasEnabled[msgIdx]) {
+            if (flags.enabled[msgIdx]) {
+                newMsgCalls = true;
+            }
+        } else if (flags.hasEnabled[callIdx]) {
+            if (flags.enabled[callIdx]) {
+                newMsgCalls = true;
+            }
         }
     }
 
@@ -340,10 +343,12 @@ bool syncCustomBuzzerToLocalSound(const CustomBuzzerEnabledFlags& flags,
 bool syncCustomBuzzerToLocalSound(const CustomBuzzerStore& store,
                                   bool&                    soundButtons,
                                   bool&                    soundMsgCalls,
-                                  bool&                    soundAlerts)
+                                  bool&                    soundAlerts,
+                                  uint8_t                  preserveOverrideMask)
 {
     return syncCustomBuzzerToLocalSound(extractCustomBuzzerEnabledFlags(store),
-                                        soundButtons, soundMsgCalls, soundAlerts);
+                                        soundButtons, soundMsgCalls, soundAlerts,
+                                        preserveOverrideMask);
 }
 
 void applyLocalSoundEditToCustomBuzzer(CustomBuzzerStore& store,

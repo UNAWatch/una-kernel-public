@@ -163,6 +163,10 @@ void CustomBuzzerManager::applyLocalSoundEdit(uint8_t soundChangedMask,
     }
     applyLocalSoundEditToCustomBuzzer(mStore, soundChangedMask,
                                       soundButtons, soundMsgCalls, soundAlerts);
+    if (mHasFailedSync) {
+        mOverrideMaskAfterFailedSync =
+            static_cast<uint8_t>((mOverrideMaskAfterFailedSync | soundChangedMask) & 0x07u);
+    }
     mMutex.release();
 }
 
@@ -184,19 +188,47 @@ CustomBuzzerSyncResult CustomBuzzerManager::reloadAndSyncLocalSettings(
     WatchSettingsLocal& outSettings, bool& outChanged)
 {
     outChanged = false;
-    if (!load()) {
+    Settings::LocalManager& slm = Settings::LocalManager::GetInstance();
+    const WatchSettingsLocal currentLocal = slm.getSettings();
+
+    CustomBuzzerEnabledFlags snapshot{};
+    uint64_t loadedHash    = 0;
+    uint8_t  preservedMask = 0;
+
+    if (!mMutex.lock()) {
+        return CustomBuzzerSyncResult::PersistFailed;
+    }
+    bool diskChanged = false;
+    const bool ok = loadLocked(diskChanged);
+    if (!ok) {
+        mHasFailedSync               = false;
+        mFailedSyncHash              = 0;
+        mOverrideMaskAfterFailedSync = 0;
+        mMutex.release();
         return CustomBuzzerSyncResult::NoConfig;
     }
 
-    CustomBuzzerEnabledFlags snapshot{};
-    if (!mMutex.lock()) {
-        return CustomBuzzerSyncResult::PersistFailed;
+    loadedHash = mLastFileHash;
+    if (mHasFailedSync && loadedHash == mFailedSyncHash) {
+        preservedMask = static_cast<uint8_t>(mOverrideMaskAfterFailedSync & 0x07u);
+        if (preservedMask != 0) {
+            // Preserve sound edits accepted after the failed sync attempt so
+            // retrying the unchanged file does not reverse a user toggle.
+            applyLocalSoundEditToCustomBuzzer(mStore, preservedMask,
+                                              currentLocal.sound.buttons,
+                                              currentLocal.sound.msgCalls,
+                                              currentLocal.sound.alerts);
+        }
+    } else if (mHasFailedSync) {
+        // A genuinely new/modified profile file replaced the failed one.
+        mHasFailedSync               = false;
+        mFailedSyncHash              = 0;
+        mOverrideMaskAfterFailedSync = 0;
     }
     snapshot = extractCustomBuzzerEnabledFlags(mStore);
     mMutex.release();
 
-    Settings::LocalManager& slm = Settings::LocalManager::GetInstance();
-    bool synced = false;
+    bool synced      = false;
     bool hadOverride = false;
     WatchSettingsLocal persisted{};
 
@@ -204,16 +236,35 @@ CustomBuzzerSyncResult CustomBuzzerManager::reloadAndSyncLocalSettings(
     // changes to unrelated local settings and only updates the live cache once
     // persisted to flash.
     const bool saved = slm.updateSettings([&](WatchSettingsLocal& sett) {
+        const uint8_t keepMask = static_cast<uint8_t>(sett.soundOverrideMask & preservedMask);
         synced = syncCustomBuzzerToLocalSound(snapshot, sett.sound.buttons,
-                                              sett.sound.msgCalls, sett.sound.alerts);
-        hadOverride = (sett.soundOverrideMask != 0);
-        sett.soundOverrideMask = 0;
+                                              sett.sound.msgCalls, sett.sound.alerts,
+                                              keepMask);
+        hadOverride = (sett.soundOverrideMask != keepMask);
+        sett.soundOverrideMask = keepMask;
         persisted = sett;
     });
 
     if (!saved) {
+        if (mMutex.lock()) {
+            if (!mHasFailedSync || mFailedSyncHash != loadedHash) {
+                mHasFailedSync               = true;
+                mFailedSyncHash              = loadedHash;
+                mOverrideMaskAfterFailedSync = 0;
+            }
+            mMutex.release();
+        }
         LOG_ERROR("Failed to persist synced local_settings.json sound flags\n");
         return CustomBuzzerSyncResult::PersistFailed;
+    }
+
+    if (mMutex.lock()) {
+        if (mHasFailedSync && mFailedSyncHash == loadedHash) {
+            mHasFailedSync               = false;
+            mFailedSyncHash              = 0;
+            mOverrideMaskAfterFailedSync = 0;
+        }
+        mMutex.release();
     }
 
     outSettings = persisted;

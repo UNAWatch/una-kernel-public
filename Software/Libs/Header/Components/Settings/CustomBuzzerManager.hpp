@@ -69,6 +69,9 @@ private:
     CustomBuzzerStore mLoadScratch {};
     bool              mHasLoadedFile = false;
     uint64_t          mLastFileHash  = 0;
+    bool              mHasFailedSync = false;
+    uint64_t          mFailedSyncHash = 0;
+    uint8_t           mOverrideMaskAfterFailedSync = 0;
 };
 
 } // namespace Settings
