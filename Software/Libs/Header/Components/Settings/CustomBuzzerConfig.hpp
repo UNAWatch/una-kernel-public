@@ -53,6 +53,11 @@ CustomBuzzerResolve resolveCustomBuzzerPattern(const CustomBuzzerStore& store,
                                                Interface::IBuzzer::Note outNotes[],
                                                uint8_t&                 outCount);
 
+/// Bitmask flags matching WatchSettingsLocal::sound toggles.
+inline constexpr uint8_t kCustomBuzzerSoundButtons  = 1u << 0;
+inline constexpr uint8_t kCustomBuzzerSoundMsgCalls = 1u << 1;
+inline constexpr uint8_t kCustomBuzzerSoundAlerts   = 1u << 2;
+
 /// Sync per-profile enabled states into WatchSettingsLocal::sound flags.
 /// Only categories explicitly configured via `<profile>.en` are updated.
 /// Returns true if any flag changed.
@@ -60,6 +65,23 @@ bool syncCustomBuzzerToLocalSound(const CustomBuzzerStore& store,
                                   bool&                    soundButtons,
                                   bool&                    soundMsgCalls,
                                   bool&                    soundAlerts);
+
+/// Apply an explicit user toggle edit from Settings > Sounds (indicated by
+/// kCustomBuzzerSound* bits) into an already-loaded CustomBuzzerStore so
+/// native sound toggles are never locked out by a stale `<profile>.en` value.
+void applyLocalSoundEditToCustomBuzzer(CustomBuzzerStore& store,
+                                       uint8_t            soundChangedMask,
+                                       bool               soundButtons,
+                                       bool               soundMsgCalls,
+                                       bool               soundAlerts);
+
+/// Reconcile a freshly loaded CustomBuzzerStore against persisted
+/// WatchSettingsLocal::sound flags (e.g. at boot or after an unchanged MSD
+/// session) while preserving split Messages vs Calls settings.
+void reconcileCustomBuzzerWithLocalSound(CustomBuzzerStore& store,
+                                         bool               soundButtons,
+                                         bool               soundMsgCalls,
+                                         bool               soundAlerts);
 
 /// True when an app-relative SharedData path refers to chimelab.json or chimelab.bak
 /// (tolerating redundant slashes, `./` segments, and case differences on FatFs).

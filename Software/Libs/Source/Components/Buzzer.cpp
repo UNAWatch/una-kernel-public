@@ -100,7 +100,7 @@ bool Buzzer::enable()
     }
 
     if (mMutex.lock()) {
-        mIsEnabled = true;
+        mIsEnabled.store(true);
         LOG_INFO("Enabled\n");
         mMutex.release();
     }
@@ -115,7 +115,7 @@ bool Buzzer::disable()
 
     if (mMutex.lock()) {
         stop();
-        mIsEnabled = false;
+        mIsEnabled.store(false);
         LOG_INFO("Disabled\n");
         mMutex.release();
     }
@@ -142,7 +142,7 @@ bool Buzzer::play(const Note melody[], uint8_t len)
 bool Buzzer::playTracked(const Note melody[], uint8_t len, uint32_t& outSession)
 {
     outSession = 0;
-    if (!mIsEnabled) {
+    if (!mIsEnabled.load()) {
         return false;
     }
 
@@ -159,29 +159,29 @@ bool Buzzer::playTracked(const Note melody[], uint8_t len, uint32_t& outSession)
     if (!mMutex.lock()) {
         return false;
     }
-    if (!mIsEnabled) {
+    if (!mIsEnabled.load()) {
         mMutex.release();
         return false;
     }
 
     // Serialize all mQueue mutations under mMutex so concurrent playTracked(),
     // isSessionActive(), and stopIfSession() calls cannot interleave notes or
-    // steal a slot during queue rotation. If the queue is temporarily full
-    // while playback is draining it, release mMutex briefly between retries so
-    // the timer callback nextNote() can make room.
-    const uint32_t deadline = OS::GetTimeMs() + 100;
-    while (mQueue.available() < len) {
-        if (!mIsOn || static_cast<int32_t>(OS::GetTimeMs() - deadline) >= 0) {
+    // steal a slot during queue rotation. Counted in polls rather than timed
+    // via OS::GetTimeMs(), which does not wrap at 2^32 (1024 Hz tick).
+    static constexpr uint8_t  skMaxEnqueuePolls = 10;
+    static constexpr uint32_t skEnqueuePollMs   = 10;
+    for (uint8_t poll = 0; mQueue.available() < len; ++poll) {
+        if (!mIsOn.load() || poll >= skMaxEnqueuePolls) {
             mMutex.release();
             LOG_ERROR("Failed to put note in queue\n");
             return false;
         }
         mMutex.release();
-        OS::Delay(10);
+        OS::Delay(skEnqueuePollMs);
         if (!mMutex.lock()) {
             return false;
         }
-        if (!mIsEnabled) {
+        if (!mIsEnabled.load()) {
             mMutex.release();
             return false;
         }
@@ -209,13 +209,12 @@ bool Buzzer::playTracked(const Note melody[], uint8_t len, uint32_t& outSession)
     }
 
     outSession = session;
-    if (mIsOn == false) {
-        mIsOn = true;
+    if (!mIsOn.load()) {
+        mIsOn.store(true);
         Pause();
         LOG_DEBUG("Start\n");
+        startNextNoteLocked();
     }
-
-    nextNote(nullptr);
     mMutex.release();
 
     return true;
@@ -223,13 +222,13 @@ bool Buzzer::playTracked(const Note melody[], uint8_t len, uint32_t& outSession)
 
 bool Buzzer::isSessionActive(uint32_t session)
 {
-    if (session == 0 || !mIsEnabled) {
+    if (session == 0 || !mIsEnabled.load()) {
         return false;
     }
 
     bool active = false;
     if (mMutex.lock()) {
-        if (mIsOn) {
+        if (mIsOn.load()) {
             if (mCurrentSessionId == session) {
                 active = true;
             } else {
@@ -252,7 +251,7 @@ bool Buzzer::isSessionActive(uint32_t session)
 
 void Buzzer::stopIfSession(uint32_t session)
 {
-    if (session == 0 || !mIsEnabled) {
+    if (session == 0 || !mIsEnabled.load()) {
         return;
     }
 
@@ -265,10 +264,10 @@ void Buzzer::stopIfSession(uint32_t session)
             }
         }
 
-        if (mIsOn && mCurrentSessionId == session) {
+        if (mIsOn.load() && mCurrentSessionId == session) {
             mTimer.stop();
             if (mQueue.size() > 0) {
-                nextNote(nullptr);
+                startNextNoteLocked();
             } else {
                 stopPrv();
             }
@@ -279,12 +278,12 @@ void Buzzer::stopIfSession(uint32_t session)
 
 bool Buzzer::isPlaying()
 {
-    return mIsOn;
+    return mIsOn.load();
 }
 
 void Buzzer::stop()
 {
-    if (!mIsEnabled) {
+    if (!mIsEnabled.load()) {
         return;
     }
 
@@ -296,34 +295,56 @@ void Buzzer::stop()
     }
 }
 
-void Buzzer::nextNote(void *arg)
+void Buzzer::startNextNoteLocked()
 {
     QueuedNote qn {};
-    if (mMutex.lock()) {
-
-        if (mQueue.size() > 0 && mQueue.pop(qn, 1)) {
-            mCurrentSessionId = qn.session;
-            const Note& note = qn.note;
-            LOG_DEBUG("Note: time %u, level %u, %u Hz\n", note.time, note.level, note.frequency);
-            setFrequency(note.frequency);
-            setLevel(note.level);
-            setPwm(50);
-            mTimer.start(note.time);
-        } else {
-            LOG_DEBUG("End\n");
+    if (mQueue.size() > 0 && mQueue.pop(qn, 0)) {
+        mCurrentSessionId = qn.session;
+        const Note& note  = qn.note;
+        const uint32_t durMs = (note.time > 0) ? note.time : 1u;
+        uint32_t durTicks = pdMS_TO_TICKS(durMs);
+        if (durTicks == 0) {
+            durTicks = 1u;
+        }
+        LOG_DEBUG("Note: time %u, level %u, %u Hz\n", note.time, note.level, note.frequency);
+        setFrequency(note.frequency);
+        setLevel(note.level);
+        setPwm(50);
+        mNoteStartTick = osKernelGetTickCount();
+        mNoteDurTicks  = durTicks;
+        if (!mTimer.start(durMs)) {
+            LOG_ERROR("Failed to start note timer\n");
+            mQueue.clear();
             stopPrv();
         }
+    } else {
+        LOG_DEBUG("End\n");
+        stopPrv();
+    }
+}
 
+void Buzzer::nextNote(void *arg)
+{
+    (void)arg;
+    if (mMutex.lock()) {
+        // Ignore stale timer expirations that were already preempted by stop(),
+        // stopIfSession(), or a fresh idle->active startNextNoteLocked().
+        if (!mIsOn.load() ||
+            static_cast<uint32_t>(osKernelGetTickCount() - mNoteStartTick) < mNoteDurTicks) {
+            mMutex.release();
+            return;
+        }
+        startNextNoteLocked();
         mMutex.release();
     }
-
 }
 
 void Buzzer::stopPrv()
 {
     mCurrentSessionId = 0;
-    if (mIsOn == true) {
-        mIsOn = false;
+    mNoteDurTicks     = 0;
+    if (mIsOn.load()) {
+        mIsOn.store(false);
         setPwm(0);
         setLevel(0);
         Resume();

@@ -117,7 +117,7 @@ public:
     void bleStopFCC();
 
     // BLE Phone notification
-    void phoneNotificationPlay();
+    void phoneNotificationPlay(bool isCall = false);
     void phoneNotificationStop();
     bool phoneNotificationIsActive();
     void phoneNotificationClearAll();

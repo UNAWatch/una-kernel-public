@@ -20,6 +20,16 @@ namespace Settings
 namespace
 {
 constexpr size_t kMaxFileBytes = 3072;
+
+uint64_t fnv1a64(const char* data, size_t len)
+{
+    uint64_t hash = 14695981039346656037ull;
+    for (size_t i = 0; i < len; ++i) {
+        hash ^= static_cast<uint8_t>(data[i]);
+        hash *= 1099511628211ull;
+    }
+    return hash;
+}
 } // namespace
 
 CustomBuzzerManager::CustomBuzzerManager()
@@ -27,8 +37,9 @@ CustomBuzzerManager::CustomBuzzerManager()
     mMutex.init(LOG_MODULE_PRX);
 }
 
-bool CustomBuzzerManager::loadFromPath(const char* path, CustomBuzzerStore& out)
+bool CustomBuzzerManager::loadFromPath(const char* path, CustomBuzzerStore& out, uint64_t& outHash)
 {
+    outHash = 0;
     auto file = FS::FileSystem::GetInstance().file(path);
     if (!file || !file->open(false, false)) {
         return false;
@@ -41,6 +52,7 @@ bool CustomBuzzerManager::loadFromPath(const char* path, CustomBuzzerStore& out)
         return false;
     }
 
+    // Protected by mMutex (all callers go through loadLocked()).
     static char sReadBuf[kMaxFileBytes];
     size_t bytesRead = 0;
     const bool ok = file->read(sReadBuf, fileSize, bytesRead);
@@ -51,7 +63,35 @@ bool CustomBuzzerManager::loadFromPath(const char* path, CustomBuzzerStore& out)
     }
     sReadBuf[bytesRead] = '\0';
 
-    return parseCustomBuzzerJson(sReadBuf, bytesRead, out);
+    if (!parseCustomBuzzerJson(sReadBuf, bytesRead, out)) {
+        return false;
+    }
+    outHash = fnv1a64(sReadBuf, bytesRead);
+    return true;
+}
+
+bool CustomBuzzerManager::loadLocked(bool& outDiskChanged)
+{
+    CustomBuzzerStore next{};
+    uint64_t          hash = 0;
+    bool ok = loadFromPath(kPrimaryPath, next, hash);
+    if (!ok) {
+        ok = loadFromPath(kBackupPath, next, hash);
+    }
+
+    if (ok) {
+        outDiskChanged = (!mHasLoadedFile || hash != mLastFileHash);
+        mStore         = next;
+        mHasLoadedFile = true;
+        mLastFileHash  = hash;
+        LOG_INFO("Loaded custom buzzer profiles\n");
+    } else {
+        outDiskChanged = mHasLoadedFile;
+        mStore         = CustomBuzzerStore{};
+        mHasLoadedFile = false;
+        mLastFileHash  = 0;
+    }
+    return ok;
 }
 
 bool CustomBuzzerManager::load()
@@ -60,21 +100,67 @@ bool CustomBuzzerManager::load()
         return false;
     }
 
-    CustomBuzzerStore next{};
-    bool ok = loadFromPath(kPrimaryPath, next);
-    if (!ok) {
-        ok = loadFromPath(kBackupPath, next);
-    }
-
-    if (ok) {
-        mStore = next;
-        LOG_INFO("Loaded custom buzzer profiles\n");
-    } else {
-        mStore = CustomBuzzerStore{};
-    }
-
+    bool diskChanged = false;
+    const bool ok = loadLocked(diskChanged);
     mMutex.release();
     return ok;
+}
+
+bool CustomBuzzerManager::loadAndReconcileLocalSettings()
+{
+    Settings::LocalManager& slm = Settings::LocalManager::GetInstance();
+    const bool hasLocalFile     = FS::File::Exist(slm.getFilePath());
+    const WatchSettingsLocal local = slm.getSettings();
+
+    if (!mMutex.lock()) {
+        return false;
+    }
+
+    bool diskChanged = false;
+    const bool ok = loadLocked(diskChanged);
+    if (ok && hasLocalFile) {
+        reconcileCustomBuzzerWithLocalSound(mStore, local.sound.buttons,
+                                            local.sound.msgCalls, local.sound.alerts);
+    }
+    mMutex.release();
+    return ok;
+}
+
+bool CustomBuzzerManager::refreshAfterMsd()
+{
+    Settings::LocalManager& slm = Settings::LocalManager::GetInstance();
+    const WatchSettingsLocal local = slm.getSettings();
+
+    if (!mMutex.lock()) {
+        return false;
+    }
+
+    bool diskChanged = false;
+    const bool ok = loadLocked(diskChanged);
+    if (ok && !diskChanged) {
+        // chimelab.json was untouched over USB MSD: keep any user sound-toggle
+        // state from local_settings.json rather than overwriting it.
+        reconcileCustomBuzzerWithLocalSound(mStore, local.sound.buttons,
+                                            local.sound.msgCalls, local.sound.alerts);
+    }
+    mMutex.release();
+    return ok && diskChanged;
+}
+
+void CustomBuzzerManager::applyLocalSoundEdit(uint8_t soundChangedMask,
+                                              bool    soundButtons,
+                                              bool    soundMsgCalls,
+                                              bool    soundAlerts)
+{
+    if (soundChangedMask == 0) {
+        return;
+    }
+    if (!mMutex.lock()) {
+        return;
+    }
+    applyLocalSoundEditToCustomBuzzer(mStore, soundChangedMask,
+                                      soundButtons, soundMsgCalls, soundAlerts);
+    mMutex.release();
 }
 
 CustomBuzzerResolve CustomBuzzerManager::resolve(CustomBuzzerProfile      profile,

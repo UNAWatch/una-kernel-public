@@ -312,6 +312,75 @@ bool syncCustomBuzzerToLocalSound(const CustomBuzzerStore& store,
     return changed;
 }
 
+void applyLocalSoundEditToCustomBuzzer(CustomBuzzerStore& store,
+                                       uint8_t            soundChangedMask,
+                                       bool               soundButtons,
+                                       bool               soundMsgCalls,
+                                       bool               soundAlerts)
+{
+    if (!store.loaded || soundChangedMask == 0) {
+        return;
+    }
+
+    if (soundChangedMask & kCustomBuzzerSoundButtons) {
+        auto& btn      = store.profiles[static_cast<uint8_t>(CustomBuzzerProfile::Buttons)];
+        btn.hasEnabled = true;
+        btn.enabled    = soundButtons;
+    }
+
+    if (soundChangedMask & kCustomBuzzerSoundAlerts) {
+        auto& alr      = store.profiles[static_cast<uint8_t>(CustomBuzzerProfile::Alerts)];
+        alr.hasEnabled = true;
+        alr.enabled    = soundAlerts;
+    }
+
+    if (soundChangedMask & kCustomBuzzerSoundMsgCalls) {
+        auto& msg       = store.profiles[static_cast<uint8_t>(CustomBuzzerProfile::Messages)];
+        auto& call      = store.profiles[static_cast<uint8_t>(CustomBuzzerProfile::Calls)];
+        msg.hasEnabled  = true;
+        msg.enabled     = soundMsgCalls;
+        call.hasEnabled = true;
+        call.enabled    = soundMsgCalls;
+    }
+}
+
+void reconcileCustomBuzzerWithLocalSound(CustomBuzzerStore& store,
+                                         bool               soundButtons,
+                                         bool               soundMsgCalls,
+                                         bool               soundAlerts)
+{
+    if (!store.loaded) {
+        return;
+    }
+
+    auto& btn  = store.profiles[static_cast<uint8_t>(CustomBuzzerProfile::Buttons)];
+    auto& alr  = store.profiles[static_cast<uint8_t>(CustomBuzzerProfile::Alerts)];
+    auto& msg  = store.profiles[static_cast<uint8_t>(CustomBuzzerProfile::Messages)];
+    auto& call = store.profiles[static_cast<uint8_t>(CustomBuzzerProfile::Calls)];
+
+    if (btn.hasEnabled) {
+        btn.enabled = soundButtons;
+    }
+    if (alr.hasEnabled) {
+        alr.enabled = soundAlerts;
+    }
+
+    if (!soundMsgCalls) {
+        if (msg.hasEnabled) {
+            msg.enabled = false;
+        }
+        if (call.hasEnabled) {
+            call.enabled = false;
+        }
+    } else if (msg.hasEnabled && call.hasEnabled && !msg.enabled && !call.enabled) {
+        // Both were explicitly disabled in chimelab.json (which synced
+        // soundMsgCalls=false), and the user later enabled Msg & Calls in
+        // Settings > Sounds: unmute both so the toggle takes effect across reboots.
+        msg.enabled  = true;
+        call.enabled = true;
+    }
+}
+
 bool isCustomBuzzerSharedPath(const char* relativePath)
 {
     if (relativePath == nullptr) {

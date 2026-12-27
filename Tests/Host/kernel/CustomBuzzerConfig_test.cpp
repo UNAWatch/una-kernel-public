@@ -195,3 +195,101 @@ TEST(CustomBuzzerConfigTest, MatchesCanonicalAndNonCanonicalSharedPaths)
     EXPECT_FALSE(isCustomBuzzerSharedPath("../SharedData/sub/chimelab.json"));
     EXPECT_FALSE(isCustomBuzzerSharedPath("../../SharedData/chimelab.json"));
 }
+
+TEST(CustomBuzzerConfigTest, NativeSoundToggleEditsOverrideStaleMutedProfiles)
+{
+    // Unloaded store remains unloaded (stock kernel behavior).
+    CustomBuzzerStore unloaded{};
+    applyLocalSoundEditToCustomBuzzer(unloaded,
+                                      kCustomBuzzerSoundButtons | kCustomBuzzerSoundAlerts,
+                                      true, true, false);
+    EXPECT_FALSE(unloaded.loaded);
+
+    static constexpr const char kJson[] =
+        "{\"version\":1,"
+        "\"buttons\":{\"en\":false,\"notes\":[{\"t\":45,\"l\":2,\"f\":4200}]},"
+        "\"alerts\":{\"en\":true,\"notes\":[{\"t\":80,\"l\":3,\"f\":5000}]},"
+        "\"messages\":{\"en\":false,\"notes\":[{\"t\":70,\"l\":3,\"f\":4000}]},"
+        "\"calls\":{\"en\":true,\"notes\":[{\"t\":120,\"l\":3,\"f\":5500}]}}";
+
+    CustomBuzzerStore store{};
+    ASSERT_TRUE(parseCustomBuzzerJson(kJson, std::strlen(kJson), store));
+
+    Interface::IBuzzer::Note notes[Interface::IBuzzer::skMaxNotes] {};
+    uint8_t count = 0;
+
+    // User toggles Buttons ON and Alerts OFF in Settings > Sounds without
+    // touching Msg & Calls: Buttons unmutes, Alerts mutes, and the split
+    // Messages=Muted / Calls=PlayCustom configuration stays intact.
+    applyLocalSoundEditToCustomBuzzer(store,
+                                      kCustomBuzzerSoundButtons | kCustomBuzzerSoundAlerts,
+                                      true, true, false);
+
+    EXPECT_EQ(resolveCustomBuzzerPattern(store, CustomBuzzerProfile::Buttons, notes, count),
+              CustomBuzzerResolve::PlayCustom);
+    EXPECT_EQ(count, 1u);
+    EXPECT_EQ(resolveCustomBuzzerPattern(store, CustomBuzzerProfile::Alerts, notes, count),
+              CustomBuzzerResolve::Muted);
+    EXPECT_EQ(resolveCustomBuzzerPattern(store, CustomBuzzerProfile::Messages, notes, count),
+              CustomBuzzerResolve::Muted);
+    EXPECT_EQ(resolveCustomBuzzerPattern(store, CustomBuzzerProfile::Calls, notes, count),
+              CustomBuzzerResolve::PlayCustom);
+
+    // User explicitly toggles Msg & Calls OFF, then back ON: both unmute.
+    applyLocalSoundEditToCustomBuzzer(store, kCustomBuzzerSoundMsgCalls,
+                                      true, false, false);
+    EXPECT_EQ(resolveCustomBuzzerPattern(store, CustomBuzzerProfile::Calls, notes, count),
+              CustomBuzzerResolve::Muted);
+
+    applyLocalSoundEditToCustomBuzzer(store, kCustomBuzzerSoundMsgCalls,
+                                      true, true, false);
+    EXPECT_EQ(resolveCustomBuzzerPattern(store, CustomBuzzerProfile::Messages, notes, count),
+              CustomBuzzerResolve::PlayCustom);
+    EXPECT_EQ(resolveCustomBuzzerPattern(store, CustomBuzzerProfile::Calls, notes, count),
+              CustomBuzzerResolve::PlayCustom);
+}
+
+TEST(CustomBuzzerConfigTest, BootReconcilePreservesSplitMsgCallsAndHonorsUserToggles)
+{
+    static constexpr const char kSplitJson[] =
+        "{\"version\":1,"
+        "\"buttons\":{\"en\":false,\"notes\":[{\"t\":45,\"l\":2,\"f\":4200}]},"
+        "\"alerts\":{\"notes\":[{\"t\":80,\"l\":3,\"f\":5000}]},"
+        "\"messages\":{\"en\":false,\"notes\":[{\"t\":70,\"l\":3,\"f\":4000}]},"
+        "\"calls\":{\"en\":true,\"notes\":[{\"t\":120,\"l\":3,\"f\":5500}]}}";
+
+    CustomBuzzerStore store{};
+    ASSERT_TRUE(parseCustomBuzzerJson(kSplitJson, std::strlen(kSplitJson), store));
+
+    // Persisted local_settings.json has Buttons=true (user turned Buttons ON in
+    // Settings > Sounds), MsgCalls=true, Alerts=false (factory default, while
+    // alerts omitted "en" in JSON).
+    reconcileCustomBuzzerWithLocalSound(store, true, true, false);
+
+    Interface::IBuzzer::Note notes[Interface::IBuzzer::skMaxNotes] {};
+    uint8_t count = 0;
+
+    EXPECT_EQ(resolveCustomBuzzerPattern(store, CustomBuzzerProfile::Buttons, notes, count),
+              CustomBuzzerResolve::PlayCustom);
+    // Alerts had no "en" field in JSON, so default sound.alerts=false does not mute it.
+    EXPECT_EQ(resolveCustomBuzzerPattern(store, CustomBuzzerProfile::Alerts, notes, count),
+              CustomBuzzerResolve::PlayCustom);
+    // Split Messages=false / Calls=true is preserved across reboot.
+    EXPECT_EQ(resolveCustomBuzzerPattern(store, CustomBuzzerProfile::Messages, notes, count),
+              CustomBuzzerResolve::Muted);
+    EXPECT_EQ(resolveCustomBuzzerPattern(store, CustomBuzzerProfile::Calls, notes, count),
+              CustomBuzzerResolve::PlayCustom);
+
+    // When both Messages and Calls were disabled in JSON, but local_settings.json
+    // has sound.msgCalls=true (user turned Msg & Calls ON), both unmute on boot.
+    static constexpr const char kBothMsgCallsOff[] =
+        "{\"messages\":{\"en\":false,\"notes\":[{\"t\":70,\"l\":3,\"f\":4000}]},"
+        "\"calls\":{\"en\":false,\"notes\":[{\"t\":120,\"l\":3,\"f\":5500}]}}";
+    ASSERT_TRUE(parseCustomBuzzerJson(kBothMsgCallsOff, std::strlen(kBothMsgCallsOff), store));
+    reconcileCustomBuzzerWithLocalSound(store, false, true, false);
+
+    EXPECT_EQ(resolveCustomBuzzerPattern(store, CustomBuzzerProfile::Messages, notes, count),
+              CustomBuzzerResolve::PlayCustom);
+    EXPECT_EQ(resolveCustomBuzzerPattern(store, CustomBuzzerProfile::Calls, notes, count),
+              CustomBuzzerResolve::PlayCustom);
+}

@@ -804,6 +804,11 @@ void Backend::guiHandler(const G2BEvent::BuzzerCtrl &evt)
                 playNotes = customNotes;
                 playCount = customCount;
             } else if (res == Settings::CustomBuzzerResolve::Muted) {
+                if (mGuiBuzzerSession != 0) {
+                    Buzzer::GetInstance().stopIfSession(mGuiBuzzerSession);
+                    mGuiBuzzerSession = 0;
+                }
+                mCallBuzzerSession = 0;
                 return;
             }
         }
@@ -819,9 +824,7 @@ void Backend::guiHandler(const G2BEvent::BuzzerCtrl &evt)
             if (Buzzer::GetInstance().isSessionActive(mCallBuzzerSession)) {
                 return;
             }
-            if (Buzzer::GetInstance().isPlaying()) {
-                Buzzer::GetInstance().stop();
-            }
+            Buzzer::GetInstance().stop();
             uint32_t session = 0;
             if (Buzzer::GetInstance().playTracked(playNotes, playCount, session)) {
                 mGuiBuzzerSession  = session;
@@ -1122,6 +1125,11 @@ void Backend::guiHandler(const G2BEvent::SettingsLocal &evt)
     // a custom-buzzer sync) or while a sync retry is pending, preserve backend
     // sound flags except for any sound bit(s) the user explicitly changed in
     // this save, then push the merged snapshot back so the GUI catches up.
+    static_assert(G2BEvent::SettingsLocal::kSoundButtons == Settings::kCustomBuzzerSoundButtons &&
+                  G2BEvent::SettingsLocal::kSoundMsgCalls == Settings::kCustomBuzzerSoundMsgCalls &&
+                  G2BEvent::SettingsLocal::kSoundAlerts == Settings::kCustomBuzzerSoundAlerts,
+                  "SettingsLocal sound mask bits must match CustomBuzzerConfig");
+
     WatchSettingsLocal persisted{};
     const bool soundStale = mCustomBuzzerGuiSyncPending || (evt.soundSyncGen != mSoundSyncGen.load());
     const bool saved = slm.updateSettings([&](WatchSettingsLocal& latest) {
@@ -1141,6 +1149,11 @@ void Backend::guiHandler(const G2BEvent::SettingsLocal &evt)
         latest    = merged;
         persisted = merged;
     });
+    if (saved && evt.soundChangedMask != 0) {
+        Settings::CustomBuzzerManager::GetInstance().applyLocalSoundEdit(
+            evt.soundChangedMask, persisted.sound.buttons,
+            persisted.sound.msgCalls, persisted.sound.alerts);
+    }
     if (soundStale) {
         mCustomBuzzerGuiSyncPending = !(saved && sendLocalSettingsToGui(persisted));
     }
@@ -2014,8 +2027,12 @@ void Backend::guiHandler(const G2BEvent::MsdClose &evt)
         handleCustomBuzzerReload();
     } else if (wasOpen) {
         // Refresh cached custom buzzer profiles in case chimelab.json was
-        // edited or removed over USB MSD.
-        Settings::CustomBuzzerManager::GetInstance().load();
+        // added, edited, or removed over USB MSD. Only sync local_settings.json
+        // when the file on disk actually changed.
+        if (Settings::CustomBuzzerManager::GetInstance().refreshAfterMsd()) {
+            mCustomBuzzerReloadPending.store(true);
+            handleCustomBuzzerReload();
+        }
     }
     sendEventToGui(B2GEvent::MsdState{false});
 

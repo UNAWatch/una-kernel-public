@@ -37,8 +37,21 @@ public:
     /// Load custom buzzer profiles from flash (falls back to .bak if primary fails).
     bool load();
 
+    /// Load custom buzzer profiles at boot and reconcile with persisted local_settings.json.
+    bool loadAndReconcileLocalSettings();
+
+    /// Refresh after USB MSD closes: returns true if chimelab.json/.bak was
+    /// newly added or modified on disk and needs a local_settings.json sync.
+    bool refreshAfterMsd();
+
     /// Reload custom buzzer profiles and sync enabled flags into local_settings.json.
     CustomBuzzerSyncResult reloadAndSyncLocalSettings(WatchSettingsLocal& outSettings, bool& outChanged);
+
+    /// Update in-memory enabled states when the user toggles Settings > Sounds.
+    void applyLocalSoundEdit(uint8_t soundChangedMask,
+                             bool    soundButtons,
+                             bool    soundMsgCalls,
+                             bool    soundAlerts);
 
     /// Thread-safe pattern lookup for a system sound category.
     CustomBuzzerResolve resolve(CustomBuzzerProfile      profile,
@@ -48,10 +61,13 @@ public:
 private:
     CustomBuzzerManager();
 
-    bool loadFromPath(const char* path, CustomBuzzerStore& out);
+    bool loadFromPath(const char* path, CustomBuzzerStore& out, uint64_t& outHash);
+    bool loadLocked(bool& outDiskChanged);
 
     OS::Mutex         mMutex;
     CustomBuzzerStore mStore {};
+    bool              mHasLoadedFile = false;
+    uint64_t          mLastFileHash  = 0;
 };
 
 } // namespace Settings

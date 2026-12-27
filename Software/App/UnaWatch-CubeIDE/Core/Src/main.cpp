@@ -555,7 +555,7 @@ static void StartupTask(void *param)
     // Settings
     Settings::Manager::GetInstance().load();
     Settings::LocalManager::GetInstance().load();
-    Settings::CustomBuzzerManager::GetInstance().load();
+    Settings::CustomBuzzerManager::GetInstance().loadAndReconcileLocalSettings();
     Settings::DebugManager::GetInstance().load();
     Settings::AppSorting::GetInstance().load();
 

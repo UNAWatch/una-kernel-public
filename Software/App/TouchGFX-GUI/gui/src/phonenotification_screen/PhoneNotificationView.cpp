@@ -28,8 +28,8 @@ void PhoneNotificationView::setNotification(std::shared_ptr<PhoneNotification> n
             }
         }
 
-        presenter->play();
         mNotification = notification;
+        presenter->play(isCall());
     }
 
     mNotification->markAsShown();
@@ -114,7 +114,7 @@ void PhoneNotificationView::handleTickEvent()
         if (mIncominCallCounter == 0) {
             // Restart notification sound/vibro
             mIncominCallCounter = skIncominCallPeriod;
-            presenter->play();
+            presenter->play(true);
         }
     } else {
         if (mCounter > 0) {

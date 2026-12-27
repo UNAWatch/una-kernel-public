@@ -10,6 +10,8 @@
 #ifndef __COMPONENT_BUZZER_HPP
 #define __COMPONENT_BUZZER_HPP
 
+#include <atomic>
+#include <cstddef>
 #include <cstdint>
 #include <cstdbool>
 
@@ -79,7 +81,7 @@ public:
      */
     bool isEnabled()
     {
-        return mIsEnabled;
+        return mIsEnabled.load();
     }
 
     /**
@@ -145,19 +147,24 @@ private:
     bool mIsInit = false;
 
     // Enable flag
-    bool mIsEnabled = false;
+    std::atomic<bool> mIsEnabled {false};
 
     // Buzzer is active
-    bool mIsOn = false;
+    std::atomic<bool> mIsOn {false};
 
     struct QueuedNote {
         Note     note {};
         uint32_t session = 0;
     };
 
-    // Monotonic per-note playback session tracking (protected by mMutex)
+    static constexpr size_t skQueueCapacity = 2u * Interface::IBuzzer::skMaxNotes;
+
+    // Monotonic per-note playback session tracking and active timer bounds
+    // (protected by mMutex)
     uint32_t mNextSessionId    = 0;
     uint32_t mCurrentSessionId = 0;
+    uint32_t mNoteStartTick    = 0;
+    uint32_t mNoteDurTicks     = 0;
 
     /**
      * @brief   Constructor.
@@ -171,8 +178,14 @@ private:
 
     // RTOS components
     OS::Mutex mMutex;
-    OS::Queue<QueuedNote, Interface::IBuzzer::skMaxNotes> mQueue;
+    OS::Queue<QueuedNote, skQueueCapacity> mQueue;
     OS::Timer<Buzzer> mTimer;
+
+    /**
+     * @brief   Pop and start the next queued note, or stop hardware if empty.
+     * @note    Caller must hold mMutex.
+     */
+    void startNextNoteLocked();
 
     /**
      * @brief   Timer callback.
