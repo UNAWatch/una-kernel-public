@@ -128,7 +128,7 @@ bool parseNoteObject(const char* noteObj, size_t noteLen, Interface::IBuzzer::No
 
 void parseProfileObject(const char* profObj, size_t profLen, CustomBuzzerPattern& dst)
 {
-    CustomBuzzerPattern candidate{};
+    dst.reset();
 
     const char* val = nullptr;
     size_t      len = 0;
@@ -136,18 +136,20 @@ void parseProfileObject(const char* profObj, size_t profLen, CustomBuzzerPattern
 
     if (searchField(profObj, profLen, "en", val, len, type)) {
         if (type == JSONTrue) {
-            candidate.enabled    = true;
-            candidate.hasEnabled = true;
+            dst.enabled    = true;
+            dst.hasEnabled = true;
         } else if (type == JSONFalse) {
-            candidate.enabled    = false;
-            candidate.hasEnabled = true;
+            dst.enabled    = false;
+            dst.hasEnabled = true;
         } else {
+            dst.reset();
             return; // Malformed "en" value: fall back cleanly to UseDefault
         }
     }
 
     if (searchField(profObj, profLen, "notes", val, len, type)) {
         if (type != JSONArray) {
+            dst.reset();
             return; // Malformed "notes" field: fall back cleanly to UseDefault
         }
 
@@ -157,7 +159,7 @@ void parseProfileObject(const char* profObj, size_t profLen, CustomBuzzerPattern
         bool hasSoundingNote = false;
         char idxQuery[16];
 
-        for (uint8_t n = 0; n <= Interface::IBuzzer::skMaxNotes; ++n) {
+        for (uint8_t n = 0; n <= kMaxCustomNotes; ++n) {
             std::snprintf(idxQuery, sizeof(idxQuery), "[%u]", static_cast<unsigned>(n));
             const char* itemVal = nullptr;
             size_t      itemLen = 0;
@@ -165,29 +167,30 @@ void parseProfileObject(const char* profObj, size_t profLen, CustomBuzzerPattern
             if (!searchField(notesArr, notesLen, idxQuery, itemVal, itemLen, itemType)) {
                 break;
             }
-            if (n == Interface::IBuzzer::skMaxNotes || itemType != JSONObject) {
+            if (n == kMaxCustomNotes || itemType != JSONObject) {
+                dst.reset();
                 return; // Over-length array or non-object note entry: fall back to UseDefault
             }
 
             Interface::IBuzzer::Note note{};
             if (!parseNoteObject(itemVal, itemLen, note)) {
+                dst.reset();
                 return; // Out-of-range or malformed note: fall back cleanly to UseDefault
             }
             if (note.level > 0) {
                 hasSoundingNote = true;
             }
-            candidate.notes[count++] = note;
+            dst.notes[count++] = note;
         }
 
         // An enabled profile with only silent notes would silently mute alerts;
         // fall back to defaults instead.
-        if (candidate.enabled && count > 0 && !hasSoundingNote) {
+        if (dst.enabled && count > 0 && !hasSoundingNote) {
+            dst.reset();
             return;
         }
-        candidate.notesCount = count;
+        dst.notesCount = count;
     }
-
-    dst = candidate;
 }
 
 } // namespace
@@ -211,8 +214,8 @@ bool parseCustomBuzzerJson(const char* buff, size_t len, CustomBuzzerStore& out)
         return false;
     }
 
-    CustomBuzzerStore parsed{};
-    parsed.loaded = true;
+    out.reset();
+    out.loaded = true;
 
     constexpr uint8_t kCount = static_cast<uint8_t>(CustomBuzzerProfile::Count);
     for (uint8_t i = 0; i < kCount; ++i) {
@@ -221,11 +224,10 @@ bool parseCustomBuzzerJson(const char* buff, size_t len, CustomBuzzerStore& out)
         JSONTypes_t profType = JSONInvalid;
         if (searchField(buff, len, kProfileKeys[i], profVal, profLen, profType) &&
             profType == JSONObject) {
-            parseProfileObject(profVal, profLen, parsed.profiles[i]);
+            parseProfileObject(profVal, profLen, out.profiles[i]);
         }
     }
 
-    out = parsed;
     return true;
 }
 
@@ -252,9 +254,9 @@ CustomBuzzerResolve resolveCustomBuzzerPattern(const CustomBuzzerStore& store,
         return CustomBuzzerResolve::UseDefault;
     }
 
-    const uint8_t n = (pat.notesCount <= Interface::IBuzzer::skMaxNotes)
+    const uint8_t n = (pat.notesCount <= kMaxCustomNotes)
                           ? pat.notesCount
-                          : Interface::IBuzzer::skMaxNotes;
+                          : kMaxCustomNotes;
     bool hasSoundingNote = false;
     for (uint8_t i = 0; i < n; ++i) {
         if (pat.notes[i].level > 0) {
@@ -275,39 +277,51 @@ CustomBuzzerResolve resolveCustomBuzzerPattern(const CustomBuzzerStore& store,
     return CustomBuzzerResolve::PlayCustom;
 }
 
-bool syncCustomBuzzerToLocalSound(const CustomBuzzerStore& store,
-                                  bool&                    soundButtons,
-                                  bool&                    soundMsgCalls,
-                                  bool&                    soundAlerts)
+CustomBuzzerEnabledFlags extractCustomBuzzerEnabledFlags(const CustomBuzzerStore& store)
 {
-    if (!store.loaded) {
+    CustomBuzzerEnabledFlags flags{};
+    flags.loaded = store.loaded;
+    constexpr uint8_t kCount = static_cast<uint8_t>(CustomBuzzerProfile::Count);
+    for (uint8_t i = 0; i < kCount; ++i) {
+        flags.hasEnabled[i] = store.profiles[i].hasEnabled;
+        flags.enabled[i]    = store.profiles[i].enabled;
+    }
+    return flags;
+}
+
+bool syncCustomBuzzerToLocalSound(const CustomBuzzerEnabledFlags& flags,
+                                  bool&                           soundButtons,
+                                  bool&                           soundMsgCalls,
+                                  bool&                           soundAlerts)
+{
+    if (!flags.loaded) {
         return false;
     }
 
-    const auto& btn  = store.profiles[static_cast<uint8_t>(CustomBuzzerProfile::Buttons)];
-    const auto& alr  = store.profiles[static_cast<uint8_t>(CustomBuzzerProfile::Alerts)];
-    const auto& msg  = store.profiles[static_cast<uint8_t>(CustomBuzzerProfile::Messages)];
-    const auto& call = store.profiles[static_cast<uint8_t>(CustomBuzzerProfile::Calls)];
+    const uint8_t btnIdx  = static_cast<uint8_t>(CustomBuzzerProfile::Buttons);
+    const uint8_t alrIdx  = static_cast<uint8_t>(CustomBuzzerProfile::Alerts);
+    const uint8_t msgIdx  = static_cast<uint8_t>(CustomBuzzerProfile::Messages);
+    const uint8_t callIdx = static_cast<uint8_t>(CustomBuzzerProfile::Calls);
 
     bool newButtons  = soundButtons;
     bool newAlerts   = soundAlerts;
     bool newMsgCalls = soundMsgCalls;
 
-    if (btn.hasEnabled) {
-        newButtons = btn.enabled;
+    if (flags.hasEnabled[btnIdx]) {
+        newButtons = flags.enabled[btnIdx];
     }
-    if (alr.hasEnabled) {
-        newAlerts = alr.enabled;
+    if (flags.hasEnabled[alrIdx]) {
+        newAlerts = flags.enabled[alrIdx];
     }
 
-    if (msg.hasEnabled && call.hasEnabled) {
-        newMsgCalls = msg.enabled || call.enabled;
-    } else if (msg.hasEnabled) {
-        if (msg.enabled) {
+    if (flags.hasEnabled[msgIdx] && flags.hasEnabled[callIdx]) {
+        newMsgCalls = flags.enabled[msgIdx] || flags.enabled[callIdx];
+    } else if (flags.hasEnabled[msgIdx]) {
+        if (flags.enabled[msgIdx]) {
             newMsgCalls = true;
         }
-    } else if (call.hasEnabled) {
-        if (call.enabled) {
+    } else if (flags.hasEnabled[callIdx]) {
+        if (flags.enabled[callIdx]) {
             newMsgCalls = true;
         }
     }
@@ -321,6 +335,15 @@ bool syncCustomBuzzerToLocalSound(const CustomBuzzerStore& store,
         soundAlerts   = newAlerts;
     }
     return changed;
+}
+
+bool syncCustomBuzzerToLocalSound(const CustomBuzzerStore& store,
+                                  bool&                    soundButtons,
+                                  bool&                    soundMsgCalls,
+                                  bool&                    soundAlerts)
+{
+    return syncCustomBuzzerToLocalSound(extractCustomBuzzerEnabledFlags(store),
+                                        soundButtons, soundMsgCalls, soundAlerts);
 }
 
 void applyLocalSoundEditToCustomBuzzer(CustomBuzzerStore& store,

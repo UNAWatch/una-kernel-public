@@ -17,6 +17,12 @@
 namespace Settings
 {
 
+inline constexpr uint8_t kMaxCustomNotes = 32;
+inline constexpr uint8_t kMaxCustomChunks =
+    (kMaxCustomNotes + Interface::IBuzzer::skMaxNotes - 1u) /
+    Interface::IBuzzer::skMaxNotes;
+inline constexpr size_t  kMaxCustomJsonBytes = 4096;
+
 enum class CustomBuzzerProfile : uint8_t {
     Buttons  = 0,
     Alerts   = 1,
@@ -29,12 +35,36 @@ struct CustomBuzzerPattern {
     bool                     hasEnabled = false;
     bool                     enabled    = true;
     uint8_t                  notesCount = 0;
-    Interface::IBuzzer::Note notes[Interface::IBuzzer::skMaxNotes] {};
+    Interface::IBuzzer::Note notes[kMaxCustomNotes] {};
+
+    void reset()
+    {
+        hasEnabled = false;
+        enabled    = true;
+        notesCount = 0;
+        for (uint8_t i = 0; i < kMaxCustomNotes; ++i) {
+            notes[i] = Interface::IBuzzer::Note{};
+        }
+    }
 };
 
 struct CustomBuzzerStore {
     bool                loaded = false;
     CustomBuzzerPattern profiles[static_cast<uint8_t>(CustomBuzzerProfile::Count)] {};
+
+    void reset()
+    {
+        loaded = false;
+        for (uint8_t i = 0; i < static_cast<uint8_t>(CustomBuzzerProfile::Count); ++i) {
+            profiles[i].reset();
+        }
+    }
+};
+
+struct CustomBuzzerEnabledFlags {
+    bool loaded = false;
+    bool hasEnabled[static_cast<uint8_t>(CustomBuzzerProfile::Count)] {};
+    bool enabled[static_cast<uint8_t>(CustomBuzzerProfile::Count)] {};
 };
 
 enum class CustomBuzzerResolve : uint8_t {
@@ -48,19 +78,56 @@ enum class CustomBuzzerResolve : uint8_t {
 bool parseCustomBuzzerJson(const char* buff, size_t len, CustomBuzzerStore& out);
 
 /// Resolve a profile against a loaded CustomBuzzerStore.
+/// When @p outNotes is non-null, it must hold at least kMaxCustomNotes entries.
 CustomBuzzerResolve resolveCustomBuzzerPattern(const CustomBuzzerStore& store,
                                                CustomBuzzerProfile      profile,
                                                Interface::IBuzzer::Note outNotes[],
                                                uint8_t&                 outCount);
+
+/// Enqueue a resolved custom buzzer melody (up to kMaxCustomNotes) in
+/// back-to-back chunks of at most Interface::IBuzzer::skMaxNotes notes.
+/// Stops and returns false if @p notes is null, @p count is 0, or any chunk fails.
+template <typename PlayChunkFn>
+bool playCustomBuzzerInChunks(const Interface::IBuzzer::Note* notes,
+                              uint8_t                         count,
+                              PlayChunkFn&&                   playChunk)
+{
+    if (notes == nullptr || count == 0) {
+        return false;
+    }
+
+    constexpr uint8_t kChunkMax = Interface::IBuzzer::skMaxNotes;
+    const uint8_t total = (count <= kMaxCustomNotes) ? count : kMaxCustomNotes;
+    uint8_t offset = 0;
+    while (offset < total) {
+        const uint8_t remaining = static_cast<uint8_t>(total - offset);
+        const uint8_t chunkLen  = (remaining > kChunkMax) ? kChunkMax : remaining;
+        if (!playChunk(notes + offset, chunkLen)) {
+            return false;
+        }
+        offset = static_cast<uint8_t>(offset + chunkLen);
+    }
+    return true;
+}
 
 /// Bitmask flags matching WatchSettingsLocal::sound toggles.
 inline constexpr uint8_t kCustomBuzzerSoundButtons  = 1u << 0;
 inline constexpr uint8_t kCustomBuzzerSoundMsgCalls = 1u << 1;
 inline constexpr uint8_t kCustomBuzzerSoundAlerts   = 1u << 2;
 
+/// Extract a small snapshot of per-profile enabled flags (avoids copying a full
+/// CustomBuzzerStore onto a task stack when syncing across mutex boundaries).
+CustomBuzzerEnabledFlags extractCustomBuzzerEnabledFlags(const CustomBuzzerStore& store);
+
 /// Sync per-profile enabled states into WatchSettingsLocal::sound flags.
 /// Only categories explicitly configured via `<profile>.en` are updated.
 /// Returns true if any flag changed.
+bool syncCustomBuzzerToLocalSound(const CustomBuzzerEnabledFlags& flags,
+                                  bool&                           soundButtons,
+                                  bool&                           soundMsgCalls,
+                                  bool&                           soundAlerts);
+
+/// Convenience overload syncing directly from a CustomBuzzerStore.
 bool syncCustomBuzzerToLocalSound(const CustomBuzzerStore& store,
                                   bool&                    soundButtons,
                                   bool&                    soundMsgCalls,

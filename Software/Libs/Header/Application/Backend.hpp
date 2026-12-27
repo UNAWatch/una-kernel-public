@@ -31,6 +31,7 @@
 #include "BLE/Services/NordicUartService.hpp"
 
 #include "SettingsAppSorting.hpp"
+#include "Components/Settings/CustomBuzzerConfig.hpp"
 
 #include "IGps.hpp"
 
@@ -432,11 +433,25 @@ private:
     bool                  mCustomBuzzerGuiSyncPending = false;
 
     /// Active Buzzer playback sessions started by guiHandler(BuzzerCtrl)
-    /// (Backend thread only): tracks the hardware playback session so a
-    /// zero-note stop only cancels a melody this handler started and still
-    /// owns, and incoming-call repeats skip while a long call melody plays.
-    uint32_t mGuiBuzzerSession  = 0;
-    uint32_t mCallBuzzerSession = 0;
+    /// (Backend thread only): tracks every chunk's hardware playback session
+    /// so a zero-note stop cancels the whole melody this handler started and
+    /// still owns, and incoming-call repeats skip while a long call melody plays.
+    struct BuzzerSessionGroup {
+        uint32_t ids[Settings::kMaxCustomChunks] {};
+        uint8_t  count = 0;
+
+        void clear() { count = 0; }
+        bool empty() const { return count == 0; }
+    };
+
+    void stopGuiBuzzerSessions();
+    bool isCallBuzzerActive() const;
+    bool playTrackedChunked(const Interface::IBuzzer::Note* notes,
+                            uint8_t                         count,
+                            BuzzerSessionGroup&             outSessions);
+
+    BuzzerSessionGroup mGuiBuzzerSessions  {};
+    BuzzerSessionGroup mCallBuzzerSessions {};
 
     /// When a new glance list is built, see App::GlanceListSignal. Glance
     /// apps report on their own threads, the Backend builds, and the GUI

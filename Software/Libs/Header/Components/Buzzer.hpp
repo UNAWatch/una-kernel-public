@@ -157,7 +157,7 @@ private:
         uint32_t session = 0;
     };
 
-    static constexpr size_t skQueueCapacity = 2u * Interface::IBuzzer::skMaxNotes;
+    static constexpr size_t skQueueCapacity = 4u * Interface::IBuzzer::skMaxNotes;
 
     // Monotonic per-note playback session tracking and active timer bounds
     // (protected by mMutex)

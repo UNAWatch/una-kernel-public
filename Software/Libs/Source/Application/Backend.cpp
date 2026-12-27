@@ -767,6 +767,46 @@ void Backend::guiHandler(const G2BEvent::CustomBuzzerReload &evt)
     handleCustomBuzzerReload();
 }
 
+void Backend::stopGuiBuzzerSessions()
+{
+    // Cancel queued tail chunks before the currently sounding head chunk so
+    // stopping the head does not briefly start the next queued chunk.
+    for (uint8_t i = mGuiBuzzerSessions.count; i > 0; --i) {
+        Buzzer::GetInstance().stopIfSession(mGuiBuzzerSessions.ids[i - 1]);
+    }
+    mGuiBuzzerSessions.clear();
+}
+
+bool Backend::isCallBuzzerActive() const
+{
+    for (uint8_t i = 0; i < mCallBuzzerSessions.count; ++i) {
+        if (Buzzer::GetInstance().isSessionActive(mCallBuzzerSessions.ids[i])) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool Backend::playTrackedChunked(const Interface::IBuzzer::Note* notes,
+                                 uint8_t                         count,
+                                 BuzzerSessionGroup&             outSessions)
+{
+    outSessions.clear();
+    const bool ok = Settings::playCustomBuzzerInChunks(
+        notes, count,
+        [&](const Interface::IBuzzer::Note* chunk, uint8_t chunkLen) -> bool {
+            uint32_t session = 0;
+            if (!Buzzer::GetInstance().playTracked(chunk, chunkLen, session)) {
+                return false;
+            }
+            if (outSessions.count < Settings::kMaxCustomChunks) {
+                outSessions.ids[outSessions.count++] = session;
+            }
+            return true;
+        });
+    return ok || !outSessions.empty();
+}
+
 void Backend::guiHandler(const G2BEvent::BuzzerCtrl &evt)
 {
     // A stop is not an alert, so it must pass even while muted: the flag can
@@ -776,9 +816,8 @@ void Backend::guiHandler(const G2BEvent::BuzzerCtrl &evt)
     // actually started playback, so closing a muted notification cannot cut an
     // independent app's buzzer cue.
     if (evt.num == 0 && evt.profile == G2BEvent::BuzzerProfile::None) {
-        Buzzer::GetInstance().stopIfSession(mGuiBuzzerSession);
-        mGuiBuzzerSession  = 0;
-        mCallBuzzerSession = 0;
+        stopGuiBuzzerSessions();
+        mCallBuzzerSessions.clear();
         return;
     }
 
@@ -787,7 +826,7 @@ void Backend::guiHandler(const G2BEvent::BuzzerCtrl &evt)
     if (!settings.alertMutedFlag) { // Alerts from GUI
         const Interface::IBuzzer::Note* playNotes = evt.notes;
         uint8_t                         playCount = evt.num;
-        Interface::IBuzzer::Note customNotes[Interface::IBuzzer::skMaxNotes] {};
+        Interface::IBuzzer::Note customNotes[Settings::kMaxCustomNotes] {};
 
         if (evt.profile != G2BEvent::BuzzerProfile::None) {
             Settings::CustomBuzzerProfile prof = Settings::CustomBuzzerProfile::Alerts;
@@ -804,11 +843,8 @@ void Backend::guiHandler(const G2BEvent::BuzzerCtrl &evt)
                 playNotes = customNotes;
                 playCount = customCount;
             } else if (res == Settings::CustomBuzzerResolve::Muted) {
-                if (mGuiBuzzerSession != 0) {
-                    Buzzer::GetInstance().stopIfSession(mGuiBuzzerSession);
-                    mGuiBuzzerSession = 0;
-                }
-                mCallBuzzerSession = 0;
+                stopGuiBuzzerSessions();
+                mCallBuzzerSessions.clear();
                 return;
             }
         }
@@ -820,29 +856,23 @@ void Backend::guiHandler(const G2BEvent::BuzzerCtrl &evt)
         if (evt.profile == G2BEvent::BuzzerProfile::Calls) {
             // Incoming calls re-trigger play every 2 s (skIncominCallPeriod).
             // If a longer call melody is still playing, let it finish instead of
-            // appending into Buzzer's 10-note queue and overflowing it.
-            if (Buzzer::GetInstance().isSessionActive(mCallBuzzerSession)) {
+            // appending into Buzzer's note queue and overflowing it.
+            if (isCallBuzzerActive()) {
                 return;
             }
-            if (mGuiBuzzerSession != 0) {
-                Buzzer::GetInstance().stopIfSession(mGuiBuzzerSession);
-                mGuiBuzzerSession = 0;
-            }
-            mCallBuzzerSession = 0;
-            uint32_t session = 0;
-            if (Buzzer::GetInstance().playTracked(playNotes, playCount, session)) {
-                mGuiBuzzerSession  = session;
-                mCallBuzzerSession = session;
+            stopGuiBuzzerSessions();
+            mCallBuzzerSessions.clear();
+            BuzzerSessionGroup sessions{};
+            if (playTrackedChunked(playNotes, playCount, sessions)) {
+                mGuiBuzzerSessions  = sessions;
+                mCallBuzzerSessions = sessions;
             }
         } else {
-            if (mGuiBuzzerSession != 0) {
-                Buzzer::GetInstance().stopIfSession(mGuiBuzzerSession);
-                mGuiBuzzerSession = 0;
-            }
-            mCallBuzzerSession = 0;
-            uint32_t session = 0;
-            if (Buzzer::GetInstance().playTracked(playNotes, playCount, session)) {
-                mGuiBuzzerSession = session;
+            stopGuiBuzzerSessions();
+            mCallBuzzerSessions.clear();
+            BuzzerSessionGroup sessions{};
+            if (playTrackedChunked(playNotes, playCount, sessions)) {
+                mGuiBuzzerSessions = sessions;
             }
         }
     }
@@ -2144,12 +2174,16 @@ void Backend::guiHandler(const G2BEvent::PlayError &evt)
         vnotes[0].effect = Interface::IVibro::ALERT_750MS_100;   // loop/pause: none
         Vibro::GetInstance().play(vnotes, 1);
 
-        Interface::IBuzzer::Note customNotes[Interface::IBuzzer::skMaxNotes] {};
+        Interface::IBuzzer::Note customNotes[Settings::kMaxCustomNotes] {};
         uint8_t customCount = 0;
         auto res = Settings::CustomBuzzerManager::GetInstance().resolve(
             Settings::CustomBuzzerProfile::Alerts, customNotes, customCount);
         if (res == Settings::CustomBuzzerResolve::PlayCustom) {
-            Buzzer::GetInstance().play(customNotes, customCount);
+            Settings::playCustomBuzzerInChunks(
+                customNotes, customCount,
+                [](const Interface::IBuzzer::Note* chunk, uint8_t len) {
+                    return Buzzer::GetInstance().play(chunk, len);
+                });
         } else if (res == Settings::CustomBuzzerResolve::UseDefault) {
             Interface::IBuzzer::Note bnotes[7];
 
@@ -2165,8 +2199,8 @@ void Backend::guiHandler(const G2BEvent::PlayError &evt)
     } else {
         Vibro::GetInstance().stop();
         Buzzer::GetInstance().stop();
-        mGuiBuzzerSession  = 0;
-        mCallBuzzerSession = 0;
+        mGuiBuzzerSessions.clear();
+        mCallBuzzerSessions.clear();
     }
 }
 
@@ -2714,12 +2748,16 @@ void Backend::onPress(Interface::IButtons::Id id)
 
     if (!settings.alertMutedFlag) {
         if (settings.sound.buttons) {
-            Interface::IBuzzer::Note customNotes[Interface::IBuzzer::skMaxNotes] {};
+            Interface::IBuzzer::Note customNotes[Settings::kMaxCustomNotes] {};
             uint8_t customCount = 0;
             auto res = Settings::CustomBuzzerManager::GetInstance().resolve(
                 Settings::CustomBuzzerProfile::Buttons, customNotes, customCount);
             if (res == Settings::CustomBuzzerResolve::PlayCustom) {
-                Buzzer::GetInstance().play(customNotes, customCount);
+                Settings::playCustomBuzzerInChunks(
+                    customNotes, customCount,
+                    [](const Interface::IBuzzer::Note* chunk, uint8_t len) {
+                        return Buzzer::GetInstance().play(chunk, len);
+                    });
             } else if (res == Settings::CustomBuzzerResolve::UseDefault) {
                 Buzzer::GetInstance().play();
             }

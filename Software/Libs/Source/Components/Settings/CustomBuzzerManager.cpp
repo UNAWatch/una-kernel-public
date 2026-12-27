@@ -19,7 +19,7 @@ namespace Settings
 
 namespace
 {
-constexpr size_t kMaxFileBytes = 3072;
+constexpr size_t kMaxFileBytes = kMaxCustomJsonBytes;
 
 uint64_t fnv1a64(const char* data, size_t len)
 {
@@ -72,22 +72,23 @@ bool CustomBuzzerManager::loadFromPath(const char* path, CustomBuzzerStore& out,
 
 bool CustomBuzzerManager::loadLocked(bool& outDiskChanged)
 {
-    CustomBuzzerStore next{};
-    uint64_t          hash = 0;
-    bool ok = loadFromPath(kPrimaryPath, next, hash);
+    mLoadScratch.reset();
+    uint64_t hash = 0;
+    bool ok = loadFromPath(kPrimaryPath, mLoadScratch, hash);
     if (!ok) {
-        ok = loadFromPath(kBackupPath, next, hash);
+        mLoadScratch.reset();
+        ok = loadFromPath(kBackupPath, mLoadScratch, hash);
     }
 
     if (ok) {
         outDiskChanged = (!mHasLoadedFile || hash != mLastFileHash);
-        mStore         = next;
+        mStore         = mLoadScratch;
         mHasLoadedFile = true;
         mLastFileHash  = hash;
         LOG_INFO("Loaded custom buzzer profiles\n");
     } else {
         outDiskChanged = mHasLoadedFile;
-        mStore         = CustomBuzzerStore{};
+        mStore.reset();
         mHasLoadedFile = false;
         mLastFileHash  = 0;
     }
@@ -187,11 +188,11 @@ CustomBuzzerSyncResult CustomBuzzerManager::reloadAndSyncLocalSettings(
         return CustomBuzzerSyncResult::NoConfig;
     }
 
-    CustomBuzzerStore snapshot{};
+    CustomBuzzerEnabledFlags snapshot{};
     if (!mMutex.lock()) {
         return CustomBuzzerSyncResult::PersistFailed;
     }
-    snapshot = mStore;
+    snapshot = extractCustomBuzzerEnabledFlags(mStore);
     mMutex.release();
 
     Settings::LocalManager& slm = Settings::LocalManager::GetInstance();

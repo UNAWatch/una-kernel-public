@@ -1,15 +1,25 @@
 #include <gtest/gtest.h>
 
 #include <cstring>
+#include <vector>
 
 #include "Components/Settings/CustomBuzzerConfig.hpp"
+#include "SDK/JSON/JsonStreamWriter.hpp"
+#include "SDK/Messages/CommandMessages.hpp"
 
 using namespace Settings;
+
+static_assert(Interface::IBuzzer::skMaxNotes == 10,
+              "Upstream IBuzzer::skMaxNotes ABI must stay at 10");
+static_assert(Settings::kMaxCustomNotes == 32,
+              "Custom buzzer limit must be 32 notes");
+static_assert(Settings::kMaxCustomJsonBytes == 4096,
+              "Custom buzzer JSON read buffer must be 4096 bytes");
 
 TEST(CustomBuzzerConfigTest, UnloadedStoreFallsBackToDefault)
 {
     CustomBuzzerStore store{};
-    Interface::IBuzzer::Note notes[Interface::IBuzzer::skMaxNotes] {};
+    Interface::IBuzzer::Note notes[Settings::kMaxCustomNotes] {};
     uint8_t count = 99;
 
     EXPECT_EQ(resolveCustomBuzzerPattern(store, CustomBuzzerProfile::Buttons, notes, count),
@@ -36,7 +46,7 @@ TEST(CustomBuzzerConfigTest, ParsesAllFourProfilesFromSharedDataJson)
     ASSERT_TRUE(parseCustomBuzzerJson(kJson, std::strlen(kJson), store));
     EXPECT_TRUE(store.loaded);
 
-    Interface::IBuzzer::Note notes[Interface::IBuzzer::skMaxNotes] {};
+    Interface::IBuzzer::Note notes[Settings::kMaxCustomNotes] {};
     uint8_t count = 0;
 
     EXPECT_EQ(resolveCustomBuzzerPattern(store, CustomBuzzerProfile::Buttons, notes, count),
@@ -142,7 +152,7 @@ TEST(CustomBuzzerConfigTest, RejectsNumericNarrowingAndMalformedProfilesCleanly)
     CustomBuzzerStore store{};
     ASSERT_TRUE(parseCustomBuzzerJson(kJson, std::strlen(kJson), store));
 
-    Interface::IBuzzer::Note notes[Interface::IBuzzer::skMaxNotes] {};
+    Interface::IBuzzer::Note notes[Settings::kMaxCustomNotes] {};
     uint8_t count = 0;
 
     EXPECT_EQ(resolveCustomBuzzerPattern(store, CustomBuzzerProfile::Buttons, notes, count),
@@ -215,7 +225,7 @@ TEST(CustomBuzzerConfigTest, NativeSoundToggleEditsOverrideStaleMutedProfiles)
     CustomBuzzerStore store{};
     ASSERT_TRUE(parseCustomBuzzerJson(kJson, std::strlen(kJson), store));
 
-    Interface::IBuzzer::Note notes[Interface::IBuzzer::skMaxNotes] {};
+    Interface::IBuzzer::Note notes[Settings::kMaxCustomNotes] {};
     uint8_t count = 0;
 
     // User toggles Buttons ON and Alerts OFF in Settings > Sounds without
@@ -266,7 +276,7 @@ TEST(CustomBuzzerConfigTest, BootReconcilePreservesSplitMsgCallsAndHonorsUserTog
     // alerts omitted "en" in JSON).
     reconcileCustomBuzzerWithLocalSound(store, true, true, false);
 
-    Interface::IBuzzer::Note notes[Interface::IBuzzer::skMaxNotes] {};
+    Interface::IBuzzer::Note notes[Settings::kMaxCustomNotes] {};
     uint8_t count = 0;
 
     EXPECT_EQ(resolveCustomBuzzerPattern(store, CustomBuzzerProfile::Buttons, notes, count),
@@ -303,7 +313,7 @@ TEST(CustomBuzzerConfigTest, EnablingSilentDisabledProfileFallsBackToDefault)
     CustomBuzzerStore store{};
     ASSERT_TRUE(parseCustomBuzzerJson(kSilentDisabled, std::strlen(kSilentDisabled), store));
 
-    Interface::IBuzzer::Note notes[Interface::IBuzzer::skMaxNotes] {};
+    Interface::IBuzzer::Note notes[Settings::kMaxCustomNotes] {};
     uint8_t count = 9;
 
     // While disabled, profiles remain Muted.
@@ -334,7 +344,7 @@ TEST(CustomBuzzerConfigTest, SoundOverrideMaskPreservesExplicitMsgCallsEditAcros
     CustomBuzzerStore store{};
     ASSERT_TRUE(parseCustomBuzzerJson(kSplitJson, std::strlen(kSplitJson), store));
 
-    Interface::IBuzzer::Note notes[Interface::IBuzzer::skMaxNotes] {};
+    Interface::IBuzzer::Note notes[Settings::kMaxCustomNotes] {};
     uint8_t count = 0;
 
     // Without override mask, original Messages=Muted / Calls=PlayCustom split holds.
@@ -352,4 +362,175 @@ TEST(CustomBuzzerConfigTest, SoundOverrideMaskPreservesExplicitMsgCallsEditAcros
               CustomBuzzerResolve::PlayCustom);
     EXPECT_EQ(resolveCustomBuzzerPattern(store, CustomBuzzerProfile::Calls, notes, count),
               CustomBuzzerResolve::PlayCustom);
+}
+
+TEST(CustomBuzzerConfigTest, SerializesAndParses32NoteProfilesWithinJsonBuffer)
+{
+    // Serialize a full 4-profile ChimeLab config where all 4 profiles carry
+    // 32 notes with realistic wide values and confirm it fits inside the
+    // 4096-byte kernel read buffer and round-trips cleanly.
+    char jsonBuf[Settings::kMaxCustomJsonBytes] {};
+    SDK::JsonStreamWriter w(jsonBuf, sizeof(jsonBuf));
+    w.startMap();
+    w.add("version", static_cast<uint32_t>(1));
+    w.add("preset", "R2-D2");
+
+    static constexpr const char* kKeys[4] = { "buttons", "alerts", "messages", "calls" };
+    for (uint8_t p = 0; p < 4; ++p) {
+        w.startMap(kKeys[p]);
+        w.add("en", true);
+        w.add("rec", true);
+        w.add("vol", static_cast<uint8_t>(3));
+        w.add("hz", static_cast<uint16_t>(1000));
+        w.add("cnt", static_cast<uint8_t>(1));
+        w.add("dur", static_cast<uint16_t>(100));
+        w.add("gap", static_cast<uint16_t>(60));
+        w.startArray("notes");
+        for (uint8_t n = 0; n < Settings::kMaxCustomNotes; ++n) {
+            w.startMap();
+            w.add("t", static_cast<uint16_t>(40 + n * 10));
+            const uint8_t lvl = (n == 15) ? 0u : static_cast<uint8_t>((n % 3) + 1);
+            w.add("l", lvl);
+            w.add("f", lvl > 0 ? static_cast<uint16_t>(860 + n * 10) : static_cast<uint16_t>(0));
+            w.endMap();
+        }
+        w.endArray();
+        w.endMap();
+    }
+    w.endMap();
+
+    ASSERT_FALSE(w.isError());
+    const size_t jsonLen = std::strlen(jsonBuf);
+    ASSERT_GT(jsonLen, 0u);
+    ASSERT_LT(jsonLen, Settings::kMaxCustomJsonBytes);
+
+    CustomBuzzerStore store{};
+    ASSERT_TRUE(parseCustomBuzzerJson(jsonBuf, jsonLen, store));
+    EXPECT_TRUE(store.loaded);
+
+    for (uint8_t p = 0; p < 4; ++p) {
+        Interface::IBuzzer::Note resolved[Settings::kMaxCustomNotes] {};
+        uint8_t count = 0;
+        EXPECT_EQ(resolveCustomBuzzerPattern(
+                      store, static_cast<CustomBuzzerProfile>(p), resolved, count),
+                  CustomBuzzerResolve::PlayCustom);
+        ASSERT_EQ(count, Settings::kMaxCustomNotes);
+        for (uint8_t n = 0; n < Settings::kMaxCustomNotes; ++n) {
+            const uint8_t expectedLvl = (n == 15) ? 0u : static_cast<uint8_t>((n % 3) + 1);
+            EXPECT_EQ(resolved[n].time, static_cast<uint32_t>(40 + n * 10));
+            EXPECT_EQ(resolved[n].level, expectedLvl);
+            EXPECT_EQ(resolved[n].frequency,
+                      expectedLvl > 0 ? static_cast<uint16_t>(860 + n * 10) : 0u);
+        }
+    }
+}
+
+TEST(CustomBuzzerConfigTest, Rejects33NoteProfileWhileKeepingValidSiblings)
+{
+    char jsonBuf[Settings::kMaxCustomJsonBytes] {};
+    SDK::JsonStreamWriter w(jsonBuf, sizeof(jsonBuf));
+    w.startMap();
+    w.startMap("alerts");
+    w.add("en", true);
+    w.startArray("notes");
+    for (uint8_t n = 0; n < Settings::kMaxCustomNotes + 1; ++n) {
+        w.startMap();
+        w.add("t", static_cast<uint16_t>(50));
+        w.add("l", static_cast<uint8_t>(3));
+        w.add("f", static_cast<uint16_t>(1000 + n * 10));
+        w.endMap();
+    }
+    w.endArray();
+    w.endMap();
+    w.startMap("buttons");
+    w.add("en", true);
+    w.startArray("notes");
+    w.startMap();
+    w.add("t", static_cast<uint16_t>(40));
+    w.add("l", static_cast<uint8_t>(2));
+    w.add("f", static_cast<uint16_t>(3200));
+    w.endMap();
+    w.endArray();
+    w.endMap();
+    w.endMap();
+    ASSERT_FALSE(w.isError());
+
+    CustomBuzzerStore store{};
+    ASSERT_TRUE(parseCustomBuzzerJson(jsonBuf, std::strlen(jsonBuf), store));
+
+    Interface::IBuzzer::Note notes[Settings::kMaxCustomNotes] {};
+    uint8_t count = 0;
+    EXPECT_EQ(resolveCustomBuzzerPattern(store, CustomBuzzerProfile::Alerts, notes, count),
+              CustomBuzzerResolve::UseDefault);
+    EXPECT_EQ(count, 0u);
+
+    EXPECT_EQ(resolveCustomBuzzerPattern(store, CustomBuzzerProfile::Buttons, notes, count),
+              CustomBuzzerResolve::PlayCustom);
+    ASSERT_EQ(count, 1u);
+    EXPECT_EQ(notes[0].frequency, 3200u);
+}
+
+TEST(CustomBuzzerConfigTest, ChunkedPlaybackSplits32NotesIntoMax10NoteChunks)
+{
+    Interface::IBuzzer::Note melody[Settings::kMaxCustomNotes] {};
+    for (uint8_t i = 0; i < Settings::kMaxCustomNotes; ++i) {
+        melody[i].time      = 50u + i;
+        melody[i].level     = 3u;
+        melody[i].frequency = static_cast<uint16_t>(860u + i * 10u);
+    }
+
+    // 32 notes -> 10 + 10 + 10 + 2
+    std::vector<uint8_t> chunkSizes;
+    std::vector<Interface::IBuzzer::Note> played;
+    ASSERT_TRUE(playCustomBuzzerInChunks(
+        melody, Settings::kMaxCustomNotes,
+        [&](const Interface::IBuzzer::Note* chunk, uint8_t len) -> bool {
+            EXPECT_LE(len, static_cast<uint8_t>(Interface::IBuzzer::skMaxNotes));
+            chunkSizes.push_back(len);
+            for (uint8_t i = 0; i < len; ++i) {
+                played.push_back(chunk[i]);
+            }
+            return true;
+        }));
+    ASSERT_EQ(chunkSizes.size(), 4u);
+    EXPECT_EQ(chunkSizes[0], 10u);
+    EXPECT_EQ(chunkSizes[1], 10u);
+    EXPECT_EQ(chunkSizes[2], 10u);
+    EXPECT_EQ(chunkSizes[3], 2u);
+    ASSERT_EQ(played.size(), Settings::kMaxCustomNotes);
+    for (uint8_t i = 0; i < Settings::kMaxCustomNotes; ++i) {
+        EXPECT_EQ(played[i].time, melody[i].time);
+        EXPECT_EQ(played[i].level, melody[i].level);
+        EXPECT_EQ(played[i].frequency, melody[i].frequency);
+    }
+
+    // Exact multiple of skMaxNotes (20 -> 10 + 10)
+    chunkSizes.clear();
+    ASSERT_TRUE(playCustomBuzzerInChunks(
+        melody, 20,
+        [&](const Interface::IBuzzer::Note*, uint8_t len) -> bool {
+            chunkSizes.push_back(len);
+            return true;
+        }));
+    ASSERT_EQ(chunkSizes.size(), 2u);
+    EXPECT_EQ(chunkSizes[0], 10u);
+    EXPECT_EQ(chunkSizes[1], 10u);
+
+    // Stops immediately on chunk failure
+    chunkSizes.clear();
+    EXPECT_FALSE(playCustomBuzzerInChunks(
+        melody, Settings::kMaxCustomNotes,
+        [&](const Interface::IBuzzer::Note*, uint8_t len) -> bool {
+            chunkSizes.push_back(len);
+            return chunkSizes.size() < 2u;
+        }));
+    EXPECT_EQ(chunkSizes.size(), 2u);
+
+    // Rejects empty / null input
+    EXPECT_FALSE(playCustomBuzzerInChunks(
+        melody, 0,
+        [](const Interface::IBuzzer::Note*, uint8_t) -> bool { return true; }));
+    EXPECT_FALSE(playCustomBuzzerInChunks(
+        nullptr, 5,
+        [](const Interface::IBuzzer::Note*, uint8_t) -> bool { return true; }));
 }

@@ -66,6 +66,7 @@ private:
 
     OS::Mutex         mMutex;
     CustomBuzzerStore mStore {};
+    CustomBuzzerStore mLoadScratch {};
     bool              mHasLoadedFile = false;
     uint64_t          mLastFileHash  = 0;
 };
