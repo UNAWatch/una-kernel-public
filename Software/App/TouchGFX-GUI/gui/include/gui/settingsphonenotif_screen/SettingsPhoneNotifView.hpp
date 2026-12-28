@@ -25,6 +25,8 @@ public:
     virtual void tearDownScreen();
 
     void setApps(const NotificationAppList& apps);
+    /// The request for a fresh list could not be queued: ask again.
+    void setRequestDue() { mRequestDue = true; }
 
 protected:
     virtual void handleKeyEvent(uint8_t key) override;
@@ -34,6 +36,7 @@ private:
     NotificationAppList mApps;
     std::vector<std::string> mLabels;   ///< Name shown for each of mApps.apps
     bool mLoaded = false;               ///< setApps() has been called
+    bool mRequestDue = false;           ///< A request for the list is still to be sent
     uint16_t mRetryTicks = 0;           ///< Ticks since the list was last asked for
 
     void fillRow(int16_t index, MenuItemSelected& sel, MenuItemNotSelected& notSel) override;

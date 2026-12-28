@@ -17,7 +17,10 @@ void SettingsPhoneNotifPresenter::activate()
     if (const auto& apps = model->notificationApps()) {
         view.setApps(*apps);
     }
-    model->requestNotificationApps();
+    if (!model->requestNotificationApps()) {
+        // Asked again by the view until it goes through.
+        view.setRequestDue();
+    }
 }
 
 void SettingsPhoneNotifPresenter::onNotificationApps()
@@ -27,9 +30,9 @@ void SettingsPhoneNotifPresenter::onNotificationApps()
     }
 }
 
-void SettingsPhoneNotifPresenter::requestApps()
+bool SettingsPhoneNotifPresenter::requestApps()
 {
-    model->requestNotificationApps();
+    return model->requestNotificationApps();
 }
 
 void SettingsPhoneNotifPresenter::deactivate()

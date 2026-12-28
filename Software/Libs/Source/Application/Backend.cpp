@@ -2113,9 +2113,12 @@ void Backend::sendNotificationApps()
     auto apps = std::make_shared<NotificationAppList>();
     if (!Settings::NotificationApps::GetInstance().tryGetSettings(*apps)) {
         // Answered all the same, with no list: the GUI shows the last copy it
-        // had again, so a switch whose save failed goes back.
+        // had again, so a switch whose save failed goes back. That copy may
+        // be older than what is saved (a list that could not be sent), so a
+        // fresh one follows after the next event (thread()).
         LOG_WARNING("notification apps busy; GUI shows its last copy\n");
         apps.reset();
+        mNotificationAppsDue = true;
     }
     if (!sendEventToGui(B2GEvent::NotificationApps{std::move(apps)})) {
         // Sent again, read afresh, after the next event (thread()).
@@ -2558,7 +2561,11 @@ void Backend::reloadSettingsAfterMsd()
     slm.load();
     sdm.load();
     sam.load();
-    snm.load();   // notification_apps.json may have been edited over USB
+    // notification_apps.json may have been edited over USB. A failed read
+    // leaves the list held in memory as it was.
+    if (!snm.load()) {
+        LOG_WARNING("notification apps not reloaded; keeping the list in memory\n");
+    }
 
     // USB MSD writes bypass the managers' atomic write(), so refresh each
     // ".bak" from the just-reloaded primary to keep a crash-safe fallback.
@@ -3050,27 +3057,32 @@ void Backend::onAppName(const std::string &appId, const std::string &name)
     // recorded the app (onNotificationAdd).
     const uint32_t now = static_cast<uint32_t>(std::time(nullptr));
     bool onUsb = false;
+    bool ran = false;       // false: the settings lock timed out
+    bool changed = false;   // the name changes the list
     const bool saved = Settings::NotificationApps::GetInstance().updateSettings(
             [&](NotificationAppList &list) {
+                ran = true;
                 // Not while the drive is open or not yet reloaded, as in
                 // onNotificationAdd(). Nothing to save if the name changes nothing.
                 if (settingsOnUsb()) {
                     onUsb = true;
                     return false;
                 }
-                return list.recordSeen(appId, name, now);
+                changed = list.recordSeen(appId, name, now);
+                return changed;
             });
     if (saved) {
         requestNotificationApps();
-    } else if (onUsb && !name.empty()) {
-        // The phone is not asked again on this connection, so keep the name
-        // and save it with the next notification once the drive is back.
-        // (Only a name already on its way when the drive opened: no more are
-        // asked for meanwhile, see wantsAppName().)
+    } else if (!name.empty() && (onUsb || !ran || changed)) {
+        // Not saved: the drive is open, the settings lock timed out or the
+        // write failed. The phone is not asked again on this connection, so
+        // keep the name and save it with the next notification (the drive
+        // back, if that was it). While these slots are full no more names are
+        // asked for, see wantsAppName().
         if (mPendingAppNames.size() < kMaxPendingAppNames) {
             mPendingAppNames.emplace_back(appId, name);
         } else {
-            LOG_WARNING("app name for %s dropped: too many waiting for USB\n", appId.c_str());
+            LOG_WARNING("app name for %s dropped: too many waiting\n", appId.c_str());
         }
     }
 }

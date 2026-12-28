@@ -680,7 +680,8 @@ public:
         return mNotificationApps;
     }
     /// Ask for a fresh copy; ModelListener::onNotificationApps() follows.
-    void requestNotificationApps();
+    /// False if the request could not be queued: no answer will come.
+    bool requestNotificationApps();
     /// False if the request could not be queued: nothing is saved, and no
     /// answer will come.
     bool notificationAllApps(bool on);

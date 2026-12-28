@@ -28,8 +28,9 @@ public:
 
     void saveAllApps(bool on);
     void saveApp(const std::string& appId, bool on);
-    /// Ask the backend for the list again (the screen has none yet).
-    void requestApps();
+    /// Ask the backend for the list again. False if the request could not
+    /// be queued.
+    bool requestApps();
 
 private:
     /// Show the last list the backend sent (a switch that could not be sent

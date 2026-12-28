@@ -160,14 +160,16 @@ void SettingsPhoneNotifView::handleTickEvent()
 
     // Until a list has come, ask for it again now and then: an answer with no
     // list (the backend could not read the settings) leaves nothing to show,
-    // and no other answer comes while the rows are hidden.
+    // and no other answer comes while the rows are hidden. With the last copy
+    // shown, ask again only while the request could not be queued: the
+    // backend resends a list it could not read or send itself.
     static constexpr uint16_t kRetryTicks = GUI_CONFIG_MS_2_TICKS(1000);
-    if (mLoaded) {
+    if (mLoaded && !mRequestDue) {
         return;
     }
     if (++mRetryTicks >= kRetryTicks) {
         mRetryTicks = 0;
-        presenter->requestApps();
+        mRequestDue = !presenter->requestApps();
     }
 }
 

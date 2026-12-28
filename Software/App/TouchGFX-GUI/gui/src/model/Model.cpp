@@ -2039,9 +2039,9 @@ void Model::onDataEvent(const B2GEvent::NotificationApps &evt)
     modelListener->onNotificationApps();
 }
 
-void Model::requestNotificationApps()
+bool Model::requestNotificationApps()
 {
-    mBackend.sendEventToBackend(G2BEvent::NotificationAppsReq{});
+    return mBackend.sendEventToBackend(G2BEvent::NotificationAppsReq{});
 }
 
 bool Model::notificationAllApps(bool on)
