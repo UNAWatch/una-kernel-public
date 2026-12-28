@@ -21,8 +21,7 @@ namespace Sensor
 
 bool BaroP0Adjuster::start(float altitude, uint32_t nowMs)
 {
-    // Written so that a NaN fails it.
-    if (!((altitude >= skMinAltitudeM) && (altitude <= skMaxAltitudeM))) {
+    if (!isSupportedAltitude(altitude)) {
         LOG_WARNING("Altitude %.1f m is out of range, not started\n", altitude);
         return false;
     }

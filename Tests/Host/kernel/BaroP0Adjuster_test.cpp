@@ -65,6 +65,19 @@ TEST(BaroReferenceAltitude, RejectsNonFiniteElevations)
     EXPECT_FALSE(isKnownReferenceAltitude(-inf));
 }
 
+TEST(BaroReferenceAltitude, RequiresSupportedPhysicalElevation)
+{
+    const float inf = std::numeric_limits<float>::infinity();
+    constexpr float min = BaroP0Adjuster::skMinAltitudeM;
+    constexpr float max = BaroP0Adjuster::skMaxAltitudeM;
+
+    EXPECT_TRUE(isKnownReferenceAltitude(min));
+    EXPECT_TRUE(isKnownReferenceAltitude(max));
+    EXPECT_FALSE(isKnownReferenceAltitude(std::nextafter(min, -inf)));
+    EXPECT_FALSE(isKnownReferenceAltitude(std::nextafter(max, inf)));
+    EXPECT_FALSE(isKnownReferenceAltitude(-600.0f));
+}
+
 TEST(BaroP0Adjuster, IsIdleUntilStarted)
 {
     BaroP0Adjuster a;
@@ -78,7 +91,7 @@ TEST(BaroP0Adjuster, IsActiveFromTheStart)
 {
     BaroP0Adjuster a;
 
-    a.start(0.0f, 0);
+    ASSERT_TRUE(a.start(0.0f, 0));
 
     EXPECT_TRUE(a.isActive());
 
@@ -231,8 +244,9 @@ TEST(BaroP0Adjuster, AnAltitudeOutOfRangeIsNotStarted)
     const float inf = std::numeric_limits<float>::infinity();
     const float nan = std::numeric_limits<float>::quiet_NaN();
 
-    for (float altitude : { BaroP0Adjuster::skMinAltitudeM - 0.5f,
-                            BaroP0Adjuster::skMaxAltitudeM + 0.5f,
+    for (float altitude : { std::nextafter(BaroP0Adjuster::skMinAltitudeM, -inf),
+                            std::nextafter(BaroP0Adjuster::skMaxAltitudeM, inf),
+                            -600.0f,
                             44329.9f, 44330.0f, 100000.0f, inf, -inf, nan }) {
         BaroP0Adjuster a;
 
