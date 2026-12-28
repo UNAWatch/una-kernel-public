@@ -917,7 +917,7 @@ void Model::saveLocalSettings(const WatchSettingsLocal &sett)
         }
     } else if (modelListener != nullptr) {
         // Restore the backend-consistent values immediately when enqueue fails.
-        modelListener->onLocalSettings(mSettings.local);
+        modelListener->onLocalSettingsRejected(mSettings.local);
     }
 }
 
@@ -1717,6 +1717,18 @@ void Model::onDataEvent(const B2GEvent::SettingsLocal &evt)
         mSettings.msgCallsEditSeq = 0;
         mSettings.alertsEditSeq = 0;
     } else {
+        // Snapshot predates an accepted local save: preserve newer GUI-owned
+        // settings (e.g. timeout, clock, vibration) while accepting backend-owned
+        // sleep state, soundOverrideMask, and any sound fields not edited more recently.
+        incoming = mSettings.local;
+        incoming.sleep.active            = evt.settings.sleep.active;
+        incoming.sleep.scheduledActive   = evt.settings.sleep.scheduledActive;
+        incoming.sleep.alertsMutedBefore = evt.settings.sleep.alertsMutedBefore;
+        incoming.soundOverrideMask       = evt.settings.soundOverrideMask;
+        if (evt.settings.sleep.active != mSettings.local.sleep.active) {
+            incoming.alertMutedFlag = evt.settings.alertMutedFlag;
+        }
+        incoming.sound = evt.settings.sound;
         if (isNewerThanSnapshot(mSettings.buttonsEditSeq)) {
             incoming.sound.buttons = mSettings.local.sound.buttons;
         } else {

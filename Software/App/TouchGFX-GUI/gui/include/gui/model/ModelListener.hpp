@@ -126,6 +126,7 @@ public:
 
     virtual void onCommonSettings(const WatchSettings &sett) { }
     virtual void onLocalSettings(const WatchSettingsLocal &sett) { }
+    virtual void onLocalSettingsRejected(const WatchSettingsLocal &sett) { onLocalSettings(sett); }
 
     // External accessories (Settings ▸ Sensors).
     virtual void onAccessoryConfig() { }

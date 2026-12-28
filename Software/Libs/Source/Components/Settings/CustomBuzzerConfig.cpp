@@ -492,4 +492,13 @@ bool isCustomBuzzerSharedPath(const char* relativePath)
            equalsIgnoreCase(p, "chimelab.bak");
 }
 
+bool isCustomBuzzerFullPath(const char* fullPath)
+{
+    if (!fullPath) {
+        return false;
+    }
+    return equalsIgnoreCase(fullPath, kCustomBuzzerPrimaryPath) ||
+           equalsIgnoreCase(fullPath, kCustomBuzzerBackupPath);
+}
+
 } // namespace Settings

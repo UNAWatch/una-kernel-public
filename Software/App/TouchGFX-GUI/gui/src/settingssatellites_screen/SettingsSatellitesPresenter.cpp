@@ -10,7 +10,8 @@ SettingsSatellitesPresenter::SettingsSatellitesPresenter(SettingsSatellitesView&
 void SettingsSatellitesPresenter::activate()
 {
     // Set current menu position
-    view.setGpsPowerMode(model->getLocalSettings().gpsPowerMode);
+    mLastGpsPowerMode = model->getLocalSettings().gpsPowerMode;
+    view.setGpsPowerMode(mLastGpsPowerMode);
 
     // Reset idle timer
     model->resetIdleTimer();
@@ -26,9 +27,19 @@ void SettingsSatellitesPresenter::saveGpsPowerMode(WatchSettingsLocal::GpsPowerM
     WatchSettingsLocal sett = model->getLocalSettings();
     sett.gpsPowerMode = mode;
     model->saveLocalSettings(sett);
+    mLastGpsPowerMode = model->getLocalSettings().gpsPowerMode;
 }
 
 void SettingsSatellitesPresenter::onLocalSettings(const WatchSettingsLocal &sett)
 {
-    view.setGpsPowerMode(sett.gpsPowerMode);
+    if (sett.gpsPowerMode != mLastGpsPowerMode) {
+        mLastGpsPowerMode = sett.gpsPowerMode;
+        view.setGpsPowerMode(mLastGpsPowerMode);
+    }
+}
+
+void SettingsSatellitesPresenter::onLocalSettingsRejected(const WatchSettingsLocal &sett)
+{
+    mLastGpsPowerMode = sett.gpsPowerMode;
+    view.setGpsPowerMode(mLastGpsPowerMode);
 }

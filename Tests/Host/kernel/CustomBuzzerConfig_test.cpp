@@ -562,3 +562,17 @@ TEST(CustomBuzzerConfigTest, SyncRespectsPreservedOverrideMaskOnRetry)
     EXPECT_TRUE(syncCustomBuzzerToLocalSound(store, soundButtons, soundMsgCalls, soundAlerts, 0));
     EXPECT_TRUE(soundButtons);
 }
+
+TEST(CustomBuzzerConfigTest, MatchesCustomBuzzerFullPathCaseInsensitively)
+{
+    EXPECT_TRUE(isCustomBuzzerFullPath("2:/Apps/SharedData/chimelab.json"));
+    EXPECT_TRUE(isCustomBuzzerFullPath("2:/Apps/SharedData/CHIMELAB.JSON"));
+    EXPECT_TRUE(isCustomBuzzerFullPath("2:/apps/shareddata/ChimeLab.BAK"));
+    EXPECT_TRUE(isCustomBuzzerFullPath("2:/Apps/SharedData/chimelab.bak"));
+
+    EXPECT_FALSE(isCustomBuzzerFullPath(nullptr));
+    EXPECT_FALSE(isCustomBuzzerFullPath(""));
+    EXPECT_FALSE(isCustomBuzzerFullPath("2:/Apps/SharedData/other.json"));
+    EXPECT_FALSE(isCustomBuzzerFullPath("2:/Apps/SharedData/sub/chimelab.json"));
+    EXPECT_FALSE(isCustomBuzzerFullPath("2:/settings.json"));
+}

@@ -29,6 +29,7 @@ public:
 
     virtual void onIdleTimeout() override { model->application().gotoHomeScreenNoTransition(); }
     virtual void onLocalSettings(const WatchSettingsLocal &sett) override;
+    virtual void onLocalSettingsRejected(const WatchSettingsLocal &sett) override;
 
     void saveTimeout(uint8_t seconds);
 
@@ -36,6 +37,7 @@ private:
     SettingsBacklightTimeoutPresenter();
 
     SettingsBacklightTimeoutView& view;
+    uint8_t mLastTimeoutS = 0;
 };
 
 #endif // SETTINGSBACKLIGHTTIMEOUTPRESENTER_HPP

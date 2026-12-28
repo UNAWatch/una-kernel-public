@@ -154,9 +154,16 @@ void reconcileCustomBuzzerWithLocalSound(CustomBuzzerStore& store,
                                          bool               soundAlerts,
                                          uint8_t            soundOverrideMask = 0);
 
+static constexpr const char* kCustomBuzzerPrimaryPath = "2:/Apps/SharedData/chimelab.json";
+static constexpr const char* kCustomBuzzerBackupPath  = "2:/Apps/SharedData/chimelab.bak";
+
 /// True when an app-relative SharedData path refers to chimelab.json or chimelab.bak
 /// (tolerating redundant slashes, `./` segments, and case differences on FatFs).
 bool isCustomBuzzerSharedPath(const char* relativePath);
+
+/// True when a normalized full FatFs path refers to chimelab.json or chimelab.bak
+/// (case-insensitive to match FatFs LFN comparisons).
+bool isCustomBuzzerFullPath(const char* fullPath);
 
 } // namespace Settings
 

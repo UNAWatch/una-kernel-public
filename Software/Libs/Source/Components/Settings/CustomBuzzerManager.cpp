@@ -37,19 +37,24 @@ CustomBuzzerManager::CustomBuzzerManager()
     mMutex.init(LOG_MODULE_PRX);
 }
 
-bool CustomBuzzerManager::loadFromPath(const char* path, CustomBuzzerStore& out, uint64_t& outHash)
+CustomBuzzerManager::LoadPathStatus CustomBuzzerManager::loadFromPath(
+    const char* path, CustomBuzzerStore& out, uint64_t& outHash)
 {
     outHash = 0;
-    auto file = FS::FileSystem::GetInstance().file(path);
-    if (!file || !file->open(false, false)) {
-        return false;
+    auto& fs = FS::FileSystem::GetInstance();
+    auto file = fs.file(path);
+    if (!file) {
+        return LoadPathStatus::TransientError;
+    }
+    if (!file->open(false, false)) {
+        return fs.exist(path) ? LoadPathStatus::TransientError : LoadPathStatus::AbsentOrInvalid;
     }
 
     const size_t fileSize = file->size();
     if (fileSize == 0 || fileSize >= kMaxFileBytes) {
         file->close();
         LOG_WARNING("Skipping %s: invalid size %u\n", path, static_cast<unsigned>(fileSize));
-        return false;
+        return LoadPathStatus::AbsentOrInvalid;
     }
 
     // Protected by mMutex (all callers go through loadLocked()).
@@ -59,25 +64,30 @@ bool CustomBuzzerManager::loadFromPath(const char* path, CustomBuzzerStore& out,
     file->close();
 
     if (!ok || bytesRead != fileSize) {
-        return false;
+        return LoadPathStatus::TransientError;
     }
     sReadBuf[bytesRead] = '\0';
 
     if (!parseCustomBuzzerJson(sReadBuf, bytesRead, out)) {
-        return false;
+        return LoadPathStatus::AbsentOrInvalid;
     }
     outHash = fnv1a64(sReadBuf, bytesRead);
-    return true;
+    return LoadPathStatus::Loaded;
 }
 
-bool CustomBuzzerManager::loadLocked(bool& outDiskChanged)
+bool CustomBuzzerManager::loadLocked(bool& outDiskChanged, bool& outTransientError)
 {
+    outDiskChanged    = false;
+    outTransientError = false;
     mLoadScratch.reset();
     uint64_t hash = 0;
-    bool ok = loadFromPath(kPrimaryPath, mLoadScratch, hash);
+    const LoadPathStatus primaryStatus = loadFromPath(kPrimaryPath, mLoadScratch, hash);
+    LoadPathStatus backupStatus = LoadPathStatus::AbsentOrInvalid;
+    bool ok = (primaryStatus == LoadPathStatus::Loaded);
     if (!ok) {
         mLoadScratch.reset();
-        ok = loadFromPath(kBackupPath, mLoadScratch, hash);
+        backupStatus = loadFromPath(kBackupPath, mLoadScratch, hash);
+        ok = (backupStatus == LoadPathStatus::Loaded);
     }
 
     if (ok) {
@@ -86,6 +96,9 @@ bool CustomBuzzerManager::loadLocked(bool& outDiskChanged)
         mHasLoadedFile = true;
         mLastFileHash  = hash;
         LOG_INFO("Loaded custom buzzer profiles\n");
+    } else if (primaryStatus == LoadPathStatus::TransientError ||
+               backupStatus == LoadPathStatus::TransientError) {
+        outTransientError = true;
     } else {
         outDiskChanged = mHasLoadedFile;
         mStore.reset();
@@ -102,8 +115,9 @@ bool CustomBuzzerManager::load()
     }
 
     bool diskChanged = false;
-    const bool ok = loadLocked(diskChanged);
-    if (!ok) {
+    bool transientError = false;
+    const bool ok = loadLocked(diskChanged, transientError);
+    if (!ok && !transientError) {
         mHasSyncedFile  = false;
         mLastSyncedHash = 0;
     }
@@ -121,13 +135,16 @@ bool CustomBuzzerManager::loadAndReconcileLocalSettings(bool hasPersistedLocalSe
     }
 
     bool diskChanged = false;
-    const bool ok = loadLocked(diskChanged);
+    bool transientError = false;
+    const bool ok = loadLocked(diskChanged, transientError);
     if (!ok) {
-        mHasSyncedFile               = false;
-        mLastSyncedHash              = 0;
-        mHasFailedSync               = false;
-        mFailedSyncHash              = 0;
-        mOverrideMaskAfterFailedSync = 0;
+        if (!transientError) {
+            mHasSyncedFile               = false;
+            mLastSyncedHash              = 0;
+            mHasFailedSync               = false;
+            mFailedSyncHash              = 0;
+            mOverrideMaskAfterFailedSync = 0;
+        }
         mMutex.release();
         return false;
     }
@@ -191,13 +208,20 @@ bool CustomBuzzerManager::refreshAfterMsd()
     }
 
     bool diskChanged = false;
-    const bool ok = loadLocked(diskChanged);
+    bool transientError = false;
+    const bool ok = loadLocked(diskChanged, transientError);
     if (!ok) {
+        if (transientError) {
+            mMutex.release();
+            return true;
+        }
         mHasSyncedFile               = false;
         mLastSyncedHash              = 0;
         mHasFailedSync               = false;
         mFailedSyncHash              = 0;
         mOverrideMaskAfterFailedSync = 0;
+        mMutex.release();
+        return false;
     } else if (!diskChanged) {
         // chimelab.json was untouched over USB MSD: keep any user sound-toggle
         // state from local_settings.json rather than overwriting it.
@@ -258,8 +282,13 @@ CustomBuzzerSyncResult CustomBuzzerManager::reloadAndSyncLocalSettings(
         return CustomBuzzerSyncResult::PersistFailed;
     }
     bool diskChanged = false;
-    const bool ok = loadLocked(diskChanged);
+    bool transientError = false;
+    const bool ok = loadLocked(diskChanged, transientError);
     if (!ok) {
+        if (transientError) {
+            mMutex.release();
+            return CustomBuzzerSyncResult::PersistFailed;
+        }
         mHasSyncedFile               = false;
         mLastSyncedHash              = 0;
         mHasFailedSync               = false;

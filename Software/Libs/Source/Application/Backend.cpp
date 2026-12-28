@@ -3077,9 +3077,7 @@ void Backend::onFileWrite(const char *path, uint8_t pct)
         LOG_INFO("Settings updated\n");
     }
 
-    if (pct == 100 &&
-        (strcmp(realPath, Settings::CustomBuzzerManager::kPrimaryPath) == 0 ||
-         strcmp(realPath, Settings::CustomBuzzerManager::kBackupPath) == 0)) {
+    if (pct == 100 && Settings::isCustomBuzzerFullPath(realPath)) {
         onCustomBuzzerSaved();
     }
 

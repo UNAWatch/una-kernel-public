@@ -25,8 +25,8 @@ enum class CustomBuzzerSyncResult : uint8_t {
 class CustomBuzzerManager
 {
 public:
-    static constexpr const char* kPrimaryPath = "2:/Apps/SharedData/chimelab.json";
-    static constexpr const char* kBackupPath  = "2:/Apps/SharedData/chimelab.bak";
+    static constexpr const char* kPrimaryPath = kCustomBuzzerPrimaryPath;
+    static constexpr const char* kBackupPath  = kCustomBuzzerBackupPath;
 
     static CustomBuzzerManager& GetInstance()
     {
@@ -63,10 +63,16 @@ public:
                                 uint8_t&                 outCount);
 
 private:
+    enum class LoadPathStatus : uint8_t {
+        Loaded,
+        AbsentOrInvalid,
+        TransientError,
+    };
+
     CustomBuzzerManager();
 
-    bool loadFromPath(const char* path, CustomBuzzerStore& out, uint64_t& outHash);
-    bool loadLocked(bool& outDiskChanged);
+    LoadPathStatus loadFromPath(const char* path, CustomBuzzerStore& out, uint64_t& outHash);
+    bool loadLocked(bool& outDiskChanged, bool& outTransientError);
 
     OS::Mutex         mMutex;
     CustomBuzzerStore mStore {};

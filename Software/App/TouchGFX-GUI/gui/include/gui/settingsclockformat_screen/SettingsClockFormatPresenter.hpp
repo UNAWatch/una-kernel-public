@@ -29,6 +29,7 @@ public:
 
     virtual void onIdleTimeout() override { model->application().gotoHomeScreenNoTransition(); }
     virtual void onLocalSettings(const WatchSettingsLocal &sett) override;
+    virtual void onLocalSettingsRejected(const WatchSettingsLocal &sett) override;
 
     void saveFormat(WatchSettingsLocal::Clock::Format format);
     void saveDateOrder(WatchSettingsLocal::Clock::DateOrder order);
@@ -39,6 +40,9 @@ private:
     SettingsClockFormatPresenter();
 
     SettingsClockFormatView& view;
+    WatchSettingsLocal::Clock mLastClock {};
+
+    void applyClock(const WatchSettingsLocal::Clock &clock);
 };
 
 #endif // SETTINGSCLOCKFORMATPRESENTER_HPP
