@@ -514,6 +514,29 @@ std::vector<std::string> NotificationAppList::displayNames(const std::vector<App
         names.push_back(extra[i].empty() ? shown[i] : fit(bases[i], extra[i], kKeepEnd));
     }
 
+    // Where `part` starts to differ from the others, given as the length of
+    // the start it shares with them: the dot-separated part before the one
+    // holding the difference starts there.
+    auto partBefore = [](const std::string& part, size_t differs) {
+        const size_t dot = (differs > 0) ? part.rfind('.', differs - 1) : std::string::npos;
+        size_t from = (dot == std::string::npos) ? 0 : dot + 1;
+        if (from >= 2) {
+            const size_t prev = part.rfind('.', from - 2);
+            from = (prev == std::string::npos) ? 0 : prev + 1;
+        }
+        return from;
+    };
+    // The length of the start two IDs share, case ignored.
+    auto shared = [&](const std::string& a, const std::string& b) {
+        const std::string x = lowered(a);
+        const std::string y = lowered(b);
+        size_t d = 0;
+        while (d < x.size() && d < y.size() && x[d] == y[d]) {
+            ++d;
+        }
+        return d;
+    };
+
     // Names the shortening left the same (their bracketed parts end alike):
     // keep instead the bracketed part from the start of the dot-separated
     // part before the one where it first differs from the others.
@@ -522,30 +545,17 @@ std::vector<std::string> NotificationAppList::displayNames(const std::vector<App
         if (extra[i].empty()) {
             continue;
         }
-        const std::string mine = lowered(extra[i]);
         size_t differs = std::string::npos;
         for (size_t j = 0; j < apps.size(); ++j) {
             if (j == i || extra[j].empty() || lowered(names[j]) != lowered(names[i])) {
                 continue;
             }
-            const std::string other = lowered(extra[j]);
-            size_t d = 0;
-            while (d < mine.size() && d < other.size() && mine[d] == other[d]) {
-                ++d;
-            }
-            differs = std::min(differs, d);
+            differs = std::min(differs, shared(extra[i], extra[j]));
         }
         if (differs == std::string::npos) {
             continue;
         }
-        // Start of the part holding the difference, then of the one before.
-        const size_t dot = (differs > 0) ? extra[i].rfind('.', differs - 1) : std::string::npos;
-        size_t from = (dot == std::string::npos) ? 0 : dot + 1;
-        if (from >= 2) {
-            const size_t prev = extra[i].rfind('.', from - 2);
-            from = (prev == std::string::npos) ? 0 : prev + 1;
-        }
-        fitted[i] = fit(bases[i], extra[i], from);
+        fitted[i] = fit(bases[i], extra[i], partBefore(extra[i], differs));
     }
 
     // Last, every label against every other, those without brackets too: an
@@ -555,28 +565,54 @@ std::vector<std::string> NotificationAppList::displayNames(const std::vector<App
     // long one, where IDs that start alike differ.
     //
     // A replacement can itself match another label (an app the phone names
-    // "Acme (com.acme.one)"), so this repeats until no two are the same. Each
-    // round gives at least one more label its full ID, so it ends within
-    // apps.size() rounds; labels that already have theirs are not changed
-    // again, and two of those can only match if fit() cut both IDs alike.
-    std::vector<bool> fullId(apps.size(), false);
-    for (size_t round = 0; round < apps.size(); ++round) {
+    // "Acme (com.acme.one)"), so this repeats until no two are the same. Two
+    // full-ID labels still match when fit() cut both IDs alike (long IDs that
+    // end alike): those keep the ID from the part before the one where it
+    // differs from the IDs it matches, as above, then from the difference
+    // itself. Each label goes through these three steps at most once, and
+    // each round takes at least one a step further, so this ends within
+    // 3 * apps.size() rounds.
+    enum class Step : uint8_t { Name, FullId, PartBefore, Difference };
+    std::vector<Step> step(apps.size(), Step::Name);
+    for (size_t round = 0; round < 3 * apps.size(); ++round) {
+        std::vector<size_t> differs(apps.size(), std::string::npos);
         std::vector<bool> same(apps.size(), false);
-        bool any = false;
         for (size_t i = 0; i < apps.size(); ++i) {
             const std::string mine = lowered(fitted[i]);
             for (size_t j = i + 1; j < apps.size(); ++j) {
                 if (lowered(fitted[j]) == mine) {
                     same[i] = true;
                     same[j] = true;
+                    const size_t d = shared(apps[i].id, apps[j].id);
+                    differs[i] = std::min(differs[i], d);
+                    differs[j] = std::min(differs[j], d);
                 }
             }
         }
+        bool any = false;
         for (size_t i = 0; i < apps.size(); ++i) {
-            if (same[i] && !fullId[i]) {
-                fitted[i] = fit(bases[i], apps[i].id, kKeepEnd);
-                fullId[i] = true;
-                any = true;
+            if (!same[i]) {
+                continue;
+            }
+            const std::string& id = apps[i].id;
+            switch (step[i]) {
+                case Step::Name:
+                    fitted[i] = fit(bases[i], id, kKeepEnd);
+                    step[i] = Step::FullId;
+                    any = true;
+                    break;
+                case Step::FullId:
+                    fitted[i] = fit(bases[i], id, partBefore(id, differs[i]));
+                    step[i] = Step::PartBefore;
+                    any = true;
+                    break;
+                case Step::PartBefore:
+                    fitted[i] = fit(bases[i], id, differs[i]);
+                    step[i] = Step::Difference;
+                    any = true;
+                    break;
+                case Step::Difference:
+                    break;
             }
         }
         if (!any) {

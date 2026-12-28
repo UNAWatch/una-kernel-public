@@ -756,3 +756,56 @@ TEST(NotificationAppList, DisplayNamesCheckTheFullIdLabelsAgain)
     EXPECT_EQ(names[0], "Acme (com.acme.one)");
     EXPECT_EQ(names[1], "Acme (Two)");
 }
+
+namespace {
+
+// No two labels the same (case ignored), each within maxLen.
+void ExpectLabelsApart(const std::vector<std::string>& names, size_t maxLen)
+{
+    for (size_t i = 0; i < names.size(); ++i) {
+        EXPECT_LE(names[i].size(), maxLen) << names[i];
+        for (size_t j = i + 1; j < names.size(); ++j) {
+            std::string a = names[i], b = names[j];
+            for (char& c : a) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+            for (char& c : b) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+            EXPECT_NE(a, b) << names[i] << " / " << names[j];
+        }
+    }
+}
+
+} // namespace
+
+TEST(NotificationAppList, DisplayNamesTellApartFullIdLabelsCutAlike)
+{
+    // The first and third labels fall back to their full IDs, which are too
+    // long for the row and end alike: cut from the end they would read the
+    // same, so they keep the part of the ID where they differ.
+    const std::vector<NotificationAppList::App> apps = {
+        seenApp("com.first.abcdefghijklmnopqrstuvwxyz", "Acme", 1),
+        seenApp("com.second.abcdefghijklmnopqrstuvwxyz", "Acme", 2),
+        seenApp("com.third.abcdefghijklmnopqrstuvwxyz", "Acme (First)", 3),
+    };
+    const std::vector<std::string> names = NotificationAppList::displayNames(apps, 31);
+    ASSERT_EQ(names.size(), 3u);
+    ExpectLabelsApart(names, 31);
+    EXPECT_NE(names[0].find("first"), std::string::npos) << names[0];
+    EXPECT_NE(names[2].find("third"), std::string::npos) << names[2];
+}
+
+TEST(NotificationAppList, DisplayNamesTellApartLabelsMatchingCutLongIds)
+{
+    // Two more apps named as the labels the long IDs get: the full-ID
+    // fallback cuts both of those IDs alike, from the end.
+    std::vector<NotificationAppList::App> apps = {
+        seenApp("com.acme.foo.tracker.abcdefghijklmnopqrstuvwxyz", "", 1),
+        seenApp("com.acme.android.foo.tracker.abcdefghijklmnopqrstuvwxyz", "", 2),
+    };
+    const std::vector<std::string> first = NotificationAppList::displayNames(apps, 31);
+    ASSERT_EQ(first.size(), 2u);
+    apps.push_back(seenApp("com.other.one", first[0], 3));
+    apps.push_back(seenApp("com.other.two", first[1], 4));
+
+    const std::vector<std::string> names = NotificationAppList::displayNames(apps, 31);
+    ASSERT_EQ(names.size(), 4u);
+    ExpectLabelsApart(names, 31);
+}
