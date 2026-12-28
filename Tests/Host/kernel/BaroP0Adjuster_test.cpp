@@ -16,6 +16,7 @@
 #include "SensorLayer/Sensors/Barometer/BaroP0Adjuster.hpp"
 
 using Sensor::BaroP0Adjuster;
+using Sensor::isKnownReferenceAltitude;
 
 namespace {
 
@@ -35,6 +36,34 @@ bool feed(BaroP0Adjuster& a, float pressureMbar, uint32_t n, uint32_t& t,
 }
 
 } // namespace
+
+TEST(BaroReferenceAltitude, AcceptsSignedElevations)
+{
+    EXPECT_TRUE(isKnownReferenceAltitude(-430.0f));
+    EXPECT_TRUE(isKnownReferenceAltitude(-5.0f));
+    EXPECT_TRUE(isKnownReferenceAltitude(100.0f));
+}
+
+TEST(BaroReferenceAltitude, RejectsZeroAndNearZero)
+{
+    constexpr float threshold = 0.000001f;
+    const float below = std::nextafter(threshold, 0.0f);
+
+    EXPECT_FALSE(isKnownReferenceAltitude(0.0f));
+    EXPECT_FALSE(isKnownReferenceAltitude(-0.0f));
+    EXPECT_FALSE(isKnownReferenceAltitude(below));
+    EXPECT_FALSE(isKnownReferenceAltitude(-below));
+    EXPECT_TRUE(isKnownReferenceAltitude(threshold));
+    EXPECT_TRUE(isKnownReferenceAltitude(-threshold));
+}
+
+TEST(BaroReferenceAltitude, RejectsNonFiniteElevations)
+{
+    const float inf = std::numeric_limits<float>::infinity();
+    EXPECT_FALSE(isKnownReferenceAltitude(std::numeric_limits<float>::quiet_NaN()));
+    EXPECT_FALSE(isKnownReferenceAltitude(inf));
+    EXPECT_FALSE(isKnownReferenceAltitude(-inf));
+}
 
 TEST(BaroP0Adjuster, IsIdleUntilStarted)
 {
@@ -178,6 +207,20 @@ TEST(BaroP0Adjuster, AnAltitudeRaisesTheReferenceAboveThePressure)
     // 900 mbar at 1000 m is about 1014.7 mbar at sea level.
     EXPECT_GT(a.getP0(), 90000.0f);
     EXPECT_NEAR(a.getP0(), 101468.0f, 100.0f);
+}
+
+TEST(BaroP0Adjuster, AReferenceBelowSeaLevelLowersTheReferenceBelowThePressure)
+{
+    BaroP0Adjuster a;
+    uint32_t t = 0;
+    constexpr float altitude = -100.0f;
+
+    ASSERT_TRUE(isKnownReferenceAltitude(altitude));
+    ASSERT_TRUE(a.start(altitude, t));
+    ASSERT_TRUE(feed(a, 1025.0f, BaroP0Adjuster::skSamples, t));
+    EXPECT_FALSE(a.isActive());
+    EXPECT_LT(a.getP0(), 102500.0f);
+    EXPECT_NEAR(a.getP0(), 101293.0f, 10.0f);
 }
 
 // A reference worked out for an altitude nobody can be at would be wrong for

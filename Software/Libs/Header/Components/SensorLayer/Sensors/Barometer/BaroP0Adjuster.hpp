@@ -17,9 +17,17 @@
 #define SENSOR_BARO_P0_ADJUSTER_HPP
 
 #include <cstdint>
+#include <cmath>
 
 namespace Sensor
 {
+    /// Whether the phone supplied a finite, known reference altitude.
+    /// The BLE command uses near-zero altitude to indicate an unknown value.
+    inline bool isKnownReferenceAltitude(float altitude)
+    {
+        return std::isfinite(altitude) && std::fabs(altitude) >= 0.000001f;
+    }
+
     class BaroP0Adjuster
     {
     public:
