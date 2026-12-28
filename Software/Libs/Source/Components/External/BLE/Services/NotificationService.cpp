@@ -473,6 +473,17 @@ bool NotificationService::notifHandler(const NotifInfo &notif)
     NotificationText::simplify(notification->positiveAction);
     NotificationText::simplify(notification->negativeAction);
 
+    // An Android message with no text is a group summary (hasNoText()), not
+    // a message: skipped, so it does not replace the real one on screen.
+    // Calls are of other categories and keep their empty message.
+    if (notif.platform == PhoneNotification::Platform::ANDROID &&
+            notif.category == CANS::CategoryID::CATEGORY_ID_MESSAGE &&
+            notification->hasNoText()) {
+        LOG_INFO("[UID: %u] Skip Android message with no text (group summary)\n",
+                notif.uid);
+        return true;
+    }
+
     // Execute callback
     mObserver.notify(&NotificationService::Callback::onNotificationAdd,
             notification, isNewNotification);

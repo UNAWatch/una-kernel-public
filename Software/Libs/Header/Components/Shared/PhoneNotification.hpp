@@ -124,6 +124,24 @@ public:
     }
 
     /**
+     * @brief Whether the notification has no text under its title.
+     * @return 'true' if the subtitle and the message are both empty or hold
+     *         only spaces and line breaks.
+     *
+     * Android posts a group summary next to the notifications it bundles,
+     * Google Messages one whenever more than one conversation is waiting.
+     * It has no text of its own, the phone does not mark it as a summary,
+     * and shown it is an empty popup that hides the real one just before it.
+     */
+    bool hasNoText() const
+    {
+        auto blank = [](const std::string &s) {
+            return s.find_first_not_of(" \t\r\n") == std::string::npos;
+        };
+        return blank(subTitle) && blank(msg);
+    }
+
+    /**
      * @brief Inequality operator to compare two notifications.
      * @param other The other PhoneNotification object to compare.
      * @return 'true' if the notifications are not equal, 'false' otherwise.
