@@ -23,6 +23,11 @@ void SettingsDevicePresenter::saveDeveloperMode(bool on)
     model->saveLocalSettings(sett);
 }
 
+void SettingsDevicePresenter::onLocalSettings(const WatchSettingsLocal &sett)
+{
+    view.setDeveloperMode(sett.developerMode);
+}
+
 void SettingsDevicePresenter::deactivate()
 {
 

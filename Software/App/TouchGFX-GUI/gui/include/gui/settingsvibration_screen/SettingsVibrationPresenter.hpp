@@ -28,6 +28,7 @@ public:
     virtual ~SettingsVibrationPresenter() {}
 
     virtual void onIdleTimeout() override { model->application().gotoHomeScreenNoTransition(); }
+    virtual void onLocalSettings(const WatchSettingsLocal &sett) override;
 
     void saveButtons(bool state);
     void saveMsgCalls(bool state);

@@ -30,6 +30,7 @@ public:
     void saveDeveloperMode(bool on);
 
     virtual void onIdleTimeout() override { model->application().gotoHomeScreenNoTransition(); }
+    virtual void onLocalSettings(const WatchSettingsLocal &sett) override;
 
 private:
     SettingsDevicePresenter();

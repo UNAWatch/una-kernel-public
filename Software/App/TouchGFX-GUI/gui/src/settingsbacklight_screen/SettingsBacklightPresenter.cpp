@@ -34,3 +34,10 @@ void SettingsBacklightPresenter::saveGesture(bool on)
     sett.backlight.gesture = on;
     model->saveLocalSettings(sett);
 }
+
+void SettingsBacklightPresenter::onLocalSettings(const WatchSettingsLocal &sett)
+{
+    view.setGesture(sett.backlight.gesture);
+    view.setTimeout(sett.backlight.timeoutS);
+    view.setSchedule(sett.sleep.schedule);
+}

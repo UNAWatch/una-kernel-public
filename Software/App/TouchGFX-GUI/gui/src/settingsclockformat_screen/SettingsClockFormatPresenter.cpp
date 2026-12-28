@@ -55,3 +55,18 @@ void SettingsClockFormatPresenter::saveTimeZone(int16_t zone)
     sett.clock.timeZone = zone;
     model->saveLocalSettings(sett);
 }
+
+void SettingsClockFormatPresenter::onLocalSettings(const WatchSettingsLocal &sett)
+{
+    switch (model->getClockPicker()) {
+        case Model::ClockPicker::TIME_ZONE:
+            view.configureTimeZone(sett.clock.timeZone);
+            break;
+        case Model::ClockPicker::DATE_ORDER:
+            view.setSelection(static_cast<int16_t>(sett.clock.dateOrder));
+            break;
+        case Model::ClockPicker::TIME_FORMAT:
+            view.setSelection(static_cast<int16_t>(sett.clock.format));
+            break;
+    }
+}

@@ -26,3 +26,8 @@ void SettingsBacklightTimeoutPresenter::saveTimeout(uint8_t seconds)
     sett.backlight.timeoutS = seconds;
     model->saveLocalSettings(sett);
 }
+
+void SettingsBacklightTimeoutPresenter::onLocalSettings(const WatchSettingsLocal &sett)
+{
+    view.setTimeout(sett.backlight.timeoutS);
+}

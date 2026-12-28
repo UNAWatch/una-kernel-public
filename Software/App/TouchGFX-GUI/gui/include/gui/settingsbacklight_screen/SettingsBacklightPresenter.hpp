@@ -28,6 +28,7 @@ public:
     virtual ~SettingsBacklightPresenter() {}
 
     virtual void onIdleTimeout() override { model->application().gotoHomeScreenNoTransition(); }
+    virtual void onLocalSettings(const WatchSettingsLocal &sett) override;
 
     /// Turn lift-to-wake on or off.
     void saveGesture(bool on);

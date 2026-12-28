@@ -28,6 +28,7 @@ public:
     virtual ~SettingsBacklightTimeoutPresenter() {}
 
     virtual void onIdleTimeout() override { model->application().gotoHomeScreenNoTransition(); }
+    virtual void onLocalSettings(const WatchSettingsLocal &sett) override;
 
     void saveTimeout(uint8_t seconds);
 

@@ -51,3 +51,11 @@ void SettingsVibrationPresenter::saveLevel(uint8_t level)
     model->saveLocalSettings(sett);
     model->playNotificationVibration(level);
 }
+
+void SettingsVibrationPresenter::onLocalSettings(const WatchSettingsLocal &sett)
+{
+    view.setButtons(sett.vibro.buttons);
+    view.setMsgCalls(sett.vibro.msgCalls);
+    view.setAlerts(sett.vibro.alerts);
+    view.setLevel(sett.vibro.level);
+}

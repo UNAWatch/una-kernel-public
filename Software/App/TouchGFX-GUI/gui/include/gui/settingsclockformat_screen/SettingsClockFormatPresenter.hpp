@@ -28,6 +28,7 @@ public:
     virtual ~SettingsClockFormatPresenter() {}
 
     virtual void onIdleTimeout() override { model->application().gotoHomeScreenNoTransition(); }
+    virtual void onLocalSettings(const WatchSettingsLocal &sett) override;
 
     void saveFormat(WatchSettingsLocal::Clock::Format format);
     void saveDateOrder(WatchSettingsLocal::Clock::DateOrder order);

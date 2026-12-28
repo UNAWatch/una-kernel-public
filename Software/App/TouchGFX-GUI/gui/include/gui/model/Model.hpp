@@ -438,7 +438,9 @@ protected:
         WatchSettings common {};
         WatchSettingsLocal local {};
         uint32_t           localSoundSyncGen = 0;
-        uint8_t            inFlightSoundChangedMask = 0;
+        uint32_t           buttonsEditSeq = 0;
+        uint32_t           msgCallsEditSeq = 0;
+        uint32_t           alertsEditSeq = 0;
         uint32_t           localSaveSeq = 0;
     } mSettings {};
 

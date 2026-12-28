@@ -27,3 +27,8 @@ void SettingsSatellitesPresenter::saveGpsPowerMode(WatchSettingsLocal::GpsPowerM
     sett.gpsPowerMode = mode;
     model->saveLocalSettings(sett);
 }
+
+void SettingsSatellitesPresenter::onLocalSettings(const WatchSettingsLocal &sett)
+{
+    view.setGpsPowerMode(sett.gpsPowerMode);
+}

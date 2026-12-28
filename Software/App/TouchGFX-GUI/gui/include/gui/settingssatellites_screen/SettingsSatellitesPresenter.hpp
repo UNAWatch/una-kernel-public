@@ -28,6 +28,7 @@ public:
     virtual ~SettingsSatellitesPresenter() {}
 
     virtual void onIdleTimeout() override { model->application().gotoHomeScreenNoTransition(); }
+    virtual void onLocalSettings(const WatchSettingsLocal &sett) override;
 
     void saveGpsPowerMode(WatchSettingsLocal::GpsPowerMode mode);
 

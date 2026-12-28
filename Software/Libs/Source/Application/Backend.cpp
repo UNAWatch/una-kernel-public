@@ -2096,7 +2096,9 @@ void Backend::guiHandler(const G2BEvent::MsdClose &evt)
             handleCustomBuzzerReload();
         }
     }
-    sendLocalSettingsToGui(Settings::LocalManager::GetInstance().getSettings());
+    if (!sendLocalSettingsToGui(Settings::LocalManager::GetInstance().getSettings())) {
+        mCustomBuzzerGuiSyncPending = true;
+    }
     sendEventToGui(B2GEvent::MsdState{false});
 
     // The settings were reloaded before this was posted, and the file may have
@@ -3073,6 +3075,12 @@ void Backend::onFileWrite(const char *path, uint8_t pct)
         applyActivityHrThreshold();   // HR zones may have changed
         sendEventToGui(B2GEvent::Settings{sm.getSettings()});
         LOG_INFO("Settings updated\n");
+    }
+
+    if (pct == 100 &&
+        (strcmp(realPath, Settings::CustomBuzzerManager::kPrimaryPath) == 0 ||
+         strcmp(realPath, Settings::CustomBuzzerManager::kBackupPath) == 0)) {
+        onCustomBuzzerSaved();
     }
 
     if (isBleFirmwareFile(realPath) || isBleAppFile(realPath)) {
