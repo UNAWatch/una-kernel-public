@@ -48,6 +48,9 @@ public:
     /// Reload custom buzzer profiles and sync enabled flags into local_settings.json.
     CustomBuzzerSyncResult reloadAndSyncLocalSettings(WatchSettingsLocal& outSettings, bool& outChanged);
 
+    /// True if an earlier sync attempt failed to persist and needs a Backend retry.
+    bool hasPendingSyncRetry();
+
     /// Update in-memory enabled states when the user toggles Settings > Sounds.
     void applyLocalSoundEdit(uint8_t soundChangedMask,
                              bool    soundButtons,
@@ -70,6 +73,8 @@ private:
     CustomBuzzerStore mLoadScratch {};
     bool              mHasLoadedFile = false;
     uint64_t          mLastFileHash  = 0;
+    bool              mHasSyncedFile = false;
+    uint64_t          mLastSyncedHash = 0;
     bool              mHasFailedSync = false;
     uint64_t          mFailedSyncHash = 0;
     uint8_t           mOverrideMaskAfterFailedSync = 0;

@@ -179,6 +179,9 @@ void Backend::thread()
 
     WatchSettingsLocal settingsLocal = Settings::LocalManager::GetInstance().getSettings();
     sendLocalSettingsToGui(settingsLocal);
+    if (Settings::CustomBuzzerManager::GetInstance().hasPendingSyncRetry()) {
+        mCustomBuzzerReloadPending.store(true);
+    }
     applyTimeZone(settingsLocal.clock.timeZone);
 
     WatchSettingsDebug settingsDebug = Settings::DebugManager::GetInstance().getSettings();

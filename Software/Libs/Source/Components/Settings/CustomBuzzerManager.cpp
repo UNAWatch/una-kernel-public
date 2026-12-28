@@ -103,6 +103,10 @@ bool CustomBuzzerManager::load()
 
     bool diskChanged = false;
     const bool ok = loadLocked(diskChanged);
+    if (!ok) {
+        mHasSyncedFile  = false;
+        mLastSyncedHash = 0;
+    }
     mMutex.release();
     return ok;
 }
@@ -118,13 +122,63 @@ bool CustomBuzzerManager::loadAndReconcileLocalSettings(bool hasPersistedLocalSe
 
     bool diskChanged = false;
     const bool ok = loadLocked(diskChanged);
-    if (ok && hasPersistedLocalSettings) {
+    if (!ok) {
+        mHasSyncedFile               = false;
+        mLastSyncedHash              = 0;
+        mHasFailedSync               = false;
+        mFailedSyncHash              = 0;
+        mOverrideMaskAfterFailedSync = 0;
+        mMutex.release();
+        return false;
+    }
+    if (hasPersistedLocalSettings) {
         reconcileCustomBuzzerWithLocalSound(mStore, local.sound.buttons,
                                             local.sound.msgCalls, local.sound.alerts,
                                             local.soundOverrideMask);
+        mHasSyncedFile  = true;
+        mLastSyncedHash = mLastFileHash;
+        mMutex.release();
+        return true;
     }
+    const CustomBuzzerEnabledFlags snapshot = extractCustomBuzzerEnabledFlags(mStore);
+    const uint64_t loadedHash = mLastFileHash;
     mMutex.release();
-    return ok;
+
+    const bool saved = slm.updateSettings([&](WatchSettingsLocal& sett) {
+        syncCustomBuzzerToLocalSound(snapshot, sett.sound.buttons,
+                                     sett.sound.msgCalls, sett.sound.alerts, 0u);
+        sett.soundOverrideMask = 0;
+    });
+    if (!saved) {
+        if (mMutex.lock()) {
+            mHasSyncedFile               = false;
+            mLastSyncedHash              = 0;
+            mHasFailedSync               = true;
+            mFailedSyncHash              = loadedHash;
+            mOverrideMaskAfterFailedSync = 0;
+            mMutex.release();
+        }
+        LOG_ERROR("Failed to persist initial synced local_settings.json sound flags\n");
+        return false;
+    }
+    if (mMutex.lock()) {
+        if (mHasLoadedFile && mLastFileHash == loadedHash) {
+            mHasSyncedFile  = true;
+            mLastSyncedHash = loadedHash;
+        }
+        mMutex.release();
+    }
+    return true;
+}
+
+bool CustomBuzzerManager::hasPendingSyncRetry()
+{
+    if (!mMutex.lock()) {
+        return false;
+    }
+    const bool pending = mHasFailedSync;
+    mMutex.release();
+    return pending;
 }
 
 bool CustomBuzzerManager::refreshAfterMsd()
@@ -138,7 +192,13 @@ bool CustomBuzzerManager::refreshAfterMsd()
 
     bool diskChanged = false;
     const bool ok = loadLocked(diskChanged);
-    if (ok && !diskChanged) {
+    if (!ok) {
+        mHasSyncedFile               = false;
+        mLastSyncedHash              = 0;
+        mHasFailedSync               = false;
+        mFailedSyncHash              = 0;
+        mOverrideMaskAfterFailedSync = 0;
+    } else if (!diskChanged) {
         // chimelab.json was untouched over USB MSD: keep any user sound-toggle
         // state from local_settings.json rather than overwriting it.
         reconcileCustomBuzzerWithLocalSound(mStore, local.sound.buttons,
@@ -200,6 +260,8 @@ CustomBuzzerSyncResult CustomBuzzerManager::reloadAndSyncLocalSettings(
     bool diskChanged = false;
     const bool ok = loadLocked(diskChanged);
     if (!ok) {
+        mHasSyncedFile               = false;
+        mLastSyncedHash              = 0;
         mHasFailedSync               = false;
         mFailedSyncHash              = 0;
         mOverrideMaskAfterFailedSync = 0;
@@ -208,6 +270,18 @@ CustomBuzzerSyncResult CustomBuzzerManager::reloadAndSyncLocalSettings(
     }
 
     loadedHash = mLastFileHash;
+    if (mHasSyncedFile && loadedHash == mLastSyncedHash && !mHasFailedSync) {
+        // Duplicate reload notification for already-synced content: keep any
+        // accepted sound overrides instead of re-applying the profile file.
+        reconcileCustomBuzzerWithLocalSound(mStore, currentLocal.sound.buttons,
+                                            currentLocal.sound.msgCalls,
+                                            currentLocal.sound.alerts,
+                                            currentLocal.soundOverrideMask);
+        mMutex.release();
+        outSettings = currentLocal;
+        outChanged  = false;
+        return CustomBuzzerSyncResult::Persisted;
+    }
     if (mHasFailedSync && loadedHash == mFailedSyncHash) {
         preservedMask = static_cast<uint8_t>(mOverrideMaskAfterFailedSync & 0x07u);
         if (preservedMask != 0) {
@@ -246,6 +320,8 @@ CustomBuzzerSyncResult CustomBuzzerManager::reloadAndSyncLocalSettings(
 
     if (!saved) {
         if (mMutex.lock()) {
+            mHasSyncedFile  = false;
+            mLastSyncedHash = 0;
             if (!mHasFailedSync || mFailedSyncHash != loadedHash) {
                 mHasFailedSync               = true;
                 mFailedSyncHash              = loadedHash;
@@ -258,6 +334,10 @@ CustomBuzzerSyncResult CustomBuzzerManager::reloadAndSyncLocalSettings(
     }
 
     if (mMutex.lock()) {
+        if (mHasLoadedFile && mLastFileHash == loadedHash) {
+            mHasSyncedFile  = true;
+            mLastSyncedHash = loadedHash;
+        }
         if (mHasFailedSync && mFailedSyncHash == loadedHash) {
             mHasFailedSync               = false;
             mFailedSyncHash              = 0;

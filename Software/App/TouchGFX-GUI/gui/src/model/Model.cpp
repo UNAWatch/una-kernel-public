@@ -887,7 +887,7 @@ const WatchSettingsLocal& Model::getLocalSettings()
 
 void Model::saveLocalSettings(const WatchSettingsLocal &sett)
 {
-    uint8_t soundChangedMask = mSettings.pendingSoundChangedMask;
+    uint8_t soundChangedMask = 0;
     if (sett.sound.buttons != mSettings.local.sound.buttons) {
         soundChangedMask |= G2BEvent::SettingsLocal::kSoundButtons;
     }
@@ -897,20 +897,19 @@ void Model::saveLocalSettings(const WatchSettingsLocal &sett)
     if (sett.sound.alerts != mSettings.local.sound.alerts) {
         soundChangedMask |= G2BEvent::SettingsLocal::kSoundAlerts;
     }
-    mSettings.local = sett;
     uint32_t nextSeq = mSettings.localSaveSeq + 1;
     if (nextSeq == 0) {
         nextSeq = 1;
     }
     if (mBackend.sendEventToBackend(G2BEvent::SettingsLocal {
-            mSettings.local, mSettings.localSoundSyncGen, soundChangedMask, nextSeq
+            sett, mSettings.localSoundSyncGen, soundChangedMask, nextSeq
         })) {
+        mSettings.local = sett;
         mSettings.localSaveSeq = nextSeq;
-        mSettings.pendingSoundChangedMask = 0;
-        mSettings.hasUnsentLocalSave = false;
-    } else {
-        mSettings.pendingSoundChangedMask = soundChangedMask;
-        mSettings.hasUnsentLocalSave = true;
+        mSettings.inFlightSoundChangedMask |= soundChangedMask;
+    } else if (modelListener != nullptr) {
+        // Restore the backend-consistent values immediately when enqueue fails.
+        modelListener->onLocalSettings(mSettings.local);
     }
 }
 
@@ -1696,30 +1695,32 @@ void Model::onDataEvent(const B2GEvent::Settings &evt)
 void Model::onDataEvent(const B2GEvent::SettingsLocal &evt)
 {
     LOG_DEBUG("SettingsLocal\n");
-    if (evt.rollbackSaveSeq != 0 &&
-        (evt.rollbackSaveSeq != mSettings.localSaveSeq || mSettings.hasUnsentLocalSave)) {
+    if (evt.rollbackSaveSeq != 0 && evt.rollbackSaveSeq != mSettings.localSaveSeq) {
         return;
     }
     WatchSettingsLocal incoming = evt.settings;
     const bool snapshotPredatesLocalSave =
         (evt.rollbackSaveSeq == 0) && (evt.lastSaveSeq != mSettings.localSaveSeq);
-    if (evt.soundSyncGen != mSettings.localSoundSyncGen || mUsb.msdOpen) {
-        mSettings.pendingSoundChangedMask = 0;
-        if (mUsb.msdOpen) {
-            mSettings.hasUnsentLocalSave = false;
+    if (mUsb.msdOpen) {
+        mSettings.inFlightSoundChangedMask = 0;
+    } else if (evt.soundSyncGen != mSettings.localSoundSyncGen) {
+        if (snapshotPredatesLocalSave) {
+            if (mSettings.inFlightSoundChangedMask & G2BEvent::SettingsLocal::kSoundButtons) {
+                incoming.sound.buttons = mSettings.local.sound.buttons;
+            }
+            if (mSettings.inFlightSoundChangedMask & G2BEvent::SettingsLocal::kSoundMsgCalls) {
+                incoming.sound.msgCalls = mSettings.local.sound.msgCalls;
+            }
+            if (mSettings.inFlightSoundChangedMask & G2BEvent::SettingsLocal::kSoundAlerts) {
+                incoming.sound.alerts = mSettings.local.sound.alerts;
+            }
+        } else {
+            mSettings.inFlightSoundChangedMask = 0;
         }
     } else if (snapshotPredatesLocalSave) {
         incoming.sound = mSettings.local.sound;
-    } else if (mSettings.pendingSoundChangedMask != 0) {
-        if (mSettings.pendingSoundChangedMask & G2BEvent::SettingsLocal::kSoundButtons) {
-            incoming.sound.buttons = mSettings.local.sound.buttons;
-        }
-        if (mSettings.pendingSoundChangedMask & G2BEvent::SettingsLocal::kSoundMsgCalls) {
-            incoming.sound.msgCalls = mSettings.local.sound.msgCalls;
-        }
-        if (mSettings.pendingSoundChangedMask & G2BEvent::SettingsLocal::kSoundAlerts) {
-            incoming.sound.alerts = mSettings.local.sound.alerts;
-        }
+    } else {
+        mSettings.inFlightSoundChangedMask = 0;
     }
     mSettings.localSoundSyncGen = evt.soundSyncGen;
     if (mSettings.local != incoming) {
