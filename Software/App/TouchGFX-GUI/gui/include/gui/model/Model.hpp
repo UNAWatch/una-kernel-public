@@ -440,6 +440,7 @@ protected:
         uint32_t           localSoundSyncGen = 0;
         uint8_t            pendingSoundChangedMask = 0;
         uint32_t           localSaveSeq = 0;
+        bool               hasUnsentLocalSave = false;
     } mSettings {};
 
     struct {

@@ -516,6 +516,7 @@ struct SettingsLocal {
     WatchSettingsLocal settings;
     uint32_t soundSyncGen = 0;
     uint32_t rollbackSaveSeq = 0;
+    uint32_t lastSaveSeq = 0;
 };
 
 // Request to get the list of apps

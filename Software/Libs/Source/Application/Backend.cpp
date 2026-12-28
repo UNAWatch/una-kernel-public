@@ -689,7 +689,9 @@ void Backend::guiHandler(const G2BEvent::BacklightCtrl &evt)
 
 bool Backend::sendLocalSettingsToGui(const WatchSettingsLocal &settings, uint32_t rollbackSaveSeq)
 {
-    return sendEventToGui(B2GEvent::SettingsLocal { settings, mSoundSyncGen.load(), rollbackSaveSeq });
+    return sendEventToGui(B2GEvent::SettingsLocal {
+        settings, mSoundSyncGen.load(), rollbackSaveSeq, mLastLocalSaveSeq.load()
+    });
 }
 
 void Backend::flushPendingCustomBuzzerGuiSync()
@@ -794,11 +796,12 @@ bool Backend::playTrackedChunked(const Interface::IBuzzer::Note* notes,
                                  BuzzerSessionGroup&             outSessions)
 {
     outSessions.clear();
+    const uint32_t melodyStopGen = Buzzer::GetInstance().stopGeneration();
     const bool ok = Settings::playCustomBuzzerInChunks(
         notes, count,
         [&](const Interface::IBuzzer::Note* chunk, uint8_t chunkLen) -> bool {
             uint32_t session = 0;
-            if (!Buzzer::GetInstance().playTracked(chunk, chunkLen, session)) {
+            if (!Buzzer::GetInstance().playTrackedIfStopGen(chunk, chunkLen, melodyStopGen, session)) {
                 return false;
             }
             if (outSessions.count < Settings::kMaxCustomChunks) {
@@ -1170,42 +1173,36 @@ void Backend::guiHandler(const G2BEvent::SettingsLocal &evt)
                   G2BEvent::SettingsLocal::kSoundAlerts == Settings::kCustomBuzzerSoundAlerts,
                   "SettingsLocal sound mask bits must match CustomBuzzerConfig");
 
+    if (evt.saveSeq != 0) {
+        mLastLocalSaveSeq.store(evt.saveSeq);
+    }
+
     WatchSettingsLocal persisted{};
     const uint8_t effectiveSoundMask = static_cast<uint8_t>(evt.soundChangedMask & 0x07u);
-    uint8_t appliedSoundMask = effectiveSoundMask;
     const bool soundStale = mCustomBuzzerGuiSyncPending || (evt.soundSyncGen != mSoundSyncGen.load());
+    bool soundDiverged = false;
     const bool saved = slm.updateSettings([&](WatchSettingsLocal& latest) {
         WatchSettingsLocal merged = SleepMode::mergeFromGui(latest, evt.settings);
-        appliedSoundMask = effectiveSoundMask;
-        if (soundStale) {
-            merged.sound = latest.sound;
-            if (evt.soundChangedMask & G2BEvent::SettingsLocal::kSoundButtons) {
-                merged.sound.buttons = evt.settings.sound.buttons;
-            }
-            if (evt.soundChangedMask & G2BEvent::SettingsLocal::kSoundMsgCalls) {
-                merged.sound.msgCalls = evt.settings.sound.msgCalls;
-            }
-            if (evt.soundChangedMask & G2BEvent::SettingsLocal::kSoundAlerts) {
-                merged.sound.alerts = evt.settings.sound.alerts;
-            }
-        } else {
-            if (merged.sound.buttons != latest.sound.buttons) {
-                appliedSoundMask |= G2BEvent::SettingsLocal::kSoundButtons;
-            }
-            if (merged.sound.msgCalls != latest.sound.msgCalls) {
-                appliedSoundMask |= G2BEvent::SettingsLocal::kSoundMsgCalls;
-            }
-            if (merged.sound.alerts != latest.sound.alerts) {
-                appliedSoundMask |= G2BEvent::SettingsLocal::kSoundAlerts;
-            }
+        merged.sound = latest.sound;
+        if (effectiveSoundMask & G2BEvent::SettingsLocal::kSoundButtons) {
+            merged.sound.buttons = evt.settings.sound.buttons;
         }
-        merged.soundOverrideMask = static_cast<uint8_t>((latest.soundOverrideMask | appliedSoundMask) & 0x07u);
+        if (effectiveSoundMask & G2BEvent::SettingsLocal::kSoundMsgCalls) {
+            merged.sound.msgCalls = evt.settings.sound.msgCalls;
+        }
+        if (effectiveSoundMask & G2BEvent::SettingsLocal::kSoundAlerts) {
+            merged.sound.alerts = evt.settings.sound.alerts;
+        }
+        soundDiverged = (merged.sound.buttons != evt.settings.sound.buttons) ||
+                        (merged.sound.msgCalls != evt.settings.sound.msgCalls) ||
+                        (merged.sound.alerts != evt.settings.sound.alerts);
+        merged.soundOverrideMask = static_cast<uint8_t>((latest.soundOverrideMask | effectiveSoundMask) & 0x07u);
         latest    = merged;
         persisted = merged;
     });
-    if (saved && appliedSoundMask != 0) {
+    if (saved && effectiveSoundMask != 0) {
         Settings::CustomBuzzerManager::GetInstance().applyLocalSoundEdit(
-            appliedSoundMask, persisted.sound.buttons,
+            effectiveSoundMask, persisted.sound.buttons,
             persisted.sound.msgCalls, persisted.sound.alerts);
     }
     if (!saved) {
@@ -1215,7 +1212,7 @@ void Backend::guiHandler(const G2BEvent::SettingsLocal &evt)
             }
             mCustomBuzzerGuiSyncPending = true;
         }
-    } else if (soundStale) {
+    } else if (soundStale || soundDiverged) {
         mPendingRollbackSaveSeq     = 0;
         mCustomBuzzerGuiSyncPending = !sendLocalSettingsToGui(persisted);
     }
@@ -2713,7 +2710,7 @@ void Backend::reloadSettingsAfterMsd()
 
     const uint32_t soundSyncGen = mSoundSyncGen.load();
     WatchSettingsLocal settingsLocal = slm.getSettings();
-    sendEventToGui(B2GEvent::SettingsLocal{settingsLocal, soundSyncGen});
+    sendEventToGui(B2GEvent::SettingsLocal{settingsLocal, soundSyncGen, 0, mLastLocalSaveSeq.load()});
 }
 
 void Backend::onSystemErrorDisplay(SystemError code)

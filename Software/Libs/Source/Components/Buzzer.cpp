@@ -141,12 +141,32 @@ bool Buzzer::play(const Note melody[], uint8_t len)
 
 bool Buzzer::playTracked(const Note melody[], uint8_t len, uint32_t& outSession)
 {
+    return playTrackedInternal(melody, len, false, 0, outSession);
+}
+
+bool Buzzer::playTrackedIfStopGen(const Note melody[],
+                                  uint8_t    len,
+                                  uint32_t   expectedStopGen,
+                                  uint32_t&  outSession)
+{
+    return playTrackedInternal(melody, len, true, expectedStopGen, outSession);
+}
+
+bool Buzzer::playTrackedInternal(const Note melody[],
+                                 uint8_t    len,
+                                 bool       useExpectedStopGen,
+                                 uint32_t   expectedStopGen,
+                                 uint32_t&  outSession)
+{
     outSession = 0;
     if (!mIsEnabled.load()) {
         return false;
     }
 
     if (len == 0) {
+        if (useExpectedStopGen) {
+            return false;
+        }
         // Empty melody stops playback
         stop();
         return true;
@@ -164,13 +184,18 @@ bool Buzzer::playTracked(const Note melody[], uint8_t len, uint32_t& outSession)
         return false;
     }
 
+    const uint32_t startStopGen = useExpectedStopGen ? expectedStopGen : mStopGen.load();
+    if (mStopGen.load() != startStopGen) {
+        mMutex.release();
+        return false;
+    }
+
     // Serialize all mQueue mutations under mMutex so concurrent playTracked(),
     // isSessionActive(), and stopIfSession() calls cannot interleave notes or
     // steal a slot during queue rotation. Counted in polls rather than timed
     // via OS::GetTimeMs(), which does not wrap at 2^32 (1024 Hz tick).
     static constexpr uint8_t  skMaxEnqueuePolls = 10;
     static constexpr uint32_t skEnqueuePollMs   = 10;
-    const uint32_t startStopGen = mStopGen;
     for (uint8_t poll = 0; mQueue.available() < len; ++poll) {
         if (!mIsOn.load() || poll >= skMaxEnqueuePolls) {
             mMutex.release();
@@ -182,7 +207,7 @@ bool Buzzer::playTracked(const Note melody[], uint8_t len, uint32_t& outSession)
         if (!mMutex.lock()) {
             return false;
         }
-        if (!mIsEnabled.load() || mStopGen != startStopGen) {
+        if (!mIsEnabled.load() || mStopGen.load() != startStopGen) {
             mMutex.release();
             return false;
         }
@@ -272,10 +297,10 @@ void Buzzer::stopIfSession(uint32_t session)
             mTimer.stop();
             if (mQueue.size() > 0) {
                 if (!startNextNoteLocked()) {
-                    ++mStopGen;
+                    mStopGen.fetch_add(1);
                 }
             } else {
-                ++mStopGen;
+                mStopGen.fetch_add(1);
                 stopPrv();
             }
         }
@@ -295,7 +320,7 @@ void Buzzer::stop()
     }
 
     if (mMutex.lock()) {
-        ++mStopGen;
+        mStopGen.fetch_add(1);
         mTimer.stop();
         mQueue.clear();
         stopPrv();

@@ -907,8 +907,10 @@ void Model::saveLocalSettings(const WatchSettingsLocal &sett)
         })) {
         mSettings.localSaveSeq = nextSeq;
         mSettings.pendingSoundChangedMask = 0;
+        mSettings.hasUnsentLocalSave = false;
     } else {
         mSettings.pendingSoundChangedMask = soundChangedMask;
+        mSettings.hasUnsentLocalSave = true;
     }
 }
 
@@ -1694,12 +1696,20 @@ void Model::onDataEvent(const B2GEvent::Settings &evt)
 void Model::onDataEvent(const B2GEvent::SettingsLocal &evt)
 {
     LOG_DEBUG("SettingsLocal\n");
-    if (evt.rollbackSaveSeq != 0 && evt.rollbackSaveSeq != mSettings.localSaveSeq) {
+    if (evt.rollbackSaveSeq != 0 &&
+        (evt.rollbackSaveSeq != mSettings.localSaveSeq || mSettings.hasUnsentLocalSave)) {
         return;
     }
     WatchSettingsLocal incoming = evt.settings;
+    const bool snapshotPredatesLocalSave =
+        (evt.rollbackSaveSeq == 0) && (evt.lastSaveSeq != mSettings.localSaveSeq);
     if (evt.soundSyncGen != mSettings.localSoundSyncGen || mUsb.msdOpen) {
         mSettings.pendingSoundChangedMask = 0;
+        if (mUsb.msdOpen) {
+            mSettings.hasUnsentLocalSave = false;
+        }
+    } else if (snapshotPredatesLocalSave) {
+        incoming.sound = mSettings.local.sound;
     } else if (mSettings.pendingSoundChangedMask != 0) {
         if (mSettings.pendingSoundChangedMask & G2BEvent::SettingsLocal::kSoundButtons) {
             incoming.sound.buttons = mSettings.local.sound.buttons;

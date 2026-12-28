@@ -431,6 +431,7 @@ private:
     /// change (atomic so reloadSettingsAfterMsd() on the USB thread can safely
     /// read it); mCustomBuzzerGuiSyncPending retries a rejected GUI push.
     std::atomic<uint32_t> mSoundSyncGen              {0};
+    std::atomic<uint32_t> mLastLocalSaveSeq          {0};
     bool                  mCustomBuzzerGuiSyncPending = false;
     uint32_t              mPendingRollbackSaveSeq     = 0;
 

@@ -113,6 +113,21 @@ public:
     bool playTracked(const Note melody[], uint8_t len, uint32_t& outSession);
 
     /**
+     * @brief   Read the current stop generation token for multi-chunk melodies.
+     */
+    uint32_t stopGeneration() const { return mStopGen.load(); }
+
+    /**
+     * @brief   Play melody only if the stop generation still matches
+     *          @p expectedStopGen (checked under mMutex before enqueueing and
+     *          after any capacity wait).
+     */
+    bool playTrackedIfStopGen(const Note melody[],
+                              uint8_t    len,
+                              uint32_t   expectedStopGen,
+                              uint32_t&  outSession);
+
+    /**
      * @brief   Check whether @p session is still the currently active playback.
      */
     bool isSessionActive(uint32_t session);
@@ -160,12 +175,12 @@ private:
     static constexpr size_t skQueueCapacity = 4u * Interface::IBuzzer::skMaxNotes;
 
     // Monotonic per-note playback session tracking and active timer bounds
-    // (protected by mMutex)
-    uint32_t mNextSessionId    = 0;
-    uint32_t mCurrentSessionId = 0;
-    uint32_t mStopGen          = 0;
-    uint32_t mNoteStartTick    = 0;
-    uint32_t mNoteDurTicks     = 0;
+    // (protected by mMutex; mStopGen is atomic for stopGeneration() reads)
+    uint32_t              mNextSessionId    = 0;
+    uint32_t              mCurrentSessionId = 0;
+    std::atomic<uint32_t> mStopGen          {0};
+    uint32_t              mNoteStartTick    = 0;
+    uint32_t              mNoteDurTicks     = 0;
 
     /**
      * @brief   Constructor.
@@ -181,6 +196,12 @@ private:
     OS::Mutex mMutex;
     OS::Queue<QueuedNote, skQueueCapacity> mQueue;
     OS::Timer<Buzzer> mTimer;
+
+    bool playTrackedInternal(const Note melody[],
+                             uint8_t    len,
+                             bool       useExpectedStopGen,
+                             uint32_t   expectedStopGen,
+                             uint32_t&  outSession);
 
     /**
      * @brief   Pop and start the next queued note, or stop hardware if empty.
