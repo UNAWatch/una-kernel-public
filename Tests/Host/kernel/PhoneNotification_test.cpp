@@ -84,3 +84,32 @@ TEST(PhoneNotification, HasSameContentDetectsCategoryChange)
     EXPECT_TRUE(incoming == missed);  // same notification (identity)...
     EXPECT_FALSE(incoming.hasSameContent(missed));  // ...but a real update
 }
+
+TEST(PhoneNotification, HasNoTextWhenSubtitleAndMessageAreEmpty)
+{
+    // An Android group summary: a title from the phone, nothing under it.
+    std::tm ts {};
+    PhoneNotification summary(1000, PhoneNotification::Platform::ANDROID, 42,
+            PhoneNotification::Category::MESSAGE, ts, "No Title", "", "",
+            "com.google.android.apps.messaging", "", "");
+    EXPECT_TRUE(summary.hasNoText());
+
+    PhoneNotification blank(1000, PhoneNotification::Platform::ANDROID, 42,
+            PhoneNotification::Category::MESSAGE, ts, "Chat", " ", " \n",
+            "app.id", "", "");
+    EXPECT_TRUE(blank.hasNoText());
+}
+
+TEST(PhoneNotification, HasTextWhenSubtitleOrMessageIsSet)
+{
+    std::tm ts {};
+    PhoneNotification message(1000, PhoneNotification::Platform::ANDROID, 42,
+            PhoneNotification::Category::MESSAGE, ts, "Chat", "", "Your code is 123456",
+            "app.id", "", "");
+    EXPECT_FALSE(message.hasNoText());
+
+    PhoneNotification subtitleOnly(1000, PhoneNotification::Platform::ANDROID,
+            42, PhoneNotification::Category::MESSAGE, ts, "Chat", "Group", "",
+            "app.id", "", "");
+    EXPECT_FALSE(subtitleOnly.hasNoText());
+}
