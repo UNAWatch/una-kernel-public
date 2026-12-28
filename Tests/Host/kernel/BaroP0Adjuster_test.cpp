@@ -16,6 +16,7 @@
 #include "SensorLayer/Sensors/Barometer/BaroP0Adjuster.hpp"
 
 using Sensor::BaroP0Adjuster;
+using Sensor::isKnownReferenceAltitude;
 
 namespace {
 
@@ -36,6 +37,47 @@ bool feed(BaroP0Adjuster& a, float pressureMbar, uint32_t n, uint32_t& t,
 
 } // namespace
 
+TEST(BaroReferenceAltitude, AcceptsSignedElevations)
+{
+    EXPECT_TRUE(isKnownReferenceAltitude(-430.0f));
+    EXPECT_TRUE(isKnownReferenceAltitude(-5.0f));
+    EXPECT_TRUE(isKnownReferenceAltitude(100.0f));
+}
+
+TEST(BaroReferenceAltitude, RejectsZeroAndNearZero)
+{
+    constexpr float threshold = 0.000001f;
+    const float below = std::nextafter(threshold, 0.0f);
+
+    EXPECT_FALSE(isKnownReferenceAltitude(0.0f));
+    EXPECT_FALSE(isKnownReferenceAltitude(-0.0f));
+    EXPECT_FALSE(isKnownReferenceAltitude(below));
+    EXPECT_FALSE(isKnownReferenceAltitude(-below));
+    EXPECT_TRUE(isKnownReferenceAltitude(threshold));
+    EXPECT_TRUE(isKnownReferenceAltitude(-threshold));
+}
+
+TEST(BaroReferenceAltitude, RejectsNonFiniteElevations)
+{
+    const float inf = std::numeric_limits<float>::infinity();
+    EXPECT_FALSE(isKnownReferenceAltitude(std::numeric_limits<float>::quiet_NaN()));
+    EXPECT_FALSE(isKnownReferenceAltitude(inf));
+    EXPECT_FALSE(isKnownReferenceAltitude(-inf));
+}
+
+TEST(BaroReferenceAltitude, RequiresSupportedPhysicalElevation)
+{
+    const float inf = std::numeric_limits<float>::infinity();
+    constexpr float min = BaroP0Adjuster::skMinAltitudeM;
+    constexpr float max = BaroP0Adjuster::skMaxAltitudeM;
+
+    EXPECT_TRUE(isKnownReferenceAltitude(min));
+    EXPECT_TRUE(isKnownReferenceAltitude(max));
+    EXPECT_FALSE(isKnownReferenceAltitude(std::nextafter(min, -inf)));
+    EXPECT_FALSE(isKnownReferenceAltitude(std::nextafter(max, inf)));
+    EXPECT_FALSE(isKnownReferenceAltitude(-600.0f));
+}
+
 TEST(BaroP0Adjuster, IsIdleUntilStarted)
 {
     BaroP0Adjuster a;
@@ -49,7 +91,7 @@ TEST(BaroP0Adjuster, IsActiveFromTheStart)
 {
     BaroP0Adjuster a;
 
-    a.start(0.0f, 0);
+    ASSERT_TRUE(a.start(0.0f, 0));
 
     EXPECT_TRUE(a.isActive());
 
@@ -180,6 +222,20 @@ TEST(BaroP0Adjuster, AnAltitudeRaisesTheReferenceAboveThePressure)
     EXPECT_NEAR(a.getP0(), 101468.0f, 100.0f);
 }
 
+TEST(BaroP0Adjuster, AReferenceBelowSeaLevelLowersTheReferenceBelowThePressure)
+{
+    BaroP0Adjuster a;
+    uint32_t t = 0;
+    constexpr float altitude = -100.0f;
+
+    ASSERT_TRUE(isKnownReferenceAltitude(altitude));
+    ASSERT_TRUE(a.start(altitude, t));
+    ASSERT_TRUE(feed(a, 1025.0f, BaroP0Adjuster::skSamples, t));
+    EXPECT_FALSE(a.isActive());
+    EXPECT_LT(a.getP0(), 102500.0f);
+    EXPECT_NEAR(a.getP0(), 101293.0f, 10.0f);
+}
+
 // A reference worked out for an altitude nobody can be at would be wrong for
 // every altitude read with it afterwards, and near the top of what the
 // formula covers it is not even finite.
@@ -188,8 +244,9 @@ TEST(BaroP0Adjuster, AnAltitudeOutOfRangeIsNotStarted)
     const float inf = std::numeric_limits<float>::infinity();
     const float nan = std::numeric_limits<float>::quiet_NaN();
 
-    for (float altitude : { BaroP0Adjuster::skMinAltitudeM - 0.5f,
-                            BaroP0Adjuster::skMaxAltitudeM + 0.5f,
+    for (float altitude : { std::nextafter(BaroP0Adjuster::skMinAltitudeM, -inf),
+                            std::nextafter(BaroP0Adjuster::skMaxAltitudeM, inf),
+                            -600.0f,
                             44329.9f, 44330.0f, 100000.0f, inf, -inf, nan }) {
         BaroP0Adjuster a;
 

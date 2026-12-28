@@ -17,6 +17,7 @@
 #define SENSOR_BARO_P0_ADJUSTER_HPP
 
 #include <cstdint>
+#include <cmath>
 
 namespace Sensor
 {
@@ -93,6 +94,12 @@ namespace Sensor
         static constexpr float    skMinAltitudeM = -500.0f;
         static constexpr float    skMaxAltitudeM = 9000.0f;
 
+        /// Whether an altitude is physically supported by the calibration.
+        static bool isSupportedAltitude(float altitude)
+        {
+            return std::isfinite(altitude) && altitude >= skMinAltitudeM && altitude <= skMaxAltitudeM;
+        }
+
         /// Standard atmosphere, Pa.
         static constexpr float    skDefaultP0 = 101325.0f;
 
@@ -113,6 +120,13 @@ namespace Sensor
         uint32_t mLastSampleMs  = 0;
         uint32_t mStartedMs     = 0;
     };
+
+    /// Whether the phone supplied a known altitude supported by calibration.
+    /// The BLE command uses near-zero altitude to indicate an unknown value.
+    inline bool isKnownReferenceAltitude(float altitude)
+    {
+        return BaroP0Adjuster::isSupportedAltitude(altitude) && std::fabs(altitude) >= 0.000001f;
+    }
 
 } // namespace Sensor
 

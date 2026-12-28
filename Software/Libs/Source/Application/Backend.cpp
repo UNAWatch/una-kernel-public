@@ -44,6 +44,7 @@
 #include "Instances/InstanceMagCal.hpp"
 #include "Instances/InstanceMagCalRunner.hpp"
 #include "SensorLayer/Core/SensorManager.hpp"
+#include "SensorLayer/Sensors/Barometer/BaroP0Adjuster.hpp"
 
 #include "App/AppSorter.hpp"
 #include "App/AppSorterFreqUse.hpp"
@@ -3045,7 +3046,7 @@ void Backend::onWriteReferenceLocation(float lat, float lon, float alt)
 
     gps.setReferenceLocation(lat, lon, alt);
 
-    if (alt >= 0.000001f) {
+    if (Sensor::isKnownReferenceAltitude(alt)) {
         mAltitudeStorage.set(alt);
         Instance::SensorLayer::getInstance().getSensorBarometer().computeP0(alt);
     } else {
