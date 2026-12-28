@@ -27,6 +27,11 @@ void SettingsPhoneNotifPresenter::onNotificationApps()
     }
 }
 
+void SettingsPhoneNotifPresenter::requestApps()
+{
+    model->requestNotificationApps();
+}
+
 void SettingsPhoneNotifPresenter::deactivate()
 {
 
@@ -35,11 +40,24 @@ void SettingsPhoneNotifPresenter::deactivate()
 void SettingsPhoneNotifPresenter::saveAllApps(bool on)
 {
     model->resetIdleTimer();
-    model->notificationAllApps(on);
+    if (!model->notificationAllApps(on)) {
+        showSaved();
+    }
 }
 
 void SettingsPhoneNotifPresenter::saveApp(const std::string& appId, bool on)
 {
     model->resetIdleTimer();
-    model->notificationAppSet(appId, on);
+    if (!model->notificationAppSet(appId, on)) {
+        showSaved();
+    }
+}
+
+void SettingsPhoneNotifPresenter::showSaved()
+{
+    // The request was not queued, so no answer will put the switch back:
+    // show the last list the backend sent.
+    if (const auto& apps = model->notificationApps()) {
+        view.setApps(*apps);
+    }
 }

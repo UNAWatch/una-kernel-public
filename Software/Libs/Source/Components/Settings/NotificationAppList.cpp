@@ -553,19 +553,34 @@ std::vector<std::string> NotificationAppList::displayNames(const std::vector<App
     // com.acme.one next to com.acme.two. Each label still the same gets its
     // app's full ID in brackets; IDs differ, and fit() keeps the end of a
     // long one, where IDs that start alike differ.
-    std::vector<bool> same(apps.size(), false);
-    for (size_t i = 0; i < apps.size(); ++i) {
-        const std::string mine = lowered(fitted[i]);
-        for (size_t j = i + 1; j < apps.size(); ++j) {
-            if (lowered(fitted[j]) == mine) {
-                same[i] = true;
-                same[j] = true;
+    //
+    // A replacement can itself match another label (an app the phone names
+    // "Acme (com.acme.one)"), so this repeats until no two are the same. Each
+    // round gives at least one more label its full ID, so it ends within
+    // apps.size() rounds; labels that already have theirs are not changed
+    // again, and two of those can only match if fit() cut both IDs alike.
+    std::vector<bool> fullId(apps.size(), false);
+    for (size_t round = 0; round < apps.size(); ++round) {
+        std::vector<bool> same(apps.size(), false);
+        bool any = false;
+        for (size_t i = 0; i < apps.size(); ++i) {
+            const std::string mine = lowered(fitted[i]);
+            for (size_t j = i + 1; j < apps.size(); ++j) {
+                if (lowered(fitted[j]) == mine) {
+                    same[i] = true;
+                    same[j] = true;
+                }
             }
         }
-    }
-    for (size_t i = 0; i < apps.size(); ++i) {
-        if (same[i]) {
-            fitted[i] = fit(bases[i], apps[i].id, kKeepEnd);
+        for (size_t i = 0; i < apps.size(); ++i) {
+            if (same[i] && !fullId[i]) {
+                fitted[i] = fit(bases[i], apps[i].id, kKeepEnd);
+                fullId[i] = true;
+                any = true;
+            }
+        }
+        if (!any) {
+            break;
         }
     }
     return fitted;

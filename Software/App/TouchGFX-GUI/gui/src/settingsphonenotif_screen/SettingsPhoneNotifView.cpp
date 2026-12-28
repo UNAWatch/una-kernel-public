@@ -154,6 +154,23 @@ void SettingsPhoneNotifView::fillApp(uint16_t row, MenuItemSelected& sel, MenuIt
                                 : Gui::Config::Color::MENU_NOT_SELECTED_TIP_OFF);
 }
 
+void SettingsPhoneNotifView::handleTickEvent()
+{
+    SettingsPhoneNotifViewBase::handleTickEvent();
+
+    // Until a list has come, ask for it again now and then: an answer with no
+    // list (the backend could not read the settings) leaves nothing to show,
+    // and no other answer comes while the rows are hidden.
+    static constexpr uint16_t kRetryTicks = GUI_CONFIG_MS_2_TICKS(1000);
+    if (mLoaded) {
+        return;
+    }
+    if (++mRetryTicks >= kRetryTicks) {
+        mRetryTicks = 0;
+        presenter->requestApps();
+    }
+}
+
 void SettingsPhoneNotifView::updateRowCount()
 {
     if (mApps.allApps) {

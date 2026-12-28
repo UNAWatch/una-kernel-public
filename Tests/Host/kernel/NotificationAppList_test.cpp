@@ -732,3 +732,27 @@ TEST(NotificationAppList, DisplayNamesNeverShowTwoLabelsTheSame)
         }
     }
 }
+
+TEST(NotificationAppList, DisplayNamesCheckTheFullIdLabelsAgain)
+{
+    // The first app's fallback label is what the fourth app is named.
+    const std::vector<NotificationAppList::App> apps = {
+        seenApp("com.acme.one", "Acme", 1),
+        seenApp("com.acme.two", "Acme", 2),
+        seenApp("com.other.unique", "Acme (One)", 3),
+        seenApp("com.fourth.app", "Acme (com.acme.one)", 4),
+    };
+
+    const std::vector<std::string> names = NotificationAppList::displayNames(apps, 40);
+    for (size_t i = 0; i < names.size(); ++i) {
+        EXPECT_LE(names[i].size(), 40u) << names[i];
+        for (size_t j = i + 1; j < names.size(); ++j) {
+            std::string a = names[i], b = names[j];
+            for (char& c : a) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+            for (char& c : b) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+            EXPECT_NE(a, b) << names[i] << " / " << names[j];
+        }
+    }
+    EXPECT_EQ(names[0], "Acme (com.acme.one)");
+    EXPECT_EQ(names[1], "Acme (Two)");
+}

@@ -556,6 +556,10 @@ private:
     /// From any other thread: have the Backend thread send the list, so every
     /// copy is read and sent in order.
     void requestNotificationApps();
+    /// A copy of the list is owed to the GUI: its send, or the request for
+    /// it, could not be queued. Checked by the Backend thread after each
+    /// event, so the screen ends up with the list as saved.
+    std::atomic<bool> mNotificationAppsDue {false};
 
     /// The notification app list for the notification thread
     /// (onNotificationAdd(), wantsAppName()). A read that times out on the

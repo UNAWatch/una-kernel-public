@@ -28,6 +28,15 @@ public:
 
     void saveAllApps(bool on);
     void saveApp(const std::string& appId, bool on);
+    /// Ask the backend for the list again (the screen has none yet).
+    void requestApps();
+
+private:
+    /// Show the last list the backend sent (a switch that could not be sent
+    /// goes back).
+    void showSaved();
+
+public:
 
 private:
     SettingsPhoneNotifPresenter();

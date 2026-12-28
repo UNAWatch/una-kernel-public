@@ -2044,17 +2044,17 @@ void Model::requestNotificationApps()
     mBackend.sendEventToBackend(G2BEvent::NotificationAppsReq{});
 }
 
-void Model::notificationAllApps(bool on)
+bool Model::notificationAllApps(bool on)
 {
-    mBackend.sendEventToBackend(G2BEvent::NotificationAllApps{on});
+    return mBackend.sendEventToBackend(G2BEvent::NotificationAllApps{on});
 }
 
-void Model::notificationAppSet(const std::string &appId, bool on)
+bool Model::notificationAppSet(const std::string &appId, bool on)
 {
     G2BEvent::NotificationAppSet evt {};
     std::strncpy(evt.id, appId.c_str(), sizeof(evt.id) - 1);
     evt.on = on;
-    mBackend.sendEventToBackend(evt);
+    return mBackend.sendEventToBackend(evt);
 }
 
 void Model::magFeedStart()

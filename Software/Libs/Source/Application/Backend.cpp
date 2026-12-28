@@ -397,6 +397,13 @@ void Backend::thread()
             evtHandler(data);
         }
 
+        // A copy of the notification app list that could not be queued, or a
+        // request for one that could not be: sent now, fresh. Events come at
+        // least once a minute (minuteTimCallback()).
+        if (mNotificationAppsDue.exchange(false)) {
+            sendNotificationApps();
+        }
+
     }
 }
 
@@ -2110,7 +2117,11 @@ void Backend::sendNotificationApps()
         LOG_WARNING("notification apps busy; GUI shows its last copy\n");
         apps.reset();
     }
-    sendEventToGui(B2GEvent::NotificationApps{std::move(apps)});
+    if (!sendEventToGui(B2GEvent::NotificationApps{std::move(apps)})) {
+        // Sent again, read afresh, after the next event (thread()).
+        LOG_WARNING("notification apps not sent (GUI queue full); will retry\n");
+        mNotificationAppsDue = true;
+    }
 }
 
 const NotificationAppList& Backend::notificationAppsForBle()
@@ -2129,7 +2140,9 @@ void Backend::guiHandler(const G2BEvent::NotificationAppsReq &evt)
 void Backend::requestNotificationApps()
 {
     if (!sendEventToBackend(G2BEvent::NotificationAppsReq{})) {
-        LOG_WARNING("notification apps not sent (Backend queue full)\n");
+        // The Backend thread sends it after the next event it handles.
+        LOG_WARNING("notification apps request not queued; will retry\n");
+        mNotificationAppsDue = true;
     }
 }
 
@@ -3052,6 +3065,8 @@ void Backend::onAppName(const std::string &appId, const std::string &name)
     } else if (onUsb && !name.empty()) {
         // The phone is not asked again on this connection, so keep the name
         // and save it with the next notification once the drive is back.
+        // (Only a name already on its way when the drive opened: no more are
+        // asked for meanwhile, see wantsAppName().)
         if (mPendingAppNames.size() < kMaxPendingAppNames) {
             mPendingAppNames.emplace_back(appId, name);
         } else {
@@ -3065,6 +3080,14 @@ bool Backend::wantsAppName(const std::string &appId)
     // Only apps the notification settings list does not have a name for.
     // (NotificationService does not ask again for one the phone answered
     // with no name.)
+    // Not while the settings are on USB, or while the names kept for then
+    // fill their slots (onAppName()): the phone is asked about an app once
+    // per connection, so a name that could not be kept would be lost until
+    // it reconnects. Not asking leaves the app to be asked about on its next
+    // notification instead.
+    if (settingsOnUsb() || mPendingAppNames.size() >= kMaxPendingAppNames) {
+        return false;
+    }
     const NotificationAppList& apps = notificationAppsForBle();
     const NotificationAppList::App* app =
             apps.find(NotificationAppList::normalize(appId, NotificationAppList::kMaxIdLen));

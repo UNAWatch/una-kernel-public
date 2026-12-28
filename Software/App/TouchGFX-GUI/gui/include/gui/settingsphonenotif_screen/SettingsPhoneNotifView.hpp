@@ -28,11 +28,13 @@ public:
 
 protected:
     virtual void handleKeyEvent(uint8_t key) override;
+    virtual void handleTickEvent() override;
 
 private:
     NotificationAppList mApps;
     std::vector<std::string> mLabels;   ///< Name shown for each of mApps.apps
     bool mLoaded = false;               ///< setApps() has been called
+    uint16_t mRetryTicks = 0;           ///< Ticks since the list was last asked for
 
     void fillRow(int16_t index, MenuItemSelected& sel, MenuItemNotSelected& notSel) override;
     void fillAllApps(MenuItemSelected& sel, MenuItemNotSelected& notSel);

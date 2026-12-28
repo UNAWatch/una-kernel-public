@@ -681,8 +681,10 @@ public:
     }
     /// Ask for a fresh copy; ModelListener::onNotificationApps() follows.
     void requestNotificationApps();
-    void notificationAllApps(bool on);
-    void notificationAppSet(const std::string &appId, bool on);
+    /// False if the request could not be queued: nothing is saved, and no
+    /// answer will come.
+    bool notificationAllApps(bool on);
+    bool notificationAppSet(const std::string &appId, bool on);
 
     // --- Compass (Settings > Sensors > Compass) --------------------------
     void magFeedStart();
