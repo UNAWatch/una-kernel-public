@@ -18,6 +18,7 @@
 #include "ParserANCS.hpp"
 #include "ParserCANS.hpp"
 #include "PhoneNotification.hpp"
+#include "AppNameRequests.hpp"
 #include "Observer.hpp"
 #include "OS.hpp"
 
@@ -37,8 +38,25 @@ public:
         virtual void onNotificationAdd(std::shared_ptr<PhoneNotification> &notification, bool isNew){}
         virtual void onNotificationRemove(uint32_t uid){}
         virtual void onNotificationRemoveAll(){}
+        /// An Android app's display name, fetched after its notification was
+        /// passed on (see AppNameQuery). Called on the notification thread.
+        virtual void onAppName(const std::string &appId, const std::string &name){}
     protected:
         virtual ~Callback() = default;
+    };
+
+    /**
+     * @brief   Decides whether to ask the phone for an app's display name.
+     * @note    Called on the notification thread. The name is asked for after
+     *          the notification has been passed on, but the round trip still
+     *          holds up the next notification, so answer yes only for apps
+     *          whose name is not known yet.
+     */
+    class AppNameQuery {
+    public:
+        virtual bool wantsAppName(const std::string &appId) = 0;
+    protected:
+        virtual ~AppNameQuery() = default;
     };
 
     /**
@@ -58,6 +76,9 @@ public:
 
     void detachCallback(Callback *pCallback);
 
+    /// Set who decides when to fetch Android app names; nullptr for never.
+    void setAppNameQuery(AppNameQuery *pQuery) { mAppNameQuery = pQuery; }
+
     bool positiveAction(const std::shared_ptr<PhoneNotification> &notification);
 
     bool negativeAction(const std::shared_ptr<PhoneNotification> &notification);
@@ -75,6 +96,11 @@ private:
     bool mPhoneNotificationEnabled = false;
 
     uint32_t mChrAndrNotifyRxCRC = 0;
+
+    AppNameQuery *mAppNameQuery = nullptr;
+
+    /// When the phone may be asked for an app's name (see AppNameRequests).
+    AppNameRequests mAppNameRequests;
 
     /// Observer for callbacks.
     Observer::Holder<NotificationService::Callback, 5> mObserver;
@@ -124,6 +150,12 @@ private:
     uint8_t mBuffer[skBufferSize] {};
     uint16_t mBufferLen = 0;
 
+    /// Action requests (answer, decline, clear) are built here, not in
+    /// mBuffer: they come from the GUI's handler on the Backend thread, and
+    /// mBuffer may be holding an attribute request or the phone's answer to
+    /// one on the notification thread. ANCS needs 6 bytes, CANS 5.
+    uint8_t mActionBuffer[16] {};
+
     /**
    * @copydoc Interface::IBle::StatusCallback::onConnect()
      */
@@ -170,9 +202,17 @@ private:
             std::shared_ptr<PhoneNotification> notification);
     PhoneNotification::Category iosGetCategory(ANCS::CategoryID id);
 
+    /// @param  pNoAnswer: if given, set true when the request was sent and the
+    ///         phone did not answer or rejected it, false otherwise (also when
+    ///         the request could not be sent: the link was busy or it did not
+    ///         fit, which may pass).
     bool androidFetchAttr(CANS::AttrInfo *attrs, uint16_t attrCount,
-            std::shared_ptr<PhoneNotification> notification);
+            std::shared_ptr<PhoneNotification> notification, bool *pNoAnswer = nullptr);
     PhoneNotification::Category androidGetCategory(CANS::CategoryID id);
+
+    /// Ask the phone for an Android app's display name, after its
+    /// notification has been passed on, and report it through onAppName().
+    void fetchAppName(uint32_t uid, const std::string &appId);
 
 
 };

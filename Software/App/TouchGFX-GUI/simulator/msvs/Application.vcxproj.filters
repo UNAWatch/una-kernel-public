@@ -394,6 +394,12 @@
     <Filter Include="Source Files\gui\settingsphone2_screen">
       <UniqueIdentifier>F9A647DA-85D2-2737-A3DD-FD366B46404A</UniqueIdentifier>
     </Filter>
+    <Filter Include="Header Files\gui\settingsphonenotif_screen">
+      <UniqueIdentifier>6DE5999B-95A1-4BCD-999F-3C4CA22946C3</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source Files\gui\settingsphonenotif_screen">
+      <UniqueIdentifier>A63D2A11-B6E1-40D3-8C8E-664272E3FA0D</UniqueIdentifier>
+    </Filter>
     <Filter Include="Header Files\gui\settingsphone1_screen">
       <UniqueIdentifier>E2D22595-6044-A51B-97B0-BE37DEDA59D2</UniqueIdentifier>
     </Filter>
@@ -447,6 +453,12 @@
     </Filter>
     <Filter Include="Source Files\generated\gui_generated\settingsphone2_screen">
       <UniqueIdentifier>5B4ACB5F-6B95-70DE-9894-32FD77C824CA</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Header Files\generated\gui_generated\settingsphonenotif_screen">
+      <UniqueIdentifier>110D5AB5-4ED9-4DA4-83FE-812BC682642D</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source Files\generated\gui_generated\settingsphonenotif_screen">
+      <UniqueIdentifier>6423DB31-41C0-40B0-B78E-93C7A60BFACD</UniqueIdentifier>
     </Filter>
     <Filter Include="Header Files\generated\gui_generated\settingsphone1_screen">
       <UniqueIdentifier>07A61529-CC20-2EB8-E676-9D4AA27A99B8</UniqueIdentifier>
@@ -1080,6 +1092,15 @@
     <ClCompile Include="..\..\generated\gui_generated\src\settingsphone2_screen\SettingsPhone2ViewBase.cpp">
       <Filter>Source Files\generated\gui_generated\settingsphone2_screen</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\gui\src\settingsphonenotif_screen\SettingsPhoneNotifPresenter.cpp">
+      <Filter>Source Files\gui\settingsphonenotif_screen</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\gui\src\settingsphonenotif_screen\SettingsPhoneNotifView.cpp">
+      <Filter>Source Files\gui\settingsphonenotif_screen</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\generated\gui_generated\src\settingsphonenotif_screen\SettingsPhoneNotifViewBase.cpp">
+      <Filter>Source Files\generated\gui_generated\settingsphonenotif_screen</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\gui\src\settings_screen\SettingsPresenter.cpp">
       <Filter>Source Files\gui\settings_screen</Filter>
     </ClCompile>
@@ -1414,6 +1435,9 @@
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="..\..\..\..\Libs\Source\Components\Time\TimeZoneTable.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\..\Libs\Source\Components\Settings\NotificationAppList.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="..\..\gui\src\containers\Battery.cpp">
@@ -2257,6 +2281,15 @@
     <ClInclude Include="..\..\generated\gui_generated\include\gui_generated\settingsphone2_screen\SettingsPhone2ViewBase.hpp">
       <Filter>Header Files\generated\gui_generated\settingsphone2_screen</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\gui\include\gui\settingsphonenotif_screen\SettingsPhoneNotifPresenter.hpp">
+      <Filter>Header Files\gui\settingsphonenotif_screen</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\gui\include\gui\settingsphonenotif_screen\SettingsPhoneNotifView.hpp">
+      <Filter>Header Files\gui\settingsphonenotif_screen</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\generated\gui_generated\include\gui_generated\settingsphonenotif_screen\SettingsPhoneNotifViewBase.hpp">
+      <Filter>Header Files\generated\gui_generated\settingsphonenotif_screen</Filter>
+    </ClInclude>
     <ClInclude Include="..\..\gui\include\gui\settings_screen\SettingsPresenter.hpp">
       <Filter>Header Files\gui\settings_screen</Filter>
     </ClInclude>
@@ -2594,6 +2627,9 @@
       <Filter>Header Files\generated\gui_generated\error_screen</Filter>
     </ClInclude>
     <ClInclude Include="..\..\..\..\ThirdParty\Nayuki\qrcodegen.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\..\..\Libs\Header\Components\Shared\NotificationAppList.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="..\..\gui\include\gui\containers\Battery.hpp">

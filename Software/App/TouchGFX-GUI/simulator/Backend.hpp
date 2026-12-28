@@ -1,5 +1,8 @@
 
 #include <queue>
+#include <cstring>
+#include <memory>
+#include <string_view>
 #include <algorithm>
 #include <chrono>
 #include <ctime>
@@ -113,7 +116,7 @@ public:
                             "Missed call",
                             "com.google.Gmail", "Dial", "Clear");
 
-                        sendToGui(B2GEvent::PhoneNotificationAdd {notification, true});
+                        addNotification(notification);
                     }
                 } else if constexpr (std::is_same_v<T, G2BEvent::PhoneNotificationPositiveAction>) {
                     if (value.notification->getCategory() == PhoneNotification::Category::INCOMING_CALL) {
@@ -127,7 +130,7 @@ public:
                             "Active call",
                             "com.google.Gmail", "", "End Call");
 
-                        sendToGui(B2GEvent::PhoneNotificationAdd {notification, true});
+                        addNotification(notification);
 
                         sendToGui(B2GEvent::PhoneNotificationRemove {value.notification->getUid(), false});
                     }
@@ -255,6 +258,19 @@ public:
                     if (mGlanceSignal.markDirty(mGlanceSignal.visit())) {
                         sendGlanceList();
                     }
+                } else if constexpr (std::is_same_v<T, G2BEvent::NotificationAppsReq>) {
+                    sendNotificationApps();
+                } else if constexpr (std::is_same_v<T, G2BEvent::NotificationAllApps>) {
+                    LOG_DEBUG("Backend. Notifications from all apps %s\n", value.on ? "on" : "off");
+                    mNotificationApps.allApps = value.on;
+                    sendNotificationApps();
+                } else if constexpr (std::is_same_v<T, G2BEvent::NotificationAppSet>) {
+                    const std::string_view id(value.id, strnlen(value.id, sizeof(value.id)));
+                    LOG_DEBUG("Backend. Notifications from %.*s %s\n",
+                            (int)id.size(), id.data(), value.on ? "on" : "off");
+                    mNotificationApps.setAllowed(id, value.on,
+                            static_cast<uint32_t>(std::time(nullptr)));
+                    sendNotificationApps();
                 }
             }, data);
         }
@@ -338,7 +354,7 @@ public:
                 "Incoming call", 
                 "com.google.Gmail", "Answer", "Decline");
 
-            sendToGui(B2GEvent::PhoneNotificationAdd {notification, true});
+            addNotification(notification);
         }
 
         if ('M' == c) {
@@ -357,7 +373,7 @@ public:
                 "Will you join us ? \nWe can grab a bite as well! qwerty",
                 "com.google.Gmail", "", "Clear");
 
-            sendToGui(B2GEvent::PhoneNotificationAdd {notification, true});
+            addNotification(notification);
         }
 
         if ('C' == c) {
@@ -371,7 +387,7 @@ public:
                 "Active call",
                 "com.google.Gmail", "", "End Call");
 
-            sendToGui(B2GEvent::PhoneNotificationAdd {notification, true});
+            addNotification(notification);
         }
 
         if ('K' == c) {
@@ -943,6 +959,33 @@ private:
     // Settings
     WatchSettings mCommonSettings {};
     WatchSettingsLocal mLocalSettings {};
+
+    // Phone notification apps (Settings -> Phone -> Notifications), kept in
+    // memory. Answered with a copy, as the firmware backend does
+    // (Backend::sendNotificationApps()).
+    NotificationAppList mNotificationApps {};
+    void sendNotificationApps()
+    {
+        sendToGui(B2GEvent::NotificationApps {
+                std::make_shared<const NotificationAppList>(mNotificationApps)});
+    }
+
+    // A simulated notification, handled as Backend::onNotificationAdd() does
+    // on the watch: its app is recorded, so it can be switched off on the
+    // Notifications screen, and it is dropped if it is switched off.
+    void addNotification(const std::shared_ptr<PhoneNotification> &notification)
+    {
+        if (mNotificationApps.recordSeen(notification->getAppId(), notification->getAppName(),
+                static_cast<uint32_t>(std::time(nullptr)))) {
+            sendNotificationApps();
+        }
+        if (!mNotificationApps.isAllowed(notification->getAppId())) {
+            LOG_DEBUG("Backend. Notification from %s not allowed\n",
+                    notification->getAppId().c_str());
+            return;
+        }
+        sendToGui(B2GEvent::PhoneNotificationAdd {notification, true});
+    }
 
     // APPs
     static constexpr uint64_t skAppIdBase = 0x1000;

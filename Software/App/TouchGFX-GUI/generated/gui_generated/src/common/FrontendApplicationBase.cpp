@@ -67,6 +67,8 @@
 #include <gui/settingsphone1_screen/SettingsPhone1Presenter.hpp>
 #include <gui/settingsphone2_screen/SettingsPhone2View.hpp>
 #include <gui/settingsphone2_screen/SettingsPhone2Presenter.hpp>
+#include <gui/settingsphonenotif_screen/SettingsPhoneNotifView.hpp>
+#include <gui/settingsphonenotif_screen/SettingsPhoneNotifPresenter.hpp>
 #include <gui/settingssounds_screen/SettingsSoundsView.hpp>
 #include <gui/settingssounds_screen/SettingsSoundsPresenter.hpp>
 #include <gui/settingsvibration_screen/SettingsVibrationView.hpp>
@@ -504,6 +506,19 @@ void FrontendApplicationBase::gotoSettingsPhone2ScreenNoTransition()
 void FrontendApplicationBase::gotoSettingsPhone2ScreenNoTransitionImpl()
 {
     touchgfx::makeTransition<SettingsPhone2View, SettingsPhone2Presenter, touchgfx::NoTransition, Model >(&currentScreen, &currentPresenter, frontendHeap, &currentTransition, &model);
+}
+
+// SettingsPhoneNotif
+
+void FrontendApplicationBase::gotoSettingsPhoneNotifScreenNoTransition()
+{
+    transitionCallback = touchgfx::Callback<FrontendApplicationBase>(this, &FrontendApplicationBase::gotoSettingsPhoneNotifScreenNoTransitionImpl);
+    pendingScreenTransitionCallback = &transitionCallback;
+}
+
+void FrontendApplicationBase::gotoSettingsPhoneNotifScreenNoTransitionImpl()
+{
+    touchgfx::makeTransition<SettingsPhoneNotifView, SettingsPhoneNotifPresenter, touchgfx::NoTransition, Model >(&currentScreen, &currentPresenter, frontendHeap, &currentTransition, &model);
 }
 
 // SettingsSounds
