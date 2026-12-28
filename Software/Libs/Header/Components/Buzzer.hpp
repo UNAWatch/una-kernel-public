@@ -163,6 +163,7 @@ private:
     // (protected by mMutex)
     uint32_t mNextSessionId    = 0;
     uint32_t mCurrentSessionId = 0;
+    uint32_t mStopGen          = 0;
     uint32_t mNoteStartTick    = 0;
     uint32_t mNoteDurTicks     = 0;
 

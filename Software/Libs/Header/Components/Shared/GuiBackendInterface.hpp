@@ -123,6 +123,7 @@ struct SettingsLocal {
     WatchSettingsLocal settings;
     uint32_t soundSyncGen = 0;
     uint8_t  soundChangedMask = 0;
+    uint32_t saveSeq = 0;
 };
 
 /// Switch sleep mode by hand (the top menu). The backend owns the sleep state:
@@ -514,6 +515,7 @@ struct Settings {
 struct SettingsLocal {
     WatchSettingsLocal settings;
     uint32_t soundSyncGen = 0;
+    uint32_t rollbackSaveSeq = 0;
 };
 
 // Request to get the list of apps

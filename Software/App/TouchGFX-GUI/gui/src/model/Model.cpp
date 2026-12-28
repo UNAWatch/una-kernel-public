@@ -898,9 +898,14 @@ void Model::saveLocalSettings(const WatchSettingsLocal &sett)
         soundChangedMask |= G2BEvent::SettingsLocal::kSoundAlerts;
     }
     mSettings.local = sett;
+    uint32_t nextSeq = mSettings.localSaveSeq + 1;
+    if (nextSeq == 0) {
+        nextSeq = 1;
+    }
     if (mBackend.sendEventToBackend(G2BEvent::SettingsLocal {
-            mSettings.local, mSettings.localSoundSyncGen, soundChangedMask
+            mSettings.local, mSettings.localSoundSyncGen, soundChangedMask, nextSeq
         })) {
+        mSettings.localSaveSeq = nextSeq;
         mSettings.pendingSoundChangedMask = 0;
     } else {
         mSettings.pendingSoundChangedMask = soundChangedMask;
@@ -1689,6 +1694,9 @@ void Model::onDataEvent(const B2GEvent::Settings &evt)
 void Model::onDataEvent(const B2GEvent::SettingsLocal &evt)
 {
     LOG_DEBUG("SettingsLocal\n");
+    if (evt.rollbackSaveSeq != 0 && evt.rollbackSaveSeq != mSettings.localSaveSeq) {
+        return;
+    }
     WatchSettingsLocal incoming = evt.settings;
     if (evt.soundSyncGen != mSettings.localSoundSyncGen || mUsb.msdOpen) {
         mSettings.pendingSoundChangedMask = 0;

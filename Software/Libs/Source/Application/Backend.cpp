@@ -687,9 +687,9 @@ void Backend::guiHandler(const G2BEvent::BacklightCtrl &evt)
     }
 }
 
-bool Backend::sendLocalSettingsToGui(const WatchSettingsLocal &settings)
+bool Backend::sendLocalSettingsToGui(const WatchSettingsLocal &settings, uint32_t rollbackSaveSeq)
 {
-    return sendEventToGui(B2GEvent::SettingsLocal { settings, mSoundSyncGen.load() });
+    return sendEventToGui(B2GEvent::SettingsLocal { settings, mSoundSyncGen.load(), rollbackSaveSeq });
 }
 
 void Backend::flushPendingCustomBuzzerGuiSync()
@@ -699,8 +699,9 @@ void Backend::flushPendingCustomBuzzerGuiSync()
     }
 
     WatchSettingsLocal current = Settings::LocalManager::GetInstance().getSettings();
-    if (sendLocalSettingsToGui(current)) {
+    if (sendLocalSettingsToGui(current, mPendingRollbackSaveSeq)) {
         mCustomBuzzerGuiSyncPending = false;
+        mPendingRollbackSaveSeq     = 0;
     }
 }
 
@@ -740,6 +741,7 @@ void Backend::handleCustomBuzzerReload()
     const bool wasPending = mCustomBuzzerGuiSyncPending;
     mCustomBuzzerGuiSyncPending = false;
     if (changed || wasPending) {
+        mPendingRollbackSaveSeq = 0;
         if (!sendLocalSettingsToGui(updated)) {
             mCustomBuzzerGuiSyncPending = true;
             LOG_WARNING("GUI settings queue full; custom buzzer sync will retry\n");
@@ -1170,9 +1172,11 @@ void Backend::guiHandler(const G2BEvent::SettingsLocal &evt)
 
     WatchSettingsLocal persisted{};
     const uint8_t effectiveSoundMask = static_cast<uint8_t>(evt.soundChangedMask & 0x07u);
+    uint8_t appliedSoundMask = effectiveSoundMask;
     const bool soundStale = mCustomBuzzerGuiSyncPending || (evt.soundSyncGen != mSoundSyncGen.load());
     const bool saved = slm.updateSettings([&](WatchSettingsLocal& latest) {
         WatchSettingsLocal merged = SleepMode::mergeFromGui(latest, evt.settings);
+        appliedSoundMask = effectiveSoundMask;
         if (soundStale) {
             merged.sound = latest.sound;
             if (evt.soundChangedMask & G2BEvent::SettingsLocal::kSoundButtons) {
@@ -1184,19 +1188,35 @@ void Backend::guiHandler(const G2BEvent::SettingsLocal &evt)
             if (evt.soundChangedMask & G2BEvent::SettingsLocal::kSoundAlerts) {
                 merged.sound.alerts = evt.settings.sound.alerts;
             }
+        } else {
+            if (merged.sound.buttons != latest.sound.buttons) {
+                appliedSoundMask |= G2BEvent::SettingsLocal::kSoundButtons;
+            }
+            if (merged.sound.msgCalls != latest.sound.msgCalls) {
+                appliedSoundMask |= G2BEvent::SettingsLocal::kSoundMsgCalls;
+            }
+            if (merged.sound.alerts != latest.sound.alerts) {
+                appliedSoundMask |= G2BEvent::SettingsLocal::kSoundAlerts;
+            }
         }
-        merged.soundOverrideMask = static_cast<uint8_t>((latest.soundOverrideMask | effectiveSoundMask) & 0x07u);
+        merged.soundOverrideMask = static_cast<uint8_t>((latest.soundOverrideMask | appliedSoundMask) & 0x07u);
         latest    = merged;
         persisted = merged;
     });
-    if (saved && effectiveSoundMask != 0) {
+    if (saved && appliedSoundMask != 0) {
         Settings::CustomBuzzerManager::GetInstance().applyLocalSoundEdit(
-            effectiveSoundMask, persisted.sound.buttons,
+            appliedSoundMask, persisted.sound.buttons,
             persisted.sound.msgCalls, persisted.sound.alerts);
     }
     if (!saved) {
-        mCustomBuzzerGuiSyncPending = !sendLocalSettingsToGui(slm.getSettings());
+        if (!sendLocalSettingsToGui(slm.getSettings(), evt.saveSeq)) {
+            if (!mCustomBuzzerGuiSyncPending || mPendingRollbackSaveSeq != 0) {
+                mPendingRollbackSaveSeq = evt.saveSeq;
+            }
+            mCustomBuzzerGuiSyncPending = true;
+        }
     } else if (soundStale) {
+        mPendingRollbackSaveSeq     = 0;
         mCustomBuzzerGuiSyncPending = !sendLocalSettingsToGui(persisted);
     }
 
@@ -2188,11 +2208,8 @@ void Backend::guiHandler(const G2BEvent::PlayError &evt)
         auto res = Settings::CustomBuzzerManager::GetInstance().resolve(
             Settings::CustomBuzzerProfile::Alerts, customNotes, customCount);
         if (res == Settings::CustomBuzzerResolve::PlayCustom) {
-            Settings::playCustomBuzzerInChunks(
-                customNotes, customCount,
-                [](const Interface::IBuzzer::Note* chunk, uint8_t len) {
-                    return Buzzer::GetInstance().play(chunk, len);
-                });
+            BuzzerSessionGroup sessions{};
+            playTrackedChunked(customNotes, customCount, sessions);
         } else if (res == Settings::CustomBuzzerResolve::UseDefault) {
             Interface::IBuzzer::Note bnotes[7];
 
@@ -2762,11 +2779,8 @@ void Backend::onPress(Interface::IButtons::Id id)
             auto res = Settings::CustomBuzzerManager::GetInstance().resolve(
                 Settings::CustomBuzzerProfile::Buttons, customNotes, customCount);
             if (res == Settings::CustomBuzzerResolve::PlayCustom) {
-                Settings::playCustomBuzzerInChunks(
-                    customNotes, customCount,
-                    [](const Interface::IBuzzer::Note* chunk, uint8_t len) {
-                        return Buzzer::GetInstance().play(chunk, len);
-                    });
+                BuzzerSessionGroup sessions{};
+                playTrackedChunked(customNotes, customCount, sessions);
             } else if (res == Settings::CustomBuzzerResolve::UseDefault) {
                 Buzzer::GetInstance().play();
             }

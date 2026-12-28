@@ -411,7 +411,8 @@ private:
 
     /// Send WatchSettingsLocal to the GUI tagged with the current custom-buzzer
     /// sound-sync generation (Backend thread only).
-    bool sendLocalSettingsToGui(const WatchSettingsLocal &settings);
+    /// Non-zero @p rollbackSaveSeq ties a failed-save rollback to that save.
+    bool sendLocalSettingsToGui(const WatchSettingsLocal &settings, uint32_t rollbackSaveSeq = 0);
 
     /// Reload custom buzzer profiles, sync local_settings.json, and push to GUI
     /// on the Backend thread.
@@ -431,6 +432,7 @@ private:
     /// read it); mCustomBuzzerGuiSyncPending retries a rejected GUI push.
     std::atomic<uint32_t> mSoundSyncGen              {0};
     bool                  mCustomBuzzerGuiSyncPending = false;
+    uint32_t              mPendingRollbackSaveSeq     = 0;
 
     /// Active Buzzer playback sessions started by guiHandler(BuzzerCtrl)
     /// (Backend thread only): tracks every chunk's hardware playback session
@@ -446,9 +448,9 @@ private:
 
     void stopGuiBuzzerSessions();
     bool isCallBuzzerActive() const;
-    bool playTrackedChunked(const Interface::IBuzzer::Note* notes,
-                            uint8_t                         count,
-                            BuzzerSessionGroup&             outSessions);
+    static bool playTrackedChunked(const Interface::IBuzzer::Note* notes,
+                                   uint8_t                         count,
+                                   BuzzerSessionGroup&             outSessions);
 
     BuzzerSessionGroup mGuiBuzzerSessions  {};
     BuzzerSessionGroup mCallBuzzerSessions {};
