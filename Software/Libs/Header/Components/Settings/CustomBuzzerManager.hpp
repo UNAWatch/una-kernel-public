@@ -37,8 +37,9 @@ public:
     /// Load custom buzzer profiles from flash (falls back to .bak if primary fails).
     bool load();
 
-    /// Load custom buzzer profiles at boot and reconcile with persisted local_settings.json.
-    bool loadAndReconcileLocalSettings();
+    /// Load custom buzzer profiles at boot and reconcile with persisted local_settings.json
+    /// (including when recovered from its .bak fallback).
+    bool loadAndReconcileLocalSettings(bool hasPersistedLocalSettings);
 
     /// Refresh after USB MSD closes: returns true if chimelab.json/.bak was
     /// newly added or modified on disk and needs a local_settings.json sync.

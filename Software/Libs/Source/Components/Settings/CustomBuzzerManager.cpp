@@ -107,10 +107,9 @@ bool CustomBuzzerManager::load()
     return ok;
 }
 
-bool CustomBuzzerManager::loadAndReconcileLocalSettings()
+bool CustomBuzzerManager::loadAndReconcileLocalSettings(bool hasPersistedLocalSettings)
 {
     Settings::LocalManager& slm = Settings::LocalManager::GetInstance();
-    const bool hasLocalFile     = FS::File::Exist(slm.getFilePath());
     const WatchSettingsLocal local = slm.getSettings();
 
     if (!mMutex.lock()) {
@@ -119,7 +118,7 @@ bool CustomBuzzerManager::loadAndReconcileLocalSettings()
 
     bool diskChanged = false;
     const bool ok = loadLocked(diskChanged);
-    if (ok && hasLocalFile) {
+    if (ok && hasPersistedLocalSettings) {
         reconcileCustomBuzzerWithLocalSound(mStore, local.sound.buttons,
                                             local.sound.msgCalls, local.sound.alerts,
                                             local.soundOverrideMask);

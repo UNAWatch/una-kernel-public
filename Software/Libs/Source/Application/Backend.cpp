@@ -1154,15 +1154,6 @@ void Backend::guiHandler(const G2BEvent::SettingsLocal &evt)
     const WatchSettingsLocal current = slm.getSettings();
     const bool faceChanged = current.watchfaceAppId != evt.settings.watchfaceAppId;
 
-    // Against the zone applied rather than the saved one, so a GUI copy that
-    // matches what is saved but not yet shown still applies it.
-    {
-        OS::MutexCS cs(mTimeMutex);
-        if (evt.settings.clock.timeZone != mTimeZone) {
-            applyTimeZone(evt.settings.clock.timeZone);
-        }
-    }
-
     // Sleep state is the backend's; the GUI's copy of it may be a step behind.
     // Likewise when the GUI write carries an older soundSyncGen (created before
     // a custom-buzzer sync) or while a sync retry is pending, preserve backend
@@ -1215,6 +1206,15 @@ void Backend::guiHandler(const G2BEvent::SettingsLocal &evt)
     } else if (soundStale || soundDiverged) {
         mPendingRollbackSaveSeq     = 0;
         mCustomBuzzerGuiSyncPending = !sendLocalSettingsToGui(persisted);
+    }
+
+    if (saved) {
+        // Against the zone applied rather than the saved one, so a GUI copy
+        // that matches what is saved but not yet shown still applies it.
+        OS::MutexCS cs(mTimeMutex);
+        if (persisted.clock.timeZone != mTimeZone) {
+            applyTimeZone(persisted.clock.timeZone);
+        }
     }
 
     // An edited or newly enabled schedule may put now inside or outside a
@@ -2093,6 +2093,7 @@ void Backend::guiHandler(const G2BEvent::MsdClose &evt)
             handleCustomBuzzerReload();
         }
     }
+    sendLocalSettingsToGui(Settings::LocalManager::GetInstance().getSettings());
     sendEventToGui(B2GEvent::MsdState{false});
 
     // The settings were reloaded before this was posted, and the file may have
@@ -2707,10 +2708,6 @@ void Backend::reloadSettingsAfterMsd()
 
     WatchSettings settings = sm.getSettings();
     sendEventToGui(B2GEvent::Settings{settings});
-
-    const uint32_t soundSyncGen = mSoundSyncGen.load();
-    WatchSettingsLocal settingsLocal = slm.getSettings();
-    sendEventToGui(B2GEvent::SettingsLocal{settingsLocal, soundSyncGen, 0, mLastLocalSaveSeq.load()});
 }
 
 void Backend::onSystemErrorDisplay(SystemError code)
