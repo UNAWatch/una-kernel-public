@@ -3118,7 +3118,7 @@ void Backend::onGuiStart(App::Application *app)
 
 }
 
-void Backend::onGuiStop(App::Application *app)
+void Backend::onGuiStop(App::Application *app, bool returnHome)
 {
     LOG_DEBUG("App: %s, PID 0x%08X\n", app->getName(), app->getGuiPID());
 
@@ -3135,7 +3135,17 @@ void Backend::onGuiStop(App::Application *app)
         LOG_ERROR("Watch face stop dropped (backend queue full)\n");
     }
 
-    sendEventToGui(B2GEvent::UserAppStopped{app->getGuiPID()});
+    const B2GEvent::Data stopped = B2GEvent::UserAppStopped{app->getGuiPID(), returnHome};
+    if (!sendEventToGui(stopped)) {
+        // The first attempt already requested a frame. Give the GUI a
+        // bounded opportunity to drain without blocking other producers.
+        LOG_ERROR("GUI queue full, retrying stop for %s\n", app->getName());
+        if (!mGuiTxQueue.push(stopped, 100)) {
+            LOG_ERROR("GUI stop dropped for %s\n", app->getName());
+        } else {
+            TouchGFX_ForceFrame();
+        }
+    }
 
     // Its image slot may be free now, for a glance that was refused.
     postGlanceRetry();

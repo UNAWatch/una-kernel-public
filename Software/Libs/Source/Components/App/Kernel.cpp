@@ -13,6 +13,7 @@
 
 #include "SDK/Messages/CommandMessages.hpp"
 
+#include "App/InternalKernelMessages.hpp"
 #include "App/Kernel.hpp"
 #include "App/MessageManager.hpp"
 #include "OS.hpp"
@@ -75,6 +76,7 @@ void Kernel::reset()
 {
     mMemAllocator.freeAll();
     isReadyToDelete = false;
+    mHomeRequested.store(false);
 }
 
 void Kernel::waitReadyToDelete()
@@ -106,7 +108,9 @@ void* Kernel::queryInterface(IntfID iid)
 // ISystem
 void Kernel::exit(int status)
 {
-    if (status != 0) {
+    // Preserve the GUI decision for teardown even if the queue stays full.
+    mHomeRequested.store(status == App::kExitToHome);
+    if (status != 0 && status != App::kExitToHome) {
         LOG_ERROR("[%s] Abnormal exit. Status %d\n", mName, status);
     }
 
@@ -124,13 +128,21 @@ void Kernel::exit(int status)
     }
 
     if (msg != nullptr) {
+        // Set this on every exit, including reuse of the reserved message.
+        static_cast<SDK::Message::RequestAppTerminate*>(msg)->code = status;
         // Bounded send retry. The common queue is drained by the (independent)
         // kernel dispatch thread, so a transiently full queue clears quickly.
+        bool sent = false;
         for (uint32_t i = 0; i < skTerminateSendRetries; ++i) {
             if (mComm.sendMessage(msg, 0)) {
+                sent = true;
                 break;
             }
             delay(skTerminateRetryMs);
+        }
+
+        if (!sent) {
+            LOG_ERROR("[%s] Termination queue stayed full\n", mName);
         }
 
         // The reserved message stays Kernel-owned for reuse (the queue holds its

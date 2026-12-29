@@ -120,8 +120,9 @@ public:
     /**
      * @brief   Called when the GUI stopped.
      * @param   app: pointer to the Application.
+     * @param   returnHome: true when the exiting GUI requested the watch face.
      */
-    virtual void onGuiStop(App::Application *app) {}
+    virtual void onGuiStop(App::Application *app, bool returnHome) {}
 
     /**
      * @brief   Called when neither process is loaded and no request is pending.

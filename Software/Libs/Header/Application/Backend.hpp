@@ -631,7 +631,7 @@ private:
 
      // App LifeCycleCallback
      virtual void onGuiStart(App::Application *app) override;
-     virtual void onGuiStop(App::Application *app) override;
+     virtual void onGuiStop(App::Application *app, bool returnHome) override;
      virtual void onSrvStop(App::Application *app) override;
      virtual void onIdle(App::Application *app) override;
      virtual void onGlanceUpdate(App::Application *app) override;

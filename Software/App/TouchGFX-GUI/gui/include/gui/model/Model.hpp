@@ -517,6 +517,7 @@ protected:
         Gui::Config::AppLaunchOrigin origin = Gui::Config::AppLaunchOrigin::HOME;
     };
     std::vector<AppContext> mActiveApps {};
+    bool mAppsBehindHome = false;
 
     AppContext* getActiveApp();
     AppContext* findApp(uint32_t pid);

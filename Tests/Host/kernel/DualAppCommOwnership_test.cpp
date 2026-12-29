@@ -21,8 +21,17 @@
 #include <gtest/gtest.h>
 
 #include "App/DualAppComm.hpp"
+#include "App/Kernel.hpp"
+#include "../../../SDK/Tests/Host/support/FakeFileSystem.hpp"
+#include "App/InternalKernelMessages.hpp"
 #include "App/MessageManager.hpp"
 #include "SDK/Messages/MessageBase.hpp"
+
+// The device logger depends on UART. Kernel only needs a logger instance.
+App::Logger::Logger(const char* name) : mName(name) {}
+void App::Logger::printf(const char*, ...) {}
+void App::Logger::vprintf(const char*, va_list) {}
+void App::Logger::mvprintf(const char*, const char*, const char*, int, const char*, va_list) {}
 
 namespace {
 
@@ -68,6 +77,39 @@ protected:
     MessageManager* mMgr  = nullptr;
     DualAppComm*    mComm = nullptr;
 };
+
+TEST_F(OwnershipTest, OnlyAnExplicitGuiExitCanRequestHome)
+{
+    struct Parked {};
+    struct TestKernel : App::Kernel {
+        using App::Kernel::Kernel;
+        void delay(uint32_t ms) override {
+            if (ms == 1000) throw Parked{}; // exit parks until the loader unloads it
+            ADD_FAILURE() << "Unexpected retry";
+        }
+    };
+    SDK::Test::FakeFileSystem fs;
+    TestKernel kernel("gui", gui(), *mMgr, fs);
+    SDK::MessageBase* reserve = nullptr;
+    auto check = [&](int status, bool expected) {
+        kernel.reset();
+        EXPECT_FALSE(kernel.homeRequested());
+        EXPECT_THROW(static_cast<SDK::Interface::ISystem&>(kernel).exit(status), Parked);
+        EXPECT_EQ(kernel.homeRequested(), expected);
+        SDK::MessageBase* received = nullptr;
+        ASSERT_TRUE(mComm->receiveFromApp(received, 0));
+        if (!reserve) reserve = received;
+        EXPECT_EQ(received, reserve);
+        auto* msg = static_cast<SDK::Message::RequestAppTerminate*>(received);
+        EXPECT_EQ(msg->code, status);
+        EXPECT_EQ(App::requestsHome(*msg, kGuiPID), expected);
+        EXPECT_FALSE(App::requestsHome(*msg, kSrvPID));
+        mMgr->releaseMessage(received);
+    };
+    check(App::kExitToHome, true);
+    check(0, false);
+    check(-1, false);
+}
 
 TEST_F(OwnershipTest, AllocatingClaimsForTheAllocator)
 {

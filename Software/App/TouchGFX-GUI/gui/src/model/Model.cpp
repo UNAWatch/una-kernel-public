@@ -1173,7 +1173,7 @@ void Model::ringing(bool state)
 // Private
 Model::AppContext* Model::getActiveApp()
 {
-    if (mActiveApps.empty()) {
+    if (mAppsBehindHome || mActiveApps.empty()) {
         return nullptr; // No apps
     }
 
@@ -1835,6 +1835,7 @@ void Model::onDataEvent(const B2GEvent::UserAppStartReq& evt)
     }
 
     // Move app to first position in active apps list
+    mAppsBehindHome = false;
     auto &ctx = moveAppToFront(evt.pid);
 
     // Claim the origin recorded by appStart(), so exiting the app returns the
@@ -1880,7 +1881,9 @@ void Model::onDataEvent(const B2GEvent::UserAppStopped& evt)
         const Gui::Config::AppLaunchOrigin origin = active->origin;
         removeApp(active->pid);
 
-        // If the active app is removed, we need to find the next active app
+        // Keep paused contexts, but do not resume one through the priority
+        // screen selector (even after a higher-priority alert is dismissed).
+        mAppsBehindHome = evt.returnHome;
         active = getActiveApp();
         if (active) {
             LOG_DEBUG("Next active [pid = 0x%08X]\n", active->pid);
@@ -1890,7 +1893,7 @@ void Model::onDataEvent(const B2GEvent::UserAppStopped& evt)
             // No active app, switch to next screen. Publish the origin only
             // across the callback so switchToNextPriorityScreen() can send the
             // user back to the menu the app was launched from.
-            mAppExitOrigin = origin;
+            mAppExitOrigin = evt.returnHome ? Gui::Config::AppLaunchOrigin::HOME : origin;
             modelListener->onAppStop();
             mAppExitOrigin = Gui::Config::AppLaunchOrigin::HOME;
         }
