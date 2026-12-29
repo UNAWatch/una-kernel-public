@@ -569,6 +569,13 @@ void Model::batteryPlayLow()
     mBackend.sendEventToBackend(data);
 }
 
+void Model::playNotificationVibration(uint8_t level)
+{
+    G2BEvent::VibroCtrl vdata {};
+    vdata.num = NotificationVibration::pattern(level, vdata.notes, vdata.gain);
+    mBackend.sendEventToBackend(vdata);
+}
+
 void Model::batteryMuteLow()
 {
     mBattery.muted = true;
@@ -709,10 +716,7 @@ void Model::phoneNotificationPlay()
     mBackend.sendEventToBackend(G2BEvent::BacklightCtrl {true, 1000});
 
     if (mSettings.local.vibro.msgCalls) {
-        G2BEvent::VibroCtrl vdata {};
-        vdata.notes[0].effect = Interface::IVibro::ALERT_1000MS_100;
-        vdata.num = 1;
-        mBackend.sendEventToBackend(vdata);
+        playNotificationVibration(mSettings.local.vibro.level);
         mNotificationVibroStarted = true;
     }
 
@@ -1871,6 +1875,9 @@ void Model::onDataEvent(const B2GEvent::UserAppStartReq& evt)
     }
 
     if (ctx.origin == Gui::Config::AppLaunchOrigin::TRACKING_MENU) {
+        // Fetch while the app runs so even a quick trip through the picker
+        // back to Home can start the next visit with the new ranking.
+        mHoldActivityOrder = true;
         appRequestList(App::Type::kActivity);
     }
 

@@ -301,6 +301,7 @@ namespace Vibration
 enum Id {
     ID_BUTTONS = 0,
     ID_MSG_AND_CALLS,
+    ID_LEVEL,           // Strength of the message and call vibration, 1-5
     ID_ALERTS,
 
     ID_COUNT,   // Number of items in the vibration settings menu

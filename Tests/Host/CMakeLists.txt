@@ -173,6 +173,7 @@ add_executable(una-host-tests
     kernel/PhoneNotification_test.cpp
     kernel/PhoneTime_test.cpp
     kernel/PosixTimeZone.cpp   # The rule reader the time zone tests use
+    kernel/NotificationText_test.cpp
     kernel/GuardPath_test.cpp
     kernel/HrSourceArbiter_test.cpp
     kernel/HrTracker_test.cpp
@@ -198,6 +199,7 @@ add_executable(una-host-tests
     kernel/MessagePool_test.cpp
     kernel/MotionTracker_test.cpp
     kernel/MS5837_test.cpp
+    kernel/NotificationVibration_test.cpp
     kernel/NowPlayingTracker_test.cpp
     kernel/ProfileCps_test.cpp
     kernel/ProfileCsc_test.cpp
