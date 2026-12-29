@@ -32,6 +32,9 @@ void SettingsView::setPositionId(uint16_t id)
 
 uint16_t SettingsView::getPositionId()
 {
+    if (mOrderMenu) {
+        return Gui::Config::Menu::Top::Settings::ID_ACTIVITY_ORDER;
+    }
     return menu.getSelectedItem();
 }
 
@@ -65,7 +68,23 @@ void SettingsView::handleKeyEvent(uint8_t key)
     if (key == Gui::Config::Button::R1) {
         uint32_t id = menu.getSelectedItem();
 
+        if (mOrderMenu) {
+            if (id == 1) {
+                presenter->editOrder();
+                application().gotoTrackingMenuScreenNoTransition();
+            } else if (!presenter->toggleUsage()) {
+                refreshOrder(true);
+            }
+            return;
+        }
+
         switch (id) {
+            case Gui::Config::Menu::Top::Settings::ID_ACTIVITY_ORDER:
+                mOrderMenu = true;
+                menu.setNumberOfItems(2);
+                refreshOrder(false);
+                menu.snapToItem(0);
+                break;
             case Gui::Config::Menu::Top::Settings::ID_CLOCK:
                 application().gotoSettingsClockScreenNoTransition();
                 break;
@@ -111,6 +130,13 @@ void SettingsView::handleKeyEvent(uint8_t key)
     }
 
     if (key == Gui::Config::Button::R2) {
+        if (mOrderMenu) {
+            mOrderMenu = false;
+            menu.setNumberOfItems(Gui::Config::Menu::Top::Settings::ID_COUNT + mUseBleFCC);
+            update();
+            menu.snapToItem(Gui::Config::Menu::Top::Settings::ID_ACTIVITY_ORDER);
+            return;
+        }
         application().gotoTopMenuScreenNoTransition();
     }
 }
@@ -175,6 +201,8 @@ void SettingsView::update()
     pN = menu.getNotSelectedItem(Gui::Config::Menu::Top::Settings::ID_SENSORS);
     pN->config(T_TEXT_SENSORS);
 
+    label(Gui::Config::Menu::Top::Settings::ID_ACTIVITY_ORDER, "Activity order");
+
     // RESET
     pS = menu.getSelectedItem(Gui::Config::Menu::Top::Settings::ID_RESET);
     pS->config(T_TEXT_RESET);
@@ -189,4 +217,30 @@ void SettingsView::update()
     }
 
     menu.invalidate();
+}
+
+
+void SettingsView::label(int16_t row, const char* text)
+{
+    Unicode::UnicodeChar buffer[32] {};
+    Unicode::fromUTF8(reinterpret_cast<const uint8_t*>(text), buffer, 32);
+    menu.getSelectedItem(row)->config(buffer);
+    menu.getNotSelectedItem(row)->config(buffer);
+}
+
+void SettingsView::refreshOrder(bool failed)
+{
+    if (mOrderMenu) {
+        const bool byUsage = !presenter->customOrder();
+        label(0, byUsage ? "Sorted by usage" : "Custom order");
+        Unicode::UnicodeChar text[24] {};
+        const char* caption = failed ? "Retry save" : "Sort by usage";
+        Unicode::fromUTF8(reinterpret_cast<const uint8_t*>(caption), text, 24);
+        auto* toggle = menu.getSelectedItem(0);
+        toggle->configToggle(text);
+        toggle->setMsgTypedTextId(T_TMP_SEMIBOLD_18);
+        toggle->setToggle(byUsage);
+        label(1, "Reorder");
+        menu.invalidate();
+    }
 }

@@ -59,6 +59,14 @@ bool AppSorting::parse(const char*              buff,
     // Set current version
     settings.version = WatchSettingsAppSorting::kVersion;
 
+    settings.customActivityOrder = false;
+    // The first custom-order firmware retained the vector when usage was
+    // enabled again, but had no separate flag for a previously saved order.
+    settings.hasSavedActivityOrder = r.get("customActivityOrder", settings.customActivityOrder);
+    r.get("hasSavedActivityOrder", settings.hasSavedActivityOrder);
+    if (settings.customActivityOrder) {
+        settings.hasSavedActivityOrder = true;
+    }
     loadAppOrder(r, "activities", settings.activities);
     loadAppOrder(r, "utilities", settings.utilities);
     loadAppOrder(r, "glances", settings.glances);
@@ -75,6 +83,8 @@ size_t AppSorting::create(const WatchSettingsAppSorting& settings,
 
     w.add("version", WatchSettingsAppSorting::kVersion);
 
+    w.add("customActivityOrder", settings.customActivityOrder);
+    w.add("hasSavedActivityOrder", settings.hasSavedActivityOrder);
     w.startArray("glances");
     for (uint8_t i = 0; i < settings.glances.size(); ++i) {
         w.add(settings.glances[i].c_str());

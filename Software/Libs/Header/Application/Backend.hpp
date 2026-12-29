@@ -31,6 +31,7 @@
 #include "BLE/Services/NordicUartService.hpp"
 
 #include "SettingsAppSorting.hpp"
+#include "App/ActivityOrderExchange.hpp"
 
 #include "IGps.hpp"
 
@@ -203,6 +204,11 @@ private:
     // actually enabled in settings. nullptr otherwise.
     std::unique_ptr<Component::BatteryLogger> mBatteryLogger;
     WatchSettingsAppSorting mSettings;
+    App::ActivityOrderExchange mOrderExchange;
+    uint32_t mOrderRetryStart = 0;
+    uint8_t mOrderRetry = 0;
+    void guiHandler(const G2BEvent::PhoneActivityOrder& evt);
+    bool saveActivitySettings(const WatchSettingsAppSorting& candidate);
     Component::AccelLogger mAccelLogger;
     Component::AccelBleLogger mAccelBleLogger;
 

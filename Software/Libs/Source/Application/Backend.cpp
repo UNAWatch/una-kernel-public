@@ -70,6 +70,33 @@ namespace {
 // FLASH_DISK_USR in the disk layer.
 constexpr uint8_t kUserVolume = 2;
 
+// FTS writes complete before the backend processes the request. Publish
+// only closed responses. A reader seeing the rename gap retries by nonce.
+constexpr char kOrderTemp[] = "2:/Apps/order.tmp";
+constexpr char kOrderResponse[] = "2:/Apps/order.rsp";
+
+bool publishOrderFile(const char* path)
+{
+    auto& fs = FS::FileSystem::GetInstance();
+    if (fs.exist(path) && !fs.remove(path)) return false;
+    return fs.rename(kOrderTemp, path);
+}
+
+bool stageOrderFile(const uint8_t* data, size_t length)
+{
+    auto& fs = FS::FileSystem::GetInstance();
+    auto file = fs.file(kOrderTemp);
+    if (!file || !file->open(true, true)) {
+        return false;
+    }
+    size_t written = 0;
+    bool ok = file->write(reinterpret_cast<const char*>(data), length, written);
+    if (!file->close() || !ok || written != length) {
+        return false;
+    }
+    return true;
+}
+
 // Push the user-configured moderate-intensity HR cutoff into the
 // activity-minute tracker's HR path. The zone-1 upper bound
 // (heartRateZones.thresholds[0], ~50% HRmax) is the WHO lower bound of
@@ -335,6 +362,11 @@ void Backend::thread()
     AppSurface::GetInstance().attachCallback(this);
     if (HWButtons::GetInstance().get(Interface::IButtons::Id::SW1) == false) {
         appmgr.scan();
+
+        constexpr uint8_t capability[] = {'A', 'O', '1'};
+        if (!stageOrderFile(capability, sizeof(capability)) || !publishOrderFile("2:/Apps/order.cap")) {
+            LOG_WARNING("Activity order unavailable to companion\n");
+        }
 
         // Every installed glance by name, kept by the GUI until the first
         // visit: the screen opens with all its rows on its first frame
@@ -649,6 +681,21 @@ bool Backend::sendEventToGui(const B2GEvent::Data &data)
 
 bool Backend::receiveBackendEvent(G2BEvent::Data &data)
 {
+    // FTS can still have the previous response open. Retry only the
+    // closed file's publication, servicing other events between attempts.
+    constexpr uint32_t intervalMs = 100;
+    if (mOrderRetry) {
+        const auto elapsed = OS::GetTimeMs() - mOrderRetryStart;
+        if (elapsed < intervalMs) return mGuiRxQueue.pop(data, intervalMs - elapsed);
+        if (publishOrderFile(kOrderResponse)) {
+            mOrderRetry = 0;
+        } else if (--mOrderRetry == 0) {
+            LOG_WARNING("Could not publish activity order response\n");
+        } else {
+            mOrderRetryStart = OS::GetTimeMs();
+            return mGuiRxQueue.pop(data, intervalMs);
+        }
+    }
     return mGuiRxQueue.pop(data);
 }
 
@@ -1034,6 +1081,39 @@ void Backend::guiHandler(const G2BEvent::UserAppIdsReq &evt)
     sendEventToGui(rsp);
 }
 
+bool Backend::saveActivitySettings(const WatchSettingsAppSorting& candidate)
+{
+    return Settings::AppSorting::GetInstance().updateSettings(
+        [&](auto& settings) { settings = candidate; });
+}
+
+void Backend::guiHandler(const G2BEvent::PhoneActivityOrder& evt)
+{
+    const auto type = App::Type::kActivity;
+    auto apps = App::Manager::GetInstance().getAppList(type);
+    sortAppsByType(type, apps);
+    auto reply = mOrderExchange.handle(*evt.bytes, mSettings, apps, activityEditorOpen(),
+        [this](const auto& candidate) { return saveActivitySettings(candidate); });
+    if (reply.empty()) {
+        return;
+    }
+    if (reply[3] == App::ActivityOrderExchange::Ok && (*evt.bytes)[3] != 0) {
+        B2GEvent::UserAppList update {};
+        update.type = type;
+        update.customOrder = mSettings.customActivityOrder;
+        update.list = std::make_shared<std::vector<App::Item>>(std::move(apps));
+        sendEventToGui(update);
+    }
+    // A newer nonce supersedes any pending reply, even if staging fails.
+    mOrderRetry = 0;
+    if (!stageOrderFile(reply.data(), reply.size())) {
+        LOG_WARNING("Could not stage activity order response\n");
+    } else if (!publishOrderFile(kOrderResponse)) {
+        mOrderRetryStart = OS::GetTimeMs();
+        mOrderRetry = 20;
+    }
+}
+
 void Backend::guiHandler(const G2BEvent::UserAppListReq &evt)
 {
     LOG_DEBUG("UserAppListReq\n");
@@ -1044,6 +1124,20 @@ void Backend::guiHandler(const G2BEvent::UserAppListReq &evt)
     rsp.list = std::make_shared<std::vector<App::Item>>(appmgr.getAppList(evt.type));
 
     sortAppsByType(evt.type, *rsp.list);
+    if (evt.type == App::Type::kActivity) {
+        if (evt.activityOrder) {
+            rsp.orderAttempt = evt.orderAttempt;
+            auto candidate = mSettings;
+            if (App::SorterFreqUse::changeActivityOrder(candidate, *rsp.list, *evt.activityOrder)
+                    && saveActivitySettings(candidate)) {
+                mSettings = std::move(candidate);
+                sortAppsByType(evt.type, *rsp.list);
+            } else {
+                rsp.orderFailed = true;
+            }
+        }
+        rsp.customOrder = mSettings.customActivityOrder;
+    }
 
     sendEventToGui(rsp);
 }
@@ -2210,7 +2304,7 @@ void Backend::sortAppsByType(App::Type type, std::vector<App::Item>& apps)
             }
         #endif
         App::SorterFreqUse sorter(mSettings.activities);
-        sorter.sort(apps);
+        sorter.sort(apps, mSettings.customActivityOrder);
     } else if (type == App::Type::kUtility) {
         // Most-used first, as the activity list does. The top menu's three
         // fixed entries are not apps and are not in this list, so they keep
@@ -2782,6 +2876,25 @@ void Backend::onFileWrite(const char *path, uint8_t pct)
 
     char realPath[Interface::IFileSystem::skMaxPathLen] {};
     if (!mBleFileSystem.getFullPath(realPath, sizeof(realPath), path)) {
+        return;
+    }
+
+    if (pct == 100 && std::strcmp(realPath, "2:/Apps/order.req") == 0) {
+        // Copy the completed request before FTS can start another transfer.
+        // Settings and the app registry belong to the backend thread.
+        auto file = mBleFileSystem.file(path);
+        if (!file || !file->open()) {
+            return;
+        }
+        const auto size = file->size();
+        if (size >= 12 && size <= App::ActivityOrderExchange::MaxRequest) {
+            auto bytes = std::make_shared<std::vector<uint8_t>>(size);
+            size_t count = 0;
+            if (file->read(reinterpret_cast<char*>(bytes->data()), size, count) && count == size) {
+                sendEventToBackend(G2BEvent::PhoneActivityOrder{bytes});
+            }
+        }
+        file->close();
         return;
     }
 

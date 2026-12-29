@@ -37,7 +37,10 @@ public:
 
     bool appStart(uint32_t pid);
 
+    uint32_t saveOrder(const std::vector<App::Item>& items) { return model->saveActivityOrder(items); }
+
 private:
+    bool mEditing = false;
     TrackingMenuPresenter();
 
     TrackingMenuView& view;

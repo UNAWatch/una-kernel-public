@@ -187,6 +187,7 @@ enum Id {
     ID_GNSS,
     ID_SENSORS,
     ID_DEVICE,
+    ID_ACTIVITY_ORDER,
     ID_RESET,
 
     ID_COUNT,   // Number of items in the settings menu

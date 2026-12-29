@@ -7,7 +7,7 @@
 
 #define LOG_MODULE_PRX      "Sorter.FU"
 #define LOG_MODULE_LEVEL    LOG_LEVEL_INFO
-#include "Logger.h"
+#include <cctype>
 
 #include "App/AppSorterFreqUse.hpp"
 
@@ -164,7 +164,7 @@ static std::string_view getAppName(const Item& it)
  *
  * @param[in,out] apps Vector of application items to be reordered in-place.
  */
-void SorterFreqUse::sort(std::vector<Item>& apps)
+void SorterFreqUse::sort(std::vector<Item>& apps, bool custom)
 {
     synchronize(apps);
 
@@ -207,7 +207,7 @@ void SorterFreqUse::sort(std::vector<Item>& apps)
             const bool bIn = (ib != info.end());
 
             if (aIn && bIn) {
-                if (ia->second.count != ib->second.count) {
+                if (!custom && ia->second.count != ib->second.count) {
                     return ia->second.count > ib->second.count; // Higher usage first
                 }
                 return ia->second.pos < ib->second.pos;         // Stable tie-break
@@ -288,6 +288,62 @@ bool SorterFreqUse::hasApp(std::string_view name) const
     }
 
     return false;
+}
+
+bool SorterFreqUse::changeActivityOrder(WatchSettingsAppSorting& settings,
+                                        const std::vector<Item>& displayed,
+                                        const std::vector<uint64_t>& ids)
+{
+    if (ids.empty() && settings.customActivityOrder) {
+        settings.customActivityOrder = false;
+        return true;
+    }
+
+    if (!ids.empty() || !settings.hasSavedActivityOrder) {
+        // First switch to fixed sorting freezes the order the user saw.
+        std::vector<uint64_t> snapshot;
+        if (ids.empty()) {
+            snapshot.reserve(displayed.size());
+            for (const auto& app : displayed) {
+                snapshot.push_back(app.appId);
+            }
+        }
+        SorterFreqUse sorter(settings.activities);
+        if (!sorter.setOrder(displayed, ids.empty() ? snapshot : ids)) {
+            return false;
+        }
+        settings.hasSavedActivityOrder = true;
+    }
+    settings.customActivityOrder = true;
+    return true;
+}
+
+// Accept only an exact permutation of the installed list. Match by ID
+// across the GUI boundary and retain the existing name-based usage scores.
+bool SorterFreqUse::setOrder(const std::vector<Item>& apps, const std::vector<uint64_t>& ids)
+{
+    if (ids.size() != apps.size() || ids.size() != mOrder.size()) {
+        return false;
+    }
+
+    auto ordered = mOrder;
+    auto next = ordered.begin();
+    for (auto id : ids) {
+        auto item = std::find_if(apps.begin(), apps.end(),
+            [id](const Item& app) { return app.appId == id; });
+        if (item == apps.end()) {
+            return false;
+        }
+        auto match = std::find_if(next, ordered.end(),
+            [&](const FreqUseApp& app) { return app.name == getAppName(*item); });
+        if (match == ordered.end()) {
+            return false;
+        }
+        std::iter_swap(next, match);
+        ++next;
+    }
+    mOrder.swap(ordered);
+    return true;
 }
 
 } // namespace App

@@ -902,6 +902,21 @@ void Model::resetSettings()
 
 
 // APPs
+uint32_t Model::saveActivityOrder(const std::vector<App::Item>& items)
+{
+    auto ids = std::make_shared<std::vector<uint64_t>>();
+    ids->reserve(items.size());
+    for (const auto& item : items) {
+        ids->push_back(item.appId);
+    }
+    // Zero denotes a list refresh or a request that could not be queued.
+    if (++mOrderAttempt == 0) {
+        ++mOrderAttempt;
+    }
+    return mBackend.sendEventToBackend(G2BEvent::UserAppListReq{
+        App::Type::kActivity, ids, mOrderAttempt}) ? mOrderAttempt : 0;
+}
+
 void Model::appRequestList(App::Type type)
 {
     mBackend.sendEventToBackend(G2BEvent::UserAppListReq{type});
@@ -1682,11 +1697,15 @@ void Model::onDataEvent(const B2GEvent::UserAppList &evt)
     LOG_DEBUG("UserAppList [type = %u, len = %u]\n", evt.type, evt.list->size());
 
     if (AppCache* cache = cacheFor(evt.type)) {
-        if (evt.type == App::Type::kActivity && mHoldActivityOrder && cache->list) {
-            // Keep both the presenter and its cache on the original list,
-            // even across several launches before returning to Home.
-            mNextActivityList = evt.list;
-            return;
+        if (evt.type == App::Type::kActivity) {
+            mCustomActivityOrder = evt.customOrder;
+            mOrderReply = evt.orderAttempt;
+            mOrderFailed = evt.orderFailed;
+            if (mHoldActivityOrder && cache->list) {
+                mNextActivityList = evt.list;
+                return;
+            }
+            mNextActivityList.reset();
         }
         cache->list = evt.list;
 

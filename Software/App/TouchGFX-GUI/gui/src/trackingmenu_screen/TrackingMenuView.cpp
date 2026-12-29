@@ -16,7 +16,11 @@ void TrackingMenuView::setupScreen()
 {
     TrackingMenuViewBase::setupScreen();
 
-    title.set(T_TEXT_TRACK_UC);
+    if (mEditing) {
+        showOrderTitle("REORDER");
+    } else {
+        title.set(T_TEXT_TRACK_UC);
+    }
 
     // Physical-button hints: L1/L2 scroll (shown by the scroll indicator),
     // R1 starts the app, R2 goes back. R1 colour is set per list state.
@@ -80,16 +84,37 @@ void TrackingMenuView::setAlertMute(bool muted)
     info.invalidate();
 }
 
-void TrackingMenuView::updAppList(App::Type type, const std::shared_ptr<std::vector<App::Item>>& list)
+void TrackingMenuView::updAppList(App::Type type, const std::shared_ptr<std::vector<App::Item>>& list,
+                                  uint32_t attempt, bool failed)
 {
     (void)type;
+
+    if (mEditing) {
+        // Only the matching acknowledgement can commit the preview. Ignore
+        // refreshes mid-move and late replies from earlier attempts.
+        if (attempt != mPendingSave || (attempt == 0 && mOrigin >= 0)) {
+            return;
+        }
+        mPendingSave = 0;
+        if (failed) {
+            showOrderTitle("SAVE FAILED");
+            return;
+        }
+    }
 
     // Read before the list is replaced: the row is only meaningful against the
     // list it indexed, and the incoming one is re-sorted whenever a launch has
     // changed the most-used order.
     const Selection keep = captureSelection();
 
-    mAppList = list;
+    // The model owns its cached copy. Preview moves only in this view.
+    if (mEditing) {
+        mOrigin = -1;
+        showOrderTitle("REORDER");
+        mAppList = std::make_shared<std::vector<App::Item>>(*list);
+    } else {
+        mAppList = list;
+    }
     updateMenu(keep);
     requestIcons();
 }
@@ -324,9 +349,80 @@ void TrackingMenuView::updateMenu(const Selection &keep)
     buttons.setR1(Buttons::AMBER);
 }
 
+void TrackingMenuView::editOrder()
+{
+    mEditing = true;
+    showOrderTitle("REORDER");
+}
+
+void TrackingMenuView::showOrderTitle(const char* text)
+{
+    Unicode::UnicodeChar buffer[16] {};
+    Unicode::fromUTF8(reinterpret_cast<const uint8_t*>(text), buffer, 16);
+    title.set(buffer);
+    title.invalidate();
+}
+
+void TrackingMenuView::moveTo(int16_t row)
+{
+    if (row < 0 || row >= kMaxItems || static_cast<size_t>(row) >= mAppList->size()) {
+        return;
+    }
+    const Selection keep = captureSelection();
+    for (int16_t pos = orbitMenu.getSelected(); pos != row;) {
+        const int16_t next = pos + (pos < row ? 1 : -1);
+        std::swap((*mAppList)[pos], (*mAppList)[next]);
+        pos = next;
+    }
+    updateMenu(keep);
+    requestIcons();
+}
+
 void TrackingMenuView::handleKeyEvent(uint8_t key)
 {
     const int16_t count = (mAppList != nullptr) ? static_cast<int16_t>(mAppList->size()) : 0;
+
+    if (mEditing) {
+        if (mPendingSave != 0) {
+            return;
+        }
+        const int16_t row = orbitMenu.getSelected();
+        if (key == Gui::Config::Button::R2) {
+            if (mOrigin >= 0) {
+                moveTo(mOrigin);
+                mOrigin = -1;
+                showOrderTitle("REORDER");
+            } else {
+                application().gotoSettingsScreenNoTransition();
+            }
+            return;
+        }
+        if (row < 0 || row >= count) {
+            return;
+        }
+        if (key == Gui::Config::Button::R1) {
+            if (mOrigin < 0) {
+                mOrigin = row;
+                showOrderTitle("MOVE");
+            } else if (row != mOrigin) {
+                mPendingSave = presenter->saveOrder(*mAppList);
+                showOrderTitle(mPendingSave ? "SAVING" : "RETRY SAVE");
+                if (mPendingSave) {
+                    mDismissTimer.start();
+                }
+            } else {
+                mOrigin = -1;
+                showOrderTitle("REORDER");
+            }
+            return;
+        }
+        if (mOrigin >= 0) {
+            if (key == Gui::Config::Button::L1 || key == Gui::Config::Button::L2) {
+                moveTo(row + (key == Gui::Config::Button::L1 ? -1 : 1));
+            }
+            return;
+        }
+    }
 
     if (key == Gui::Config::Button::L1) {
         if (count > 1) {
@@ -365,6 +461,11 @@ void TrackingMenuView::handleKeyEvent(uint8_t key)
 
 void TrackingMenuView::onDismiss()
 {
+    // A lost acknowledgement must not lock the buttons indefinitely.
+    if (mPendingSave) {
+        mPendingSave = 0;
+        showOrderTitle("RETRY SAVE");
+    }
     if (mAppList == nullptr || mAppList->empty()) {
         updateMenu(); // timer elapsed -> replace blank with the "no apps" placeholder
     }
