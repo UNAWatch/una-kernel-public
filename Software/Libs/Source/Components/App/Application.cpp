@@ -993,7 +993,7 @@ void AppInstance::thread()
     if (isGuiRun()) {
         stopGui();
         if (mLifeCycleCb && mBase) {
-            mLifeCycleCb->onGuiStop(mBase, false);
+            mLifeCycleCb->onGuiStop(mBase, mGuiKernel.homeRequested());
         }
     }
 

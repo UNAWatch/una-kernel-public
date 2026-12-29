@@ -10,6 +10,7 @@
 #ifndef __APP_KERNEL_HPP
 #define __APP_KERNEL_HPP
 
+#include <atomic>
 #include <cstdint>
 #include <cstddef>
 
@@ -38,6 +39,7 @@ public:
     SDK::Interface::IKernel* getInterface() { return &mIKernel; }
 
     void reset();
+    bool homeRequested() const { return mHomeRequested.load(); }
 
     // NOTE!
     // Use this only after getting SDK::Message::RequestAppTerminate
@@ -73,6 +75,7 @@ private:
 
     /// Flag for synchronization with external control thread
     bool isReadyToDelete;
+    std::atomic<bool> mHomeRequested{false};
 
     /// Terminate message reserved at construction so exit() never has to
     /// allocate from the shared pool (an app frequently exits precisely because

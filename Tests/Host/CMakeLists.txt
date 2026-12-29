@@ -63,6 +63,7 @@ set(KERNEL_LIB_SOURCES
     "${UNA_KERNEL_ROOT}/Software/Libs/Source/Components/External/BLE/Services/CANS/ParserCANS.cpp"
     "${UNA_KERNEL_ROOT}/Software/Libs/Source/Components/App/ImageRegion.cpp"
     "${UNA_KERNEL_ROOT}/Software/Libs/Source/Components/App/MemAllocator.cpp"
+    "${UNA_KERNEL_ROOT}/Software/Libs/Source/Components/App/Kernel.cpp"
     "${UNA_KERNEL_ROOT}/Software/Libs/Source/Components/App/MessagePool.cpp"
     "${UNA_KERNEL_ROOT}/Software/Libs/Source/Components/App/MessageManager.cpp"
     "${UNA_KERNEL_ROOT}/Software/Libs/Source/Components/App/DualAppComm.cpp"
