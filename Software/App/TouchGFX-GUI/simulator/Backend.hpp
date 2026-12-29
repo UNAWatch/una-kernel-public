@@ -135,7 +135,13 @@ public:
                     B2GEvent::UserAppList rsp{};
                     rsp.type = value.type;
                     if (value.type == App::Type::kActivity) {
-                        rsp.list = std::make_shared<std::vector<App::Item>>(mApps);
+                        if (value.activityOrder) {
+                            rsp.orderAttempt = value.orderAttempt;
+                            rsp.orderFailed = !setActivityOrder(*value.activityOrder);
+                        }
+                        rsp.customOrder = mCustomOrder;
+                        rsp.list = std::make_shared<std::vector<App::Item>>(
+                            mCustomOrder ? mFixedActivities : mApps);
                     } else if (value.type == App::Type::kUtility) {
                         rsp.list = std::make_shared<std::vector<App::Item>>(mApps);
                     } else if (value.type == App::Type::kClockface) {
@@ -953,6 +959,30 @@ private:
     // and two bugs in it reached hardware: the restored position was thrown
     // away, and the alerts mute state was lost on every open.
     std::vector<App::Item> mApps { 6 };
+    // Launches keep updating the simulated usage order independently.
+    std::vector<App::Item> mFixedActivities;
+    bool mCustomOrder = false;
+
+    bool setActivityOrder(const std::vector<uint64_t>& ids)
+    {
+        if (ids.empty()) {
+            if (mFixedActivities.empty()) mFixedActivities = mApps;
+            mCustomOrder = !mCustomOrder;
+            return true;
+        }
+        if (ids.size() != mApps.size()) return false;
+        auto ordered = mApps;
+        auto next = ordered.begin();
+        for (auto id : ids) {
+            auto found = std::find_if(next, ordered.end(),
+                [id](const App::Item& item) { return item.appId == id; });
+            if (found == ordered.end()) return false;
+            std::iter_swap(next++, found);
+        }
+        mFixedActivities = std::move(ordered);
+        mCustomOrder = true;
+        return true;
+    }
     std::vector<App::IconSet> mAppIcons {};
     App::IconRef mIconWindow[App::kIconWindowMax];
     uint8_t      mIconWindowCount = 0;

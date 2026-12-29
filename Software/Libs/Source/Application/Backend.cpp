@@ -72,11 +72,20 @@ constexpr uint8_t kUserVolume = 2;
 
 // FTS writes complete before the backend processes the request. Publish
 // only closed responses. A reader seeing the rename gap retries by nonce.
-bool publishOrderFile(const char* path, const uint8_t* data, size_t length)
+constexpr char kOrderTemp[] = "2:/Apps/order.tmp";
+constexpr char kOrderResponse[] = "2:/Apps/order.rsp";
+
+bool publishOrderFile(const char* path)
 {
     auto& fs = FS::FileSystem::GetInstance();
-    constexpr char temp[] = "2:/Apps/order.tmp";
-    auto file = fs.file(temp);
+    if (fs.exist(path) && !fs.remove(path)) return false;
+    return fs.rename(kOrderTemp, path);
+}
+
+bool stageOrderFile(const uint8_t* data, size_t length)
+{
+    auto& fs = FS::FileSystem::GetInstance();
+    auto file = fs.file(kOrderTemp);
     if (!file || !file->open(true, true)) {
         return false;
     }
@@ -85,10 +94,7 @@ bool publishOrderFile(const char* path, const uint8_t* data, size_t length)
     if (!file->close() || !ok || written != length) {
         return false;
     }
-    if (fs.exist(path) && !fs.remove(path)) {
-        return false;
-    }
-    return fs.rename(temp, path);
+    return true;
 }
 
 // Push the user-configured moderate-intensity HR cutoff into the
@@ -358,7 +364,7 @@ void Backend::thread()
         appmgr.scan();
 
         constexpr uint8_t capability[] = {'A', 'O', '1'};
-        if (!publishOrderFile("2:/Apps/order.cap", capability, sizeof(capability))) {
+        if (!stageOrderFile(capability, sizeof(capability)) || !publishOrderFile("2:/Apps/order.cap")) {
             LOG_WARNING("Activity order unavailable to companion\n");
         }
 
@@ -675,6 +681,21 @@ bool Backend::sendEventToGui(const B2GEvent::Data &data)
 
 bool Backend::receiveBackendEvent(G2BEvent::Data &data)
 {
+    // FTS can still have the previous response open. Retry only the
+    // closed file's publication, servicing other events between attempts.
+    constexpr uint32_t intervalMs = 100;
+    if (mOrderRetry) {
+        const auto elapsed = OS::GetTimeMs() - mOrderRetryStart;
+        if (elapsed < intervalMs) return mGuiRxQueue.pop(data, intervalMs - elapsed);
+        if (publishOrderFile(kOrderResponse)) {
+            mOrderRetry = 0;
+        } else if (--mOrderRetry == 0) {
+            LOG_WARNING("Could not publish activity order response\n");
+        } else {
+            mOrderRetryStart = OS::GetTimeMs();
+            return mGuiRxQueue.pop(data, intervalMs);
+        }
+    }
     return mGuiRxQueue.pop(data);
 }
 
@@ -1083,8 +1104,13 @@ void Backend::guiHandler(const G2BEvent::PhoneActivityOrder& evt)
         update.list = std::make_shared<std::vector<App::Item>>(std::move(apps));
         sendEventToGui(update);
     }
-    if (!publishOrderFile("2:/Apps/order.rsp", reply.data(), reply.size())) {
-        LOG_WARNING("Could not publish activity order response\n");
+    // A newer nonce supersedes any pending reply, even if staging fails.
+    mOrderRetry = 0;
+    if (!stageOrderFile(reply.data(), reply.size())) {
+        LOG_WARNING("Could not stage activity order response\n");
+    } else if (!publishOrderFile(kOrderResponse)) {
+        mOrderRetryStart = OS::GetTimeMs();
+        mOrderRetry = 20;
     }
 }
 

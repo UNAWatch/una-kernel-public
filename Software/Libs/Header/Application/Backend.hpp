@@ -205,6 +205,8 @@ private:
     std::unique_ptr<Component::BatteryLogger> mBatteryLogger;
     WatchSettingsAppSorting mSettings;
     App::ActivityOrderExchange mOrderExchange;
+    uint32_t mOrderRetryStart = 0;
+    uint8_t mOrderRetry = 0;
     void guiHandler(const G2BEvent::PhoneActivityOrder& evt);
     bool saveActivitySettings(const WatchSettingsAppSorting& candidate);
     Component::AccelLogger mAccelLogger;
