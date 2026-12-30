@@ -40,6 +40,10 @@ enum osPriority_t {
     osPriorityHigh        = 40,
 };
 
+// The host clock uses one tick per millisecond, including at wraparound.
+inline uint32_t osKernelGetTickCount() { return Driver::System::GetTimeMs(); }
+constexpr uint32_t pdMS_TO_TICKS(uint32_t ms) { return ms; }
+
 namespace OS
 {
 

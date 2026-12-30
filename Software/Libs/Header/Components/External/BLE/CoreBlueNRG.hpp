@@ -91,6 +91,12 @@ public:
     void lock();
 
     /**
+     * @brief   Lock access to the BLE core, waiting at most timeoutMs.
+     * @retval  'true' if locked (then call release()).
+     */
+    bool tryLock(uint32_t timeoutMs);
+
+    /**
      * @brief   Unlock access to the BLE core.
      */
     void release();

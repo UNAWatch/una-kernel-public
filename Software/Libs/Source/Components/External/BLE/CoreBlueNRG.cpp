@@ -268,6 +268,11 @@ void CoreBlueNRG::lock()
     mMutex.lock();
 }
 
+bool CoreBlueNRG::tryLock(uint32_t timeoutMs)
+{
+    return mMutex.lock(timeoutMs);
+}
+
 void CoreBlueNRG::release()
 {
     mMutex.release();

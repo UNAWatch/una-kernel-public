@@ -55,6 +55,7 @@ set(KERNEL_LIB_SOURCES
     "${UNA_KERNEL_ROOT}/Software/Libs/Source/Components/SensorLayer/Core/SensorDataQueue.cpp"
     "${UNA_KERNEL_ROOT}/Software/Libs/Source/Components/External/BLE/Discovery/PeripheralLinkClients.cpp"
     "${UNA_KERNEL_ROOT}/Software/Libs/Source/Components/External/BLE/Services/CurrentTimeService.cpp"
+    "${UNA_KERNEL_ROOT}/Software/Libs/Source/Components/External/BLE/Services/HeartRateService.cpp"
     "${UNA_KERNEL_ROOT}/Software/Libs/Source/Components/Time/TimeZoneData.cpp"
     "${UNA_KERNEL_ROOT}/Software/Libs/Source/Components/Time/TimeZoneTable.cpp"
     "${UNA_KERNEL_ROOT}/Software/Libs/Source/Components/External/BLE/Services/AMS/ParserAMS.cpp"
@@ -146,6 +147,7 @@ add_executable(una-host-tests
     kernel/CLIInput_test.cpp
     kernel/ConnParamNegotiation_test.cpp
     kernel/CurrentTimeService_test.cpp
+    kernel/HeartRateService_test.cpp
     kernel/DailyLedger_test.cpp
     kernel/DualAppCommOwnership_test.cpp
     kernel/DualAppCommPushTimeout_test.cpp

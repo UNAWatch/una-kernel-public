@@ -24,6 +24,7 @@
 #include <cstdint>
 
 #include "Accessory/AccessoryCentral.hpp"
+#include "OS.hpp"
 
 namespace App
 {
@@ -84,16 +85,39 @@ public:
      */
     void forwardStatusToOwner(uint8_t sdkState, const char *name);
 
+    /**
+     * @brief   Before a Bluetooth restart (a heart-rate broadcast switch): the
+     *          reset drops the strap's link without the disconnection event its
+     *          link waits for, so let go of an acquisition first.
+     * @retval  'true' if one was let go; call resumeAfterBleRestart() after.
+     */
+    bool suspendForBleRestart();
+
+    /**
+     * @brief   After the restart: acquire again, if the owner still wants the
+     *          accessory (it may have released it meanwhile).
+     */
+    void resumeAfterBleRestart();
+
     // Ble::AccessoryCentral::SampleCallback
     void onAccessorySample(const Ble::AccessorySample &sample) override;
 
 private:
-    AccessoryManager() = default;
+    AccessoryManager()
+    {
+        // Recursive: onAppStopped() calls release().
+        mLock.init("App.Accessory", true);
+    }
 
     // Unconditional teardown (owner check already done / not required, e.g. a
     // settings-driven disable).
     void releaseActive();
 
+    // Ownership (mActive, mOwnerPid, mSuspended) changes under this: apps'
+    // threads prepare and release, Backend's thread suspends and resumes
+    // around a Bluetooth restart.
+    OS::Mutex mLock { };
+    bool     mSuspended { false };  // let go for a Bluetooth restart
     bool     mActive { false };
     bool     mCallbackAttached { false };
     uint32_t mOwnerPid { 0 };
