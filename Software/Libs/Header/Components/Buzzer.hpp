@@ -103,6 +103,7 @@ public:
      * @retval  Execution status. 'true' - success, 'false' - otherwise.
      */
     virtual bool play(const Note melody[], uint8_t len) override;
+    bool play(const Note melody[], uint8_t len, bool replace);
 
     /**
      * @brief   Check whether the buzzer is playing.
@@ -133,6 +134,8 @@ private:
 
     // Buzzer is active
     bool mIsOn = false;
+    uint32_t mNoteEndTick = 0;
+    bool mStartFailed = false;
 
     /**
      * @brief   Constructor.
@@ -146,7 +149,7 @@ private:
 
     // RTOS components
     OS::Mutex mMutex;
-    OS::Queue<Note, Interface::IBuzzer::skMaxNotes> mQueue;
+    OS::Queue<Note, 32> mQueue;
     OS::Timer<Buzzer> mTimer;
 
     /**

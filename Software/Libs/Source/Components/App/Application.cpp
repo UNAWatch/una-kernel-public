@@ -21,6 +21,7 @@
 #include "Vibro.hpp"
 #include "Components/Settings/SettingsManager.hpp"
 #include "Components/Settings/SettingsLocalManager.hpp"
+#include "Backend.hpp"
 
 #include "PathUtils.hpp"
 
@@ -436,6 +437,8 @@ bool Application::sendToService(SDK::MessageBase* msg)
 
 void Application::onFileAppeared(const char *relativePath)
 {
+    Backend::GetInstance().onCustomSoundsFile(relativePath);
+
     if (!IsTrackedFile(relativePath)) {
         return;
     }
@@ -450,6 +453,8 @@ void Application::onFileAppeared(const char *relativePath)
 
 void Application::onFileDisappeared(const char *relativePath)
 {
+    Backend::GetInstance().onCustomSoundsFile(relativePath);
+
     if (!IsTrackedFile(relativePath)) {
         return;
     }
@@ -1846,6 +1851,12 @@ void AppInstance::appMsgHandler(SDK::MessageBase* msg)
                 count = SDK::Message::RequestBuzzerPlay::skMaxNotes;
             }
 
+            if (count == 0) {
+                buzz.stop();
+                mMessageMgr.signalCompletion(msg, SDK::MessageResult::SUCCESS);
+                break;
+            }
+
             Interface::IBuzzer::Note melody[count];
             for (uint8_t i = 0; i < count; i++) {
                 melody[i].level     = (buzzMsg->notes[i].volume / 33);
@@ -1854,9 +1865,9 @@ void AppInstance::appMsgHandler(SDK::MessageBase* msg)
                 // default: the kernel zeroes every message it allocates.
                 melody[i].frequency = buzzMsg->notes[i].frequency;
             }
-            buzz.play(melody, count);
+            const bool ok = buzz.play(melody, count);
 
-            mMessageMgr.signalCompletion(msg, SDK::MessageResult::SUCCESS);
+            mMessageMgr.signalCompletion(msg, ok ? SDK::MessageResult::SUCCESS : SDK::MessageResult::FAIL);
         } break;
 
         case SDK::MessageType::REQUEST_VIBRO_PLAY: {

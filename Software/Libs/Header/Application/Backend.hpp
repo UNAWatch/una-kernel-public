@@ -87,7 +87,8 @@ struct Backend : public IGuiBackend,
                  public Ble::AccessoryCentral::StatusCallback,
                  public Instance::MagCalRunner::Owner,
                  public Compass::Listener,
-                 public SDK::Interface::ISensorDataListener
+                 public SDK::Interface::ISensorDataListener,
+                 public IFileEventListener
 {
 public:
     static Backend& GetInstance()
@@ -100,6 +101,11 @@ public:
 
     /// The USB drive is open to a computer. Any thread; a snapshot.
     bool isMsdOpen() const { return mMsdOpen; }
+
+    /// Mark cached SharedData/sounds.json stale if @p path refers to it.
+    void onCustomSoundsFile(const char *path);
+    void onFileAppeared(const char *path) override { onCustomSoundsFile(path); }
+    void onFileDisappeared(const char *path) override { onCustomSoundsFile(path); }
 
     /**
      * @brief  Put a firmware update in place for the bootloader, without the
@@ -293,6 +299,7 @@ private:
     void guiHandler(const G2BEvent::SettingsLocal &evt);
     void guiHandler(const G2BEvent::SleepModeSet &evt);
     void guiHandler(const G2BEvent::SleepScheduleCheck &evt);
+    void guiHandler(const G2BEvent::CustomSoundsReload &evt);
 
     void guiHandler(const G2BEvent::UserAppListReq &evt);
     void guiHandler(const G2BEvent::UserAppIdsReq &evt);
@@ -484,6 +491,15 @@ private:
     /// The zone applyTimeZone() last applied. Read and written under
     /// mTimeMutex: a USB unplug applies the reloaded zone from its own thread.
     int16_t mTimeZone = TimeZoneTable::kAuto;
+
+    OS::Mutex mCustomSoundsMutex;
+    std::atomic<bool> mCustomSoundsDirty {true};
+
+    void reloadCustomSounds();
+    void playCustomSound(uint8_t profile,
+                         const Interface::IBuzzer::Note *fallback,
+                         uint8_t fallbackLen,
+                         bool preempt = false);
 
     /// Set the clock to a UTC time, and redraw the face.
     void setClockUtc(int64_t utc);

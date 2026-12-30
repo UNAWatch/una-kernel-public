@@ -312,6 +312,9 @@ struct AppGuiDidNotFit {
     uint32_t srvPid;
 };
 
+struct CustomSoundsReload {
+};
+
 // Define the data types that can be sent from GUI to Backend
 using Data = std::variant<
         Shutdown,
@@ -379,7 +382,8 @@ using Data = std::variant<
         AppsIdle,
         AppGlancesChanged,
         GlancesRetry,
-        AppGuiDidNotFit
+        AppGuiDidNotFit,
+        CustomSoundsReload
         >;
 };
 
