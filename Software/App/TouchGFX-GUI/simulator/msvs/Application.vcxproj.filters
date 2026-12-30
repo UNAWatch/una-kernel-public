@@ -1323,6 +1323,9 @@
     <ClCompile Include="..\..\gui\src\containers\MenuGlances.cpp">
       <Filter>Source Files\gui\containers</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\gui\src\containers\GlanceOrbitFx.cpp">
+      <Filter>Source Files\gui\containers</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\generated\gui_generated\src\containers\MenuGlancesBase.cpp">
       <Filter>Source Files\generated\gui_generated\containers</Filter>
     </ClCompile>
@@ -1405,6 +1408,12 @@
       <Filter>Source Files\generated\gui_generated\error_screen</Filter>
     </ClCompile>
     <ClCompile Include="..\..\..\..\ThirdParty\Nayuki\qrcodegen.c">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\..\Libs\Source\Components\Time\TimeZoneData.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\..\Libs\Source\Components\Time\TimeZoneTable.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="..\..\gui\src\containers\Battery.cpp">
@@ -2489,6 +2498,12 @@
       <Filter>Header Files\generated\gui_generated\glances_screen</Filter>
     </ClInclude>
     <ClInclude Include="..\..\gui\include\gui\containers\MenuGlances.hpp">
+      <Filter>Header Files\gui\containers</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\gui\include\gui\containers\GlanceOrbitFx.hpp">
+      <Filter>Header Files\gui\containers</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\gui\include\gui\containers\OrbitTiers.hpp">
       <Filter>Header Files\gui\containers</Filter>
     </ClInclude>
     <ClInclude Include="..\..\generated\gui_generated\include\gui_generated\containers\MenuGlancesBase.hpp">

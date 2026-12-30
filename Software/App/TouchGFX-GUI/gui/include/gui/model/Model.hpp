@@ -9,9 +9,11 @@
 #if !defined(SIMULATOR)
 #include "GuiBackendInterface.hpp"
 #include "HeapTelemetry.hpp"
+#include "NotificationVibration.hpp"
 #else // defined(SIMULATOR)
 #include "../../../../Libs/Header/Components/Shared/GuiBackendInterface.hpp"
 #include "../../../../Libs/Header/Components/Shared/HeapTelemetry.hpp"
+#include "../../../../Libs/Header/Components/Shared/NotificationVibration.hpp"
 #endif // defined(SIMULATOR)
 
 #include "gui/common/GuiConfig.hpp"
@@ -43,8 +45,11 @@ public:
     uint16_t getPosMenuTracking();
     void setPosNotificationListUid(uint32_t p);
     uint32_t getPosNotificationListUid();
-    void setPosMenuGlances(uint16_t p);
-    uint16_t getPosMenuGlances();
+    /// The Glances item selected when the screen was last left, by identity
+    /// (App::GlanceListOrder): an app's PID, or 0 for Notifications. By app
+    /// rather than by row, so it survives a glance being added or removed.
+    void setGlancesSelected(uint32_t id) { mMenuPosition.glancesId = id; }
+    uint32_t getGlancesSelected() const { return mMenuPosition.glancesId; }
     void setPosMenuBleFCC(uint16_t p);
     uint16_t getPosMenuBleFCC();
     void setPosMenuGNSS(uint16_t p);
@@ -81,6 +86,11 @@ public:
     bool batteryIsLow();
     bool batteryIsShutdown();
     void batteryPlayLow();
+
+    /// Vibrate at a notification strength level (1-5): for a notification,
+    /// and as a sample while the user chooses. The backend skips it while
+    /// alerts are muted.
+    void playNotificationVibration(uint8_t level);
     void batteryMuteLow();
     bool batteryIsMuted();
 
@@ -135,10 +145,15 @@ public:
     void saveLocalSettings(const WatchSettingsLocal &sett);
     void resetSettings();
 
-    // Selects which value the shared clock "FORMAT" picker edits: the time
-    // format (false) or the date order (true). Set before opening the picker.
-    void setClockPickerDate(bool date) { mClockPickerDate = date; }
-    bool isClockPickerDate() const { return mClockPickerDate; }
+    // What the shared clock picker (the SettingsClockFormat screen) edits.
+    // Set before opening the picker.
+    enum class ClockPicker : uint8_t {
+        TIME_FORMAT,
+        DATE_ORDER,
+        TIME_ZONE,
+    };
+    void setClockPicker(ClockPicker picker) { mClockPicker = picker; }
+    ClockPicker getClockPicker() const { return mClockPicker; }
 
     // Switch sleep mode by hand. The backend owns the state and answers with
     // the local settings, which reach listeners through onLocalSettings().
@@ -229,6 +244,17 @@ public:
     bool appGlancesStart();
     bool appGlancesStop();
     bool appGlancesUpdate();
+
+    /**
+     * @brief   The last glance list the kernel sent, kept between visits.
+     * @details The Glances screen draws it on the frame it opens, before the
+     *          kernel's first list can arrive: the glance apps are still
+     *          loading then, and that takes long enough to see. Safe to draw
+     *          after the apps have exited: every image in it points at the
+     *          kernel's own copy of the pixels, which the list keeps alive.
+     * @retval  The list, or null before the first visit.
+     */
+    App::GlanceListRef getLastGlanceList() const { return mLastGlanceList; }
     bool appResume();
     void appPause();
     void appStopAll();
@@ -418,7 +444,7 @@ protected:
         uint16_t settings = 0;
         uint16_t tracking = 0;
         uint32_t notificationListUid = 0;  // Position determinates by UID
-        uint16_t glances = 0;
+        uint32_t glancesId = 0;     // Notifications
         uint16_t bleFCC = 0;
         uint16_t gnss = 0;
         uint16_t clock = 0;
@@ -427,8 +453,11 @@ protected:
         uint16_t sleep = 0;
     } mMenuPosition {};
 
-    /// Which value the shared clock "FORMAT" picker currently edits (see setClockPickerDate).
-    bool mClockPickerDate = false;
+    /// What the shared clock picker currently edits (see setClockPicker).
+    ClockPicker mClockPicker = ClockPicker::TIME_FORMAT;
+
+    /// See getLastGlanceList().
+    App::GlanceListRef mLastGlanceList;
 
     /// The day the sleep window editor edits (see setSleepEditDay).
     uint8_t mSleepEditDay = 0;
@@ -449,6 +478,11 @@ protected:
     /// menu of their own are kept; nothing else asks twice.
     AppCache mUtilityCache {};
     AppCache mActivityCache {};
+
+    // Back restores a row in the current order. Keep the latest ranking
+    // separate until Home resets that row and prefetches its icons.
+    bool mHoldActivityOrder = false;
+    std::shared_ptr<std::vector<App::Item>> mNextActivityList;
 
     AppCache* cacheFor(App::Type type);
 

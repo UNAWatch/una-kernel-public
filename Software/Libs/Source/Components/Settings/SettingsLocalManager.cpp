@@ -6,7 +6,7 @@
  *
  * @code{.json}
  * {
- *   "version":5,
+ *   "version":7,
  *   "alertMute":false,
  *   "watchFaceId":"A1C0F5D38B26E479",
  *   "gpsPwrMode":0,
@@ -19,12 +19,14 @@
  *   "vibro":{
  *     "buttons":false,
  *     "msgCalls":false,
- *     "alerts":false
+ *     "alerts":false,
+ *     "level":5
  *   },
  *   "clock":{
  *     "format":0,
  *     "seconds":false,
- *     "dateOrder":0
+ *     "dateOrder":0,
+ *     "timeZone":"Europe/London"
  *   },
  *   "backlight":{
  *     "timeout":5,
@@ -44,6 +46,7 @@
  */
 
 #include "SettingsLocalManager.hpp"
+#include "NotificationVibration.hpp"
 
 #define LOG_MODULE_PRX      "Settings.Local"
 #define LOG_MODULE_LEVEL    LOG_LEVEL_DEBUG
@@ -52,6 +55,7 @@
 #include "main.h"
 #include "SDK/JSON/JsonStreamReader.hpp"
 #include "SDK/JSON/JsonStreamWriter.hpp"
+#include "Time/TimeZoneTable.hpp"
 
 #include <algorithm>
 #include <cstdio>
@@ -64,6 +68,9 @@ namespace Settings
 
 namespace
 {
+
+static_assert(WatchSettingsLocal::Clock::kTimeZoneAuto == TimeZoneTable::kAuto,
+              "Auto is the same value in the settings and in the zone table");
 
 /// Keys of the sleep windows, in WatchSettingsLocal::Sleep::days order.
 constexpr const char *kDayKeys[WatchSettingsLocal::Sleep::kDays] = {
@@ -133,6 +140,15 @@ bool LocalManager::parse(const char*         buff,
     r.get("vibro.buttons",  settings.vibro.buttons);
     r.get("vibro.msgCalls", settings.vibro.msgCalls);
     r.get("vibro.alerts",   settings.vibro.alerts);
+    // Version 6. Absent in older files, which means the original strength,
+    // even when parsing over settings already in use (a file restored over
+    // USB). Read as text and checked as written, so 257 or 1e2 is not taken
+    // as 1. The reader does not report the JSON type, so a quoted digit such
+    // as "3" is read the same as the number this firmware writes.
+    std::string_view vibroLevel;
+    settings.vibro.level = r.get("vibro.level", vibroLevel)
+            ? NotificationVibration::fromStoredText(vibroLevel)
+            : NotificationVibration::kDefaultLevel;
 
     // A file written before the clock settings existed carries no "clock" map,
     // so the defaults (24-hour, no seconds, day-before-month date order) are
@@ -149,6 +165,12 @@ bool LocalManager::parse(const char*         buff,
             && dateOrder < WatchSettingsLocal::Clock::DateOrder::DATE_ORDER_COUNT) {
         settings.clock.dateOrder = static_cast<WatchSettingsLocal::Clock::DateOrder>(dateOrder);
     }
+
+    // Version 6. The zone's IANA name, empty for Auto. A name this firmware's
+    // table does not have, or a value that is not a name, loads as Auto.
+    std::string_view timeZone;
+    r.get("clock.timeZone", timeZone);
+    settings.clock.timeZone = TimeZoneTable::find(timeZone);
 
     // Version 4. As with the clock map, a file written before these existed
     // leaves the defaults in place, so no migration branch is needed. A value
@@ -239,6 +261,7 @@ size_t LocalManager::create(const WatchSettingsLocal& settings,
         w.add("buttons", settings.vibro.buttons);
         w.add("msgCalls", settings.vibro.msgCalls);
         w.add("alerts", settings.vibro.alerts);
+        w.add("level", settings.vibro.level);
     }
 
     {
@@ -246,6 +269,7 @@ size_t LocalManager::create(const WatchSettingsLocal& settings,
         w.add("format", static_cast<uint8_t>(settings.clock.format));
         w.add("seconds", settings.clock.seconds);
         w.add("dateOrder", static_cast<uint8_t>(settings.clock.dateOrder));
+        w.add("timeZone", TimeZoneTable::settingName(settings.clock.timeZone));
     }
 
     {

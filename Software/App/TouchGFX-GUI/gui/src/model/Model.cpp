@@ -473,16 +473,6 @@ uint32_t Model::getPosNotificationListUid()
     return mMenuPosition.notificationListUid;
 }
 
-void Model::setPosMenuGlances(uint16_t p)
-{
-    mMenuPosition.glances = p;
-}
-
-uint16_t Model::getPosMenuGlances()
-{
-    return mMenuPosition.glances;
-}
-
 void Model::setPosMenuBleFCC(uint16_t p)
 {
     mMenuPosition.bleFCC = p;
@@ -577,6 +567,13 @@ void Model::batteryPlayLow()
     data.notes[0].effect = Interface::IVibro::ALERT_750MS_100;
     data.num = 1;
     mBackend.sendEventToBackend(data);
+}
+
+void Model::playNotificationVibration(uint8_t level)
+{
+    G2BEvent::VibroCtrl vdata {};
+    vdata.num = NotificationVibration::pattern(level, vdata.notes, vdata.gain);
+    mBackend.sendEventToBackend(vdata);
 }
 
 void Model::batteryMuteLow()
@@ -719,10 +716,7 @@ void Model::phoneNotificationPlay()
     mBackend.sendEventToBackend(G2BEvent::BacklightCtrl {true, 1000});
 
     if (mSettings.local.vibro.msgCalls) {
-        G2BEvent::VibroCtrl vdata {};
-        vdata.notes[0].effect = Interface::IVibro::ALERT_1000MS_100;
-        vdata.num = 1;
-        mBackend.sendEventToBackend(vdata);
+        playNotificationVibration(mSettings.local.vibro.level);
         mNotificationVibroStarted = true;
     }
 
@@ -1006,7 +1000,8 @@ bool Model::appStart(uint32_t pid, Gui::Config::AppLaunchOrigin origin)
 
 bool Model::appGlancesStart()
 {
-    return mBackend.sendEventToBackend(G2BEvent::UserAppGlancesStart{});
+    // Where the screen opens: the glances nearest it are started first.
+    return mBackend.sendEventToBackend(G2BEvent::UserAppGlancesStart{ getGlancesSelected() });
 }
 
 bool Model::appGlancesStop()
@@ -1070,6 +1065,13 @@ void Model::setScreenFrameRate(uint32_t rate)
 void Model::setHomeScreenShown(bool shown)
 {
     LOG_DEBUG("setHomeScreenShown %u\n", static_cast<unsigned>(shown));
+    if (shown) {
+        mHoldActivityOrder = false;
+        if (mNextActivityList) {
+            mActivityCache.list.swap(mNextActivityList);
+            mNextActivityList.reset();
+        }
+    }
     mBackend.sendEventToBackend(G2BEvent::HomeScreenShown{ shown });
 }
 
@@ -1680,6 +1682,12 @@ void Model::onDataEvent(const B2GEvent::UserAppList &evt)
     LOG_DEBUG("UserAppList [type = %u, len = %u]\n", evt.type, evt.list->size());
 
     if (AppCache* cache = cacheFor(evt.type)) {
+        if (evt.type == App::Type::kActivity && mHoldActivityOrder && cache->list) {
+            // Keep both the presenter and its cache on the original list,
+            // even across several launches before returning to Home.
+            mNextActivityList = evt.list;
+            return;
+        }
         cache->list = evt.list;
 
         // The list a boot fetch was waiting for: now it can be turned into a
@@ -1847,6 +1855,13 @@ void Model::onDataEvent(const B2GEvent::UserAppStartReq& evt)
         mExpiredLaunch = {};
     }
 
+    if (ctx.origin == Gui::Config::AppLaunchOrigin::TRACKING_MENU) {
+        // Fetch while the app runs so even a quick trip through the picker
+        // back to Home can start the next visit with the new ranking.
+        mHoldActivityOrder = true;
+        appRequestList(App::Type::kActivity);
+    }
+
     const uint32_t pid = ctx.pid; // ctx may not outlive the callback
     modelListener->onAppStartReq(pid);
     // Not run the app here
@@ -1897,7 +1912,8 @@ void Model::onDataEvent(const B2GEvent::UserAppCapabilities &evt)
 
 void Model::onDataEvent(const B2GEvent::UserAppGlanceList &evt)
 {
-    LOG_DEBUG("UserAppGlanceList [len = %u]\n", evt.list->size());
+    LOG_DEBUG("UserAppGlanceList [len = %u]\n", static_cast<unsigned>(evt.list ? evt.list->size() : 0));
+    mLastGlanceList = evt.list;
     modelListener->onAppGlanceList(evt.list);
 }
 

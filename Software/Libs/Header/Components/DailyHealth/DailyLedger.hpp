@@ -90,6 +90,9 @@ public:
     /// 2000-01-01) @p today is meaningless, so nothing is archived: the
     /// recovery is adopted as the current day with its date held
     /// unconfirmed, and the first tick with a valid clock settles it.
+    ///
+    /// A recovery dated a day or two after @p today is adopted, under its
+    /// own date: see onMinuteTick().
     RestoreOutcome bootRestore(const DailyDate&    today,
                                bool                hadRecovery,
                                const DailyMetrics& recovered,
@@ -109,6 +112,15 @@ public:
     /// are credited, in one delta, by the first tick with a valid clock.
     /// That tick first settles the unconfirmed date - an earlier day is
     /// closed and reported through dayRolled exactly like a rollover.
+    /// A clock that turns invalid later in the day is held the same way,
+    /// and the counts are credited to that day, whose date is known.
+    ///
+    /// A change of time zone can move @p now to an earlier date. The open
+    /// day then stays open until the date catches up, and what is counted
+    /// meanwhile is credited to it: opening the earlier date again would
+    /// replace its archive with a nearly empty one, and later this day's
+    /// too. Zones are at most two dates apart; further back than that the
+    /// clock itself was wrong, and it is a rollover like any other.
     TickOutcome onMinuteTick(const std::tm& now, const Snapshot& s,
                              bool clockValid = true);
 
@@ -124,8 +136,8 @@ public:
     /// Today's record. @p now is the current wall-clock time; HR is
     /// averaged only over minutes up to it. Pass the actual current
     /// time, not the day-open time - otherwise HR recorded after the
-    /// day was opened is silently excluded from AHR/RHR. While the date
-    /// is unconfirmed @p now is ignored: HR covers the whole day and the
+    /// day was opened is silently excluded from AHR/RHR. While the clock
+    /// is invalid @p now is ignored: HR covers the whole day and the
     /// counts not yet booked are included.
     DailyRecord         composeRecord(const std::tm& now) const;
     const DailyMetrics& metrics() const { return mCurrent; }
@@ -153,11 +165,14 @@ private:
     bool         mDateKnown{true};
     bool         mProvisional{false};
 
-    // Counts gathered since the baseline while the date is unconfirmed,
+    // The clock was invalid when last seen, so nothing is being booked.
+    bool         mHolding{false};
+
+    // Counts gathered since the baseline while the clock is invalid,
     // not yet booked to any day. Only feed composeRecord(). Held in RAM
     // only, so a second power cycle before the clock is set loses them
-    // (the restored day itself survives), and a watch that never syncs
-    // with a phone, the only source of the time zone, never books them.
+    // (the restored day itself survives), and a watch that never learns
+    // its time zone, from a phone or the clock settings, never books them.
     Snapshot     mPending{};
 
     // Delta baseline: last cumulative readings seen from the source.
