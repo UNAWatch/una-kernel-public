@@ -497,17 +497,9 @@ void Backend::bleMonitorTimCallback(void *arg)
 {
     Interface::IBle &ble = ComponentFactory::GetInstance().getBle();
 
-    if (pBleHeartRateService) {
-        // A heart-rate broadcast whose app went quiet: back to the phone link.
-        // Otherwise, if Bluetooth isn't in the mode asked for and isn't
-        // switching, the request to switch was lost (Backend's queue was
-        // full): ask again.
-        if (!pBleHeartRateService->stopIfStale()
-                && pBleHeartRateService->wanted() != ble.isBroadcastMode()
-                && !ble.isSwitchingMode()) {
-            LOG_WARNING("Bluetooth not in the asked mode: switching\n");
-            onHrBroadcastModeWanted();
-        }
+    if (pBleHeartRateService && (pBleHeartRateService->stopIfStale()
+            || pBleHeartRateService->reconcileMode())) {
+        return;
     }
 
     if (ble.isConnected()) {
@@ -534,17 +526,9 @@ void Backend::bleMonitorTimCallback(void *arg)
 
     LOG_WARNING("Restart BLE\n");
     if (ble.enable()) {
-        // Recovered into the broadcast table, but the heart-rate service
-        // didn't set up: end the broadcast, as a failed switch does, and go
-        // back to the phone link.
-        if (ble.isBroadcastMode() && pBleHeartRateService
-                && !pBleHeartRateService->ready()) {
-            LOG_ERROR("Broadcast recovered without the heart rate service\n");
-            uint32_t session = 0;
-            if (pBleHeartRateService->wanted(session)) {
-                pBleHeartRateService->onModeApplied(true, false, session);
-            }
-            onHrBroadcastModeWanted();
+        // A START can overlap enable() even after Backend stops the timer.
+        // Leave the switch and its result to Backend before advertising.
+        if (pBleHeartRateService && pBleHeartRateService->reconcileMode()) {
             return;
         }
 

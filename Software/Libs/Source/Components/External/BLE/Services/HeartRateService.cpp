@@ -212,6 +212,27 @@ void HeartRateService::onModeApplied(bool on, bool ok, uint32_t session)
     mLock.release();
 }
 
+bool HeartRateService::reconcileMode()
+{
+    // A switch makes ready() temporarily false. Even if a switch starts
+    // after this check, only Backend can fail a session, after rechecking
+    // the current request and service on the thread that does the switch.
+    if (mBle.isSwitchingMode()) {
+        return true;
+    }
+    const bool want = mWanted;
+    if (want == mBle.isBroadcastMode() && (!want || ready())) {
+        return false;
+    }
+
+    // A full queue can lose both the return to the phone and the next
+    // START, leaving the right table but no usable heart rate service.
+    if (mpCallback) {
+        mpCallback->onHrBroadcastModeWanted();
+    }
+    return true;
+}
+
 bool HeartRateService::stopIfStale()
 {
     // In ticks: their difference stays right when the counter wraps, which

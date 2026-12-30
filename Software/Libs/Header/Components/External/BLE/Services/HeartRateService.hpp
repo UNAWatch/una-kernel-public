@@ -59,10 +59,11 @@ public:
      */
     bool request(uint8_t command, uint8_t bpm, uint32_t pid, uint8_t &state, uint32_t &sent);
 
-    /// Whether Bluetooth should be in broadcast mode now.
-    bool wanted() const { return mWanted; }
+    /// BLE monitor: retry a lost mode request or an incomplete broadcast.
+    /// Return true if Backend owns recovery and the monitor should stand down.
+    bool reconcileMode();
 
-    /// The same, with the session it is for: pass it to onModeApplied().
+    /// The requested mode and its session: pass the session to onModeApplied().
     bool wanted(uint32_t &session);
 
     /// Backend, after switching into broadcast: the service made it into the
