@@ -111,11 +111,13 @@ HrSourceArbiter::ExOutput HrSourceArbiter::decideEx(uint32_t nowMs)
     // external must also be a real (non-zero) reading.
     const bool oFresh = fresh(mOptical, nowMs);
     ex.optical = { oFresh, oFresh ? mOptical.bpm : uint8_t(0),
-                           oFresh ? mOptical.trust : uint8_t(0) };
+                           oFresh ? mOptical.trust : uint8_t(0),
+                           oFresh ? mOptical.ts : 0u };
 
     const bool eFresh = fresh(mExternal, nowMs) && mExternal.bpm > 0;
     ex.external = { eFresh, eFresh ? mExternal.bpm : uint8_t(0),
-                            eFresh ? mExternal.trust : uint8_t(0) };
+                            eFresh ? mExternal.trust : uint8_t(0),
+                            eFresh ? mExternal.ts : 0u };
 
     return ex;
 }

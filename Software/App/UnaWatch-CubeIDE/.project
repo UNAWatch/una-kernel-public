@@ -2579,6 +2579,11 @@
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Hardware/PAH8316LS/PixArtHrSession.hpp</locationURI>
 		</link>
 		<link>
+			<name>Libs/Header/Hardware/PAH8316LS/PixArtSpo2Session.hpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Hardware/PAH8316LS/PixArtSpo2Session.hpp</locationURI>
+		</link>
+		<link>
 			<name>Libs/Header/Interfaces/Components/IBacklight.hpp</name>
 			<type>1</type>
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Interfaces/Components/IBacklight.hpp</locationURI>
@@ -3397,6 +3402,11 @@
 			<name>Libs/Source/Hardware/PAH8316LS/PixArtHrSession.cpp</name>
 			<type>1</type>
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Hardware/PAH8316LS/PixArtHrSession.cpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Source/Hardware/PAH8316LS/PixArtSpo2Session.cpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Hardware/PAH8316LS/PixArtSpo2Session.cpp</locationURI>
 		</link>
 		<link>
 			<name>Libs/Source/Hardware/PAH8316LS/PixArtPort.cpp</name>
@@ -5484,6 +5494,16 @@
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/SensorLayer/Sensors/Body/BodySubSensorTouch.hpp</locationURI>
 		</link>
 		<link>
+			<name>Libs/Header/Components/SensorLayer/Sensors/Body/BodySubSensorSpo2.hpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/SensorLayer/Sensors/Body/BodySubSensorSpo2.hpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Header/Components/SensorLayer/Sensors/Body/Spo2Scheduler.hpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/SensorLayer/Sensors/Body/Spo2Scheduler.hpp</locationURI>
+		</link>
+		<link>
 			<name>Libs/Header/Components/SensorLayer/Sensors/Body/SensorBody.hpp</name>
 			<type>1</type>
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/SensorLayer/Sensors/Body/SensorBody.hpp</locationURI>
@@ -5787,6 +5807,11 @@
 			<name>Libs/Source/Components/SensorLayer/Sensors/Body/BodySubSensorTouch.cpp</name>
 			<type>1</type>
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/SensorLayer/Sensors/Body/BodySubSensorTouch.cpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Source/Components/SensorLayer/Sensors/Body/BodySubSensorSpo2.cpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/SensorLayer/Sensors/Body/BodySubSensorSpo2.cpp</locationURI>
 		</link>
 		<link>
 			<name>Libs/Source/Components/SensorLayer/Sensors/Body/SensorBody.cpp</name>

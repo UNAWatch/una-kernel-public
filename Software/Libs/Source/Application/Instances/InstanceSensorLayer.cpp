@@ -127,6 +127,7 @@ void SensorLayer::init()
             sm.regDriver(&mSensorBody.getDriverHeartRate());
             sm.regDriver(&mSensorBody.getDriverHeartRateEx());
             sm.regDriver(&mSensorBody.getDriverTouch());
+            sm.regDriver(&mSensorBody.getDriverSpo2());
 
             Settings::DebugManager& sdm = Settings::DebugManager::GetInstance();
             pah8316ls.enableDataLogging(sdm.getSettings().ppgCfg.manufLog);

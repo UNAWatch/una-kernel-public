@@ -18,6 +18,7 @@
 #include "OS.hpp"
 #include "Sink/PushFileWriter.hpp"
 #include "PixArtHrSession.hpp"
+#include "PixArtSpo2Session.hpp"
 
 extern "C" {
 #include "pah_plat.h"
@@ -100,6 +101,14 @@ public:
 
     bool disable();
 
+    /**
+     * @brief Select the SpO2 or heart-rate profile. Never blocks: the worker
+     *        applies the latest selection, at the latest on its next wake.
+     * @param on: 'true' for SpO2. No heart rate is measured while it runs.
+     * @param heartRate: current heart rate, bpm, which the SpO2 algorithm needs.
+     */
+    void setSpo2(bool on, uint8_t heartRate = 0);
+
 
     bool isTouched();
 
@@ -140,6 +149,9 @@ private:
     static constexpr uint16_t skSamplePeriod = 50;
     /// Samples per batch: one second at the HR profile's 20 Hz
     static constexpr uint16_t skPpgWatermark = 20;
+    /// SpO2 profile: 25 Hz, one second per batch
+    static constexpr uint16_t skSpo2SamplePeriod = 40;
+    static constexpr uint16_t skSpo2Watermark = 25;
     static constexpr uint32_t skQueueTimeout = 10;
 
     /// Bounded queue-wait: the worker wakes at least this often (even with no
@@ -238,6 +250,7 @@ private:
             DATA_RDY,
             START,
             STOP,
+            PROFILE,    ///< Wake: the selected profile changed
         };
 
         Id id;
@@ -254,6 +267,7 @@ private:
 
     void start(OperateMode mode);
     void stop();
+    void applyProfile();
     /// Power-up + init sequence shared by start() and recover().
     void powerUp(OperateMode mode);
     /// Data-ready staleness watchdog; run on a bounded-pop timeout.
@@ -285,6 +299,13 @@ private:
     Sink::PushFileWriter mLogToFile;
 
     PixArtHrSession mHrSession {*this};
+    PixArtSpo2Session mSpo2Session;
+    /// The profile last selected with setSpo2()
+    std::atomic<bool> mSpo2Wanted{false};
+    /// The profile the sensor is running
+    bool mSpo2 = false;
+    /// Heart rate handed to the SpO2 algorithm
+    std::atomic<uint8_t> mSpo2HeartRate{0};
 
 };
 

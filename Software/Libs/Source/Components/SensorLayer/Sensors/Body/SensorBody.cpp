@@ -20,6 +20,9 @@
 #include "OS.hpp"
 #include "ComponentFactory.hpp"
 
+#include <algorithm>
+#include <cstdint>
+
 namespace Sensor
 {
 
@@ -35,11 +38,14 @@ Body::Body(Hardware::PAH8316LS& bodySensor)
     , mAccelRaw(SDK::Sensor::Type::ACCELEROMETER_RAW, this,
                 1000.0f / kXLRate, kXLLatency)
     , mXLData()
-    , mSubSensors{ { &mHeartRate, &mHeartRateEx, &mTouch } }
+    , mSpo2(*this)
+    , mSpo2Mutex()
+    , mSubSensors{ { &mHeartRate, &mHeartRateEx, &mTouch, &mSpo2 } }
     , mMode(Body::OperateMode::DISABLE)
 {
     mHrMutex.init(LOG_MODULE_PRX);
     mModeMutex.init("BodyMode");
+    mSpo2Mutex.init("BodySpo2");
     mXLData.init(LOG_MODULE_PRX);
     mHrTickTimer.init("HrTick", this, &Body::hrTickCallback,
                       /* periodic */ true, nullptr);
@@ -58,6 +64,11 @@ Sensor::Driver& Body::getDriverHeartRateEx()
 Sensor::Driver& Body::getDriverTouch()
 {
     return mTouch.getDriver();
+}
+
+Sensor::Driver& Body::getDriverSpo2()
+{
+    return mSpo2.getDriver();
 }
 
 float Body::sdcStart(Sensor::Driver* driver, float period)
@@ -138,7 +149,10 @@ void Body::updateBodySensorMode()
     // HR is "consumed" if either the 2-field HEART_RATE or the multi-source
     // HEART_RATE_EX has a subscriber.
     const bool hrConsumed = mHeartRate.isActive() || mHeartRateEx.isActive();
-    const bool opticalHrWanted = hrConsumed && !mExternalOnly.load();
+    // SpO2 needs the optical path, and a heart rate from it between
+    // measurements, whatever the HR source setting is.
+    const bool spo2Consumed = mSpo2.isActive();
+    const bool opticalHrWanted = (hrConsumed && !mExternalOnly.load()) || spo2Consumed;
 
     Sensor::Body::OperateMode newMode;
     if (opticalHrWanted) {
@@ -151,12 +165,21 @@ void Body::updateBodySensorMode()
 
     // Re-evaluation tick runs whenever HR is consumed, regardless of source —
     // it is the only thing that detects a silent dropout when optical is off.
-    if (hrConsumed) {
+    if (hrConsumed || spo2Consumed) {
         if (!mHrTickTimer.isRunning()) {
             mHrTickTimer.start(kHrTickMs);
         }
     } else if (mHrTickTimer.isRunning()) {
         mHrTickTimer.stop();
+    }
+
+    // Without a consumer the tick is gone, so end a measurement here
+    if (!spo2Consumed) {
+        OS::MutexCS spo2Lock(mSpo2Mutex);
+        if (mSpo2Scheduler.isMeasuring()) {
+            mSpo2Scheduler.abort(::Driver::System::GetTimeMs());
+            mBodySensor.setSpo2(false);
+        }
     }
 
     if (newMode == mMode) {
@@ -165,6 +188,18 @@ void Body::updateBodySensorMode()
 
     if (mMode == Body::OperateMode::DISABLE) {
         LOG_INFO("start the body sensor chip\n");
+    }
+
+    if (mMode == Body::OperateMode::DISABLE || mMode == Body::OperateMode::TOUCH_ONLY) {
+        // The accelerometer was off: see it still again before an SpO2 check
+        OS::MutexCS spo2Lock(mSpo2Mutex);
+        mSpo2Scheduler.resetStillness();
+    }
+    if (mMode == Body::OperateMode::DISABLE) {
+        // The chip reports contact afresh after a stop
+        mIsTouched.store(false);
+        // Contact was not watched while stopped, so an old result may be stale
+        mSpo2.clear();
     }
 
     mMode = newMode;
@@ -225,6 +260,14 @@ void Body::onTouch(bool value)
 
 void Body::onHeartRate(uint8_t hr, uint8_t trustLevel)
 {
+    {
+        // The HR algorithm is not running: a zero from a reset is not a reading
+        OS::MutexCS spo2Lock(mSpo2Mutex);
+        if (mSpo2Scheduler.isMeasuring()) {
+            return;
+        }
+    }
+
     // Optical reading enters the source arbiter; the arbiter decides whether it
     // or a fresh external strap sample feeds the sensor layer.
     OS::MutexCS lock(mHrMutex);
@@ -266,8 +309,44 @@ void Body::hrTickCallback(void * /* arg */)
 {
     // Periodic re-evaluation only — no chip access, so this never contends with
     // the mode mutex. Lets the arbiter abandon a stale source between samples.
-    OS::MutexCS lock(mHrMutex);
-    publishHr(::Driver::System::GetTimeMs());
+    {
+        OS::MutexCS lock(mHrMutex);
+        publishHr(::Driver::System::GetTimeMs());
+    }
+    updateSpo2();
+}
+
+void Body::updateSpo2()
+{
+    OS::MutexCS lock(mSpo2Mutex);
+    // Read under the lock: a time before one another thread has just stored
+    // would make that one look very old
+    const uint32_t nowMs = ::Driver::System::GetTimeMs();
+
+    const bool was = mSpo2Scheduler.isMeasuring();
+    const bool hasHr = mLastBpm != 0 && (nowMs - mLastBpmAt) <= kSpo2HrMaxAgeMs;
+    const bool touched = mIsTouched.load();
+    // Activity apps take HEART_RATE_EX: their heart rate is not interrupted
+    const bool wanted = mSpo2.isActive() && !mHeartRateEx.isActive();
+    const bool is = mSpo2Scheduler.update(nowMs, wanted, touched, hasHr);
+    // Waited for, so that the profile switch itself does not clear a result
+    if (mSpo2Scheduler.isContactLost(nowMs, touched)) {
+        mSpo2.clear();
+    }
+    if (is != was) {
+        LOG_INFO("SpO2 measurement %s\n", is ? "start" : "end");
+        mBodySensor.setSpo2(is, mLastBpm);
+    }
+}
+
+void Body::onSpo2(float saturation)
+{
+    OS::MutexCS lock(mSpo2Mutex);
+    const uint32_t now = ::Driver::System::GetTimeMs();
+    if (mSpo2Scheduler.onReading(now, saturation)) {
+        mSpo2.setData(saturation, now);
+        mBodySensor.setSpo2(false);
+    }
 }
 
 void Body::publishHr(uint32_t nowMs)
@@ -291,6 +370,17 @@ void Body::publishHr(uint32_t nowMs)
     const uint8_t extBpm   = ex.external.valid ? ex.external.bpm   : 0;
     const uint8_t extTrust = ex.external.valid ? ex.external.trust : 0;
 
+    // SpO2 takes the wrist's own heart rate, which "External Only" keeps out of
+    // the arbitrated one, or else the strap's. It keeps the time of the sample:
+    // the same one is published every second until it goes stale.
+    const HrSourceArbiter::Reading& spo2Hr = (optBpm != 0 && optTrust != 0) ? ex.optical
+                                                                            : ex.external;
+    if (spo2Hr.bpm != 0 && spo2Hr.trust != 0) {
+        OS::MutexCS spo2Lock(mSpo2Mutex);
+        mLastBpm = spo2Hr.bpm;
+        mLastBpmAt = spo2Hr.ts;
+    }
+
     // 2-field HEART_RATE (arbitrated) for every consumer; 7-field HEART_RATE_EX
     // (arbitrated + source + raw optical + raw external) for opt-in consumers.
     mHeartRate.setData(arbBpm, arbTrust);
@@ -311,11 +401,20 @@ void Body::onSdlNewData(uint16_t                 handle,
         return;   // nothing to buffer; also guards the batch[] reads in the log below
     }
 
+    int32_t lo[3] = { INT16_MAX, INT16_MAX, INT16_MAX };
+    int32_t hi[3] = { INT16_MIN, INT16_MIN, INT16_MIN };
+
     for (uint16_t idx = 0; idx < batch.size(); ++idx) {
         SDK::SensorDataParser::AccelerometerRaw parser(batch[idx]);
         xl d;
         d.ts = parser.getTimestamp();
         parser.getXYZ(d.x, d.y, d.z);
+
+        const int32_t axes[3] = { d.x, d.y, d.z };
+        for (int a = 0; a < 3; ++a) {
+            lo[a] = std::min(lo[a], axes[a]);
+            hi[a] = std::max(hi[a], axes[a]);
+        }
 
         // Drop the oldest sample if the queue is full.
         if (mXLData.available() == 0) {
@@ -323,6 +422,22 @@ void Body::onSdlNewData(uint16_t                 handle,
             mXLData.pop(dummy, 0);
         }
         mXLData.push(d, 0);
+    }
+
+    {
+        OS::MutexCS spo2Lock(mSpo2Mutex);
+        mSpo2Scheduler.onAccel(::Driver::System::GetTimeMs());
+    }
+
+    if (hi[0] - lo[0] > kMotionRange || hi[1] - lo[1] > kMotionRange ||
+        hi[2] - lo[2] > kMotionRange) {
+        OS::MutexCS spo2Lock(mSpo2Mutex);
+        const bool was = mSpo2Scheduler.isMeasuring();
+        mSpo2Scheduler.onMotion(::Driver::System::GetTimeMs());
+        if (was) {
+            LOG_INFO("SpO2 measurement abandoned: movement\n");
+            mBodySensor.setSpo2(false);
+        }
     }
 
     LOG_DEBUG("onSdlNewData: batch=%u mXLData=%ld, ts %u-%u, lag=%d\n",

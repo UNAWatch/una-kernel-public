@@ -41,6 +41,12 @@ public:
          */
         virtual void onHeartRate(uint8_t hr, uint8_t trustLevel) {};
 
+        /**
+         * @brief A reading from the SpO2 algorithm, while the SpO2 profile runs.
+         * @param saturation  Percent. Not calibrated.
+         */
+        virtual void onSpo2(float saturation) {};
+
     protected:
         /**
          * @brief Destructor.

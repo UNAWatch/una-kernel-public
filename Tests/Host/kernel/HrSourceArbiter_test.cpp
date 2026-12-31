@@ -256,3 +256,15 @@ TEST(HrSourceArbiter, DecideExReportsOpticalEvenInExternalOnly)
     EXPECT_EQ(ex.optical.bpm, 66);
     EXPECT_FALSE(ex.external.valid);
 }
+
+TEST(HrSourceArbiter, DecideExKeepsTheTimeOfTheSample)
+{
+    HrSourceArbiter a;
+    a.submitOptical(70, 3, 1000);
+    a.submitExternal(80, 2, 2000);
+
+    // Re-evaluated later without a new sample
+    auto ex = a.decideEx(1000 + kFresh);
+    EXPECT_EQ(ex.optical.ts, 1000u);
+    EXPECT_EQ(ex.external.ts, 2000u);
+}

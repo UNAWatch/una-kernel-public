@@ -16,6 +16,8 @@
 #include "SensorLayer/Core/SensorConnection.hpp"
 #include "SensorLayer/Sensors/Body/BodySubSensorHeartRate.hpp"
 #include "SensorLayer/Sensors/Body/BodySubSensorHeartRateEx.hpp"
+#include "SensorLayer/Sensors/Body/BodySubSensorSpo2.hpp"
+#include "SensorLayer/Sensors/Body/Spo2Scheduler.hpp"
 #include "SensorLayer/Sensors/Body/BodySubSensorTouch.hpp"
 #include "PAH8316LS.hpp"
 #include "IBodySensor.hpp"
@@ -41,6 +43,7 @@ namespace Sensor
         Sensor::Driver& getDriverHeartRate();
         Sensor::Driver& getDriverHeartRateEx();
         Sensor::Driver& getDriverTouch();
+        Sensor::Driver& getDriverSpo2();
 
         /**
          * @brief   Submit an external (strap) heart-rate sample into the source
@@ -88,6 +91,7 @@ namespace Sensor
 
         void onTouch(bool val)                                    override;
         void onHeartRate(uint8_t hr, uint8_t trustLevel)          override;
+        void onSpo2(float saturation)                             override;
         void onAccRequest(uint32_t                startTimestamp,
                           uint32_t                endTimestamp,
                           uint32_t                minSamples,
@@ -118,6 +122,15 @@ namespace Sensor
         // Heart-rate re-evaluation cadence. Comfortably below the arbiter's
         // 5 s freshness window so a dropout invalidates HR within ~1 s.
         static constexpr uint32_t kHrTickMs = 1000;
+
+        /// Run the SpO2 schedule and select the sensor's profile to match
+        void updateSpo2();
+
+        /// A heart rate older than this is not handed to the SpO2 algorithm
+        static constexpr uint32_t kSpo2HrMaxAgeMs = 60000;
+        /// Peak-to-peak on one axis within a batch that counts as movement:
+        /// about 0.15 g at the 8 g range. Not tuned on a wrist.
+        static constexpr int32_t kMotionRange = 600;
 
         // Optical PPG motion-compensation accelerometer feed. The PAH8316LS HR
         // algorithm requests recent accel windows via onAccRequest; this raw-
@@ -168,7 +181,15 @@ namespace Sensor
         Sensor::Connection             mAccelRaw;
         OS::Queue<xl, kXLRate * 4>     mXLData;
 
-        std::array<Sensor::ISubSensor*, 3> mSubSensors;
+        Sensor::BodySubSensorSpo2      mSpo2;
+        // Guards the scheduler and the last heart rate; taken after mHrMutex,
+        // never before it
+        OS::Mutex                      mSpo2Mutex;
+        Sensor::Spo2Scheduler          mSpo2Scheduler;
+        uint8_t                        mLastBpm = 0;
+        uint32_t                       mLastBpmAt = 0;
+
+        std::array<Sensor::ISubSensor*, 4> mSubSensors;
 
         OperateMode mMode;
 

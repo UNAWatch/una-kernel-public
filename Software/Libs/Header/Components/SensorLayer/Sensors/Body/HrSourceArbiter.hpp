@@ -62,9 +62,10 @@ public:
     // A single source's current reading (for the multi-source HEART_RATE_EX
     // frame): the raw value if fresh, else invalid/zero.
     struct Reading {
-        bool    valid { false };
-        uint8_t bpm   { 0 };
-        uint8_t trust { 0 };
+        bool     valid { false };
+        uint8_t  bpm   { 0 };
+        uint8_t  trust { 0 };
+        uint32_t ts    { 0 };   // when the sample was submitted (ms)
     };
 
     // The arbitrated decision plus the raw per-source readings, so the sensor
